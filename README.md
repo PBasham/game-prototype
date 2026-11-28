@@ -139,7 +139,9 @@ Example: spawn at column 6, walk left across the world seam, screenshot:
 godot --path . -- --spawn=6 --hold=move_left:20:60 --shot=58:/tmp/seam.png --quit=62
 ```
 
-See `src/core/dev_cli.gd` for all options.
+See `src/core/dev_cli.gd` for all options. A shot pauses the game until it's drawn, so
+`--shot=N` shows exactly frame N, and `--console` commands due before the world is up run
+as soon as it is. Check what's in a tile from a script with the console's `tile [dx dy]`.
 
 ## Workflow
 

@@ -1,0 +1,23 @@
+# Changelog
+
+Player-facing notes, newest first. Each release: **New**, **Changed**, **Fixed**, then
+what testers should try. "Unreleased" collects changes until Patrick calls a release;
+the version also goes in `project.godot` (`application/config/version`).
+
+## Unreleased
+
+### Changed
+- Water is much faster to simulate: big floods (bombs by a lake, buckets into caves)
+  stay smooth.
+- Mining under water: the hole fills right away and the air rises as one bubble,
+  making a pocket you can breathe in under the nearest ceiling, instead of thin stripes
+  of air creeping upward.
+
+### Fixed
+- Water stopping partway when a lot of it was moving at once.
+- Water settling into staircase slopes instead of spreading flat after an explosion.
+
+### Try this
+- Dig a block out under water in a flooded cave and watch the air pocket form.
+- Set off a few Bombs next to a lake and watch it drain and level out.
+- Pour a Clay Bucket into a dry cave.

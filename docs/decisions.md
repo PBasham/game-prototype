@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-28: Phase 95, scripted-run fixes and the changelog
+
+- **Patrick:** fix the tooling so Claude doesn't chase fake bugs; nothing that changes
+  the game until he's tested. Patch notes in New / Changed / Fixed; he decides when a
+  release happens; the version should come from the project, not the publish script.
+- **Claude:** DevCli shots pause the game until drawn (on the slow software renderer a
+  few physics frames used to slip by first), console commands sent before the world is
+  up wait instead of being dropped, console `tile` reports a tile's contents, and the
+  dev `fill` clears voxel cells like real placing does. CHANGELOG.md holds the
+  player-facing notes ("Unreleased" until Patrick calls a release).
+
 ## 2026-11-28: Phase 94, native water, bubbles, fair turns
 
 - **Patrick (Phase 85 review):** mining under water leaves air trickling up in stripes;

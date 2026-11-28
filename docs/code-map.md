@@ -358,7 +358,8 @@ saves still load.
 | --- | --- |
 | Console (`~` in debug builds; `help` lists commands) | `src/ui/dev/dev_console.gd` |
 | F3 overlay, F6 regenerate, F7 Creative window | `debug_overlay.gd`, `world.gd`, `creative_window.gd` |
-| Scripted runs and screenshots (`--shot`, `--tap`, `--console`, `--aim`) | `src/core/dev_cli.gd`, [README.md](../README.md) |
+| Scripted runs and screenshots (`--shot`, `--tap`, `--console`, `--aim`) | `src/core/dev_cli.gd`, [README.md](../README.md); shots pause the game until drawn (`_capturing`, Phase 95); console commands wait for the world |
+| Checking a tile in a script | console `tile [dx dy]` (`DevConsole._tile`) |
 | Tests | `tests/unit/test_<area>.gd`; run all: `godot --headless --path . -s addons/gut/gut_cmdln.gd` |
 
 [playtest.md](playtest.md) lists what to check after each phase;

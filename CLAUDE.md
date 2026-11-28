@@ -20,6 +20,9 @@ tunables change: Patrick tweaks things by hand from these docs.
   phase branches from the last) and merged branches pruned; Patrick asked for that on
   2026-11-21. New phases branch from `main`. This session can't delete branches on
   GitHub (403): give Patrick the `git push origin --delete ...` line instead.
+- Every phase that changes what players see adds plain-language lines to CHANGELOG.md
+  "Unreleased" (New / Changed / Fixed / Try this). Patrick decides when it's a release;
+  then stamp the version there and in project.godot (`application/config/version`).
 - Never use en dashes in docs, comments or messages.
 - Patrick supplies real art and audio; use placeholders and record them in assets/ASSETS.md.
 - No dark outlines on terrain, trees or decorations; transitions use texture.

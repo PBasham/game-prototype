@@ -15,7 +15,9 @@ extends Node
 ##   --world=KIND            world generator: forest (default) or course (test course)
 ##   --seed=N                world seed (default 1337); any word works too
 ##   --size=NAME             tiny, small (default), medium, large
-##   --console=FRAME:CMD     run a dev console command at a frame (output also printed)
+##   --console=FRAME:CMD     run a dev console command at a frame (output also printed);
+##                           one due before the world is up runs as soon as it is
+##                           (shots pause the game, so frame N is exactly frame N)
 ##   --aim=DX:DY             aim at this offset (px) from the player's chest instead of
 ##                           the mouse (mining, placing, facing)
 ##   --mouse=X:Y             put the mouse here (window pixels) every frame: hover the UI
@@ -27,6 +29,8 @@ extends Node
 ##   --overlay=off           hide the F3 debug overlay for this run (screenshots)
 
 var _frame := 0
+## Shots being taken: the frame count holds still meanwhile (the game is paused).
+var _capturing := 0
 var _shots: Array[Array] = []
 var _holds: Array[Array] = []
 var _quit_at := -1
@@ -89,7 +93,7 @@ func _ready() -> void:
 			"scene":
 				scene_override = parts[1]
 			"console":
-				_console.append([int(v[0]), ":".join(v.slice(1))])
+				_console.append([int(v[0]), ":".join(v.slice(1)), false])
 			"menu":
 				_menu = true
 				menu_page = parts[1]
@@ -125,6 +129,8 @@ func world_info() -> WorldInfo:
 
 
 func _physics_process(_delta: float) -> void:
+	if _capturing > 0:
+		return
 	_frame += 1
 	if _mouse.is_finite():
 		get_viewport().warp_mouse(_mouse)
@@ -137,10 +143,17 @@ func _physics_process(_delta: float) -> void:
 			Input.action_press(h[0])
 		elif _frame == h[2]:
 			Input.action_release(h[0])
+	var cw := get_tree().current_scene as World
 	for c in _console:
-		var cw := get_tree().current_scene as World
-		if _frame == c[0] and cw and cw.console:
+		# Due and not run yet (c[2]); before the world is up it waits (Phase 95: they used
+		# to be dropped).
+		if c[2] or _frame < c[0]:
+			continue
+		if cw and cw.console and cw.player:
+			if _frame > c[0]:
+				print("DevCli console frame %d ran late at %d (world not ready)" % [c[0], _frame])
 			cw.console.run(c[1])  # without opening it, so inputs still reach the player
+			c[2] = true
 	for s in _shots:
 		if _frame == s[0]:
 			_take(s[1])
@@ -153,8 +166,17 @@ func _physics_process(_delta: float) -> void:
 		get_tree().quit()
 
 
+## Phase 95: the game pauses until the picture is drawn, so a shot at frame N shows
+## frame N (slow software rendering used to run a few more physics frames first).
 func _take(path: String) -> void:
+	var tree := get_tree()
+	var was := tree.paused
+	tree.paused = true
+	_capturing += 1
 	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	_capturing -= 1
+	tree.paused = was
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
 	print("DevCli shot frame %d -> %s %s" % [_frame, path, _watched()])

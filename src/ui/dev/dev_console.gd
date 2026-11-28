@@ -369,6 +369,7 @@ func _register() -> void:
 	_add("pos", "pos", "Your tile position.", func(_a: PackedStringArray) -> void:
 		var t := world.wrap_tile(world.world_to_tile(world.player.global_position))
 		_print("tile %d, %d" % [t.x, t.y]))
+	_add("tile", "tile [dx dy]", "What's in a tile: block, shape, wall, voxel cells. At the cursor, or dx, dy tiles from your feet (Phase 95, for scripted checks).", _tile)
 	_add("grow", "grow", "Grow every sapling into a tree now.", func(_a: PackedStringArray) -> void:
 		_print("%d saplings growing." % world.plants.grow_all()))
 	_add("pickups", "pickups [days]", "Count loose sticks and rocks in the loaded area; with days, let that much time pass for them (off screen).", func(a: PackedStringArray) -> void:
@@ -806,6 +807,8 @@ func _fill(a: PackedStringArray, wall: bool) -> void:
 			if wall:
 				world.request_set_wall(start + Vector2i(x, y), id)
 			else:
+				if id > 0:
+					world.voxels.clear_for_block(start + Vector2i(x, y))  # like placing: no water left inside
 				world.request_set_block(start + Vector2i(x, y), id)
 	_print("Filled %dx%d with %s." % [size.x, size.y, a[0]])
 
@@ -821,6 +824,24 @@ func _water(a: PackedStringArray) -> void:
 		for x in size.x:
 			n += world.voxels.request_fill(start + Vector2i(x, y), &"water")
 	_print("Poured %d cells of water." % n)
+
+
+func _tile(a: PackedStringArray) -> void:
+	var t := world.world_to_tile(world.item_user.cursor())
+	if a.size() == 2 and a[0].is_valid_int() and a[1].is_valid_int():
+		t = world.world_to_tile(world.player.global_position) + Vector2i(int(a[0]), int(a[1]))
+	t = world.wrap_tile(t)
+	var b := world.data.get_block(t.x, t.y)
+	var bname := "air" if b == WorldData.AIR else (String(world.blocks.def(b).id) if b > 0 and world.blocks.def(b) else str(b))
+	var w := world.data.get_wall(t.x, t.y)
+	var cells := PackedStringArray()
+	for m in world.voxels.materials:
+		var n := world.voxels.count_in(t, m.id)
+		if n > 0:
+			cells.append("%s %d" % [m.id, n])
+	_print("tile %d, %d: block %s, shape %d, wall %d, cells [%s]%s" % [t.x, t.y, bname,
+		world.data.get_shape(t.x, t.y) & 7, w, ", ".join(cells),
+		", active" if world.voxels._active.has(t) else ""])
 
 
 func _cursor(a: PackedStringArray) -> void:
