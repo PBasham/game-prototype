@@ -14,7 +14,9 @@ tunables change: Patrick tweaks things by hand from these docs.
 
 - Before building any gameplay system, send Patrick a short design brief (the choices
   that matter, with defaults) and wait for his input.
-- One phase per branch (`phase-NN-name`); the handoff lists what to playtest.
+- One phase per branch (`phase-NN-name`); the handoff lists what to playtest. Fixes from
+  reviewing a phase are that phase's number plus a letter (`phase-85b-name`, then 85c);
+  new work keeps counting up.
 - Commit on the phase branch and push it (`git push -u origin phase-NN-name`). Never
   open or retarget PRs. Finished phases get merged into `main` (fast-forward, since each
   phase branches from the last) and merged branches pruned; Patrick asked for that on

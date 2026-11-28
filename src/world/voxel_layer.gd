@@ -69,6 +69,13 @@ const Z := 3
 ## a whole (up to this many cells a step), so the air ends up under the ceiling or at the
 ## surface at once instead of trickling up a row at a time. 0 = off (the old trickle).
 @export var bubble_reach := 64
+## Phase 85b: air under a ceiling slides toward where the water reaches higher (so it
+## climbs a sloped ceiling to its top instead of sticking under every step).
+@export var climb_ceilings := true
+## Phase 85b: a pocket of air under water this small (cells; a tile is 16) fills in,
+## once its tile has sat still pocket_settle_steps. 0 = keep every pocket.
+@export var tiny_pocket_cells := 4
+@export var pocket_settle_steps := 10
 ## Phase 94: the step in C++ (addons/voxel_native) when it's there; off = the GDScript
 ## step below (kept until the native one is confirmed).
 @export var use_native := true
@@ -88,6 +95,10 @@ var _active: Dictionary[Vector2i, int] = {}
 ## runs out; the next step carries on from `_pending_at` (fair turns: no tile starves).
 var _pending: Array[Vector2i] = []
 var _pending_at := 0
+var _last_step_us := 0
+## Set by from_dict: the first frame paints the saved water around you at once (Phase
+## 85b: it used to fill in patch by patch, looking like it shuffled).
+var _paint_view_after_load := false
 ## The C++ step (VoxelStep), or null.
 var _native: RefCounted
 var _moved: Dictionary[Vector2i, bool] = {}
@@ -634,10 +645,14 @@ func _physics_process(delta: float) -> void:
 	if not Game.is_authority():
 		return
 	_acc = minf(_acc + delta * ticks_per_second, 3.0)
+	# The F3 overlay (Phase 85b): which step runs, how much is moving, the last step's time.
+	DebugOverlay.watch("water", "%s  %d active  step %.2f ms" % ["native" if native_on() else "GDScript",
+		_active.size(), _last_step_us / 1000.0])
 	while _acc >= 1.0:
 		_acc -= 1.0
 		var t0 := Time.get_ticks_usec()
 		step()
+		_last_step_us = Time.get_ticks_usec() - t0
 		PerfStats.add("voxel step%s (%d active)" % [" native" if native_on() else "", _active.size() / 500 * 500],
 			Time.get_ticks_usec() - t0)
 	if world.player:
@@ -668,6 +683,9 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	if world == null:
 		return
+	if _paint_view_after_load and world.player:
+		_paint_view_after_load = false
+		_paint_around_player()
 	if not _paint.is_empty() or not _paint_bulk.is_empty():
 		var t := Time.get_ticks_usec()
 		_flush_paint()
@@ -734,7 +752,7 @@ func _native_step() -> void:
 	_native.call("configure", {
 		"width_tiles": world.data.width, "height_tiles": world.data.height, "fall_cells": fall_cells,
 		"water_spread": water_spread, "sand_sink_chance": sand_sink_chance, "settle_steps": settle_steps,
-		"sleep_steps": sleep_steps, "solidify_piles": solidify_piles, "bubble_reach": bubble_reach,
+		"sleep_steps": sleep_steps, "solidify_piles": solidify_piles, "bubble_reach": bubble_reach, "climb_ceilings": climb_ceilings, "tiny_pocket_cells": tiny_pocket_cells, "pocket_settle_steps": pocket_settle_steps,
 		"sim_radius_tiles": sim_radius_tiles, "step_budget_ms": step_budget_ms, "behavior": _behavior,
 	})
 	var at := Vector2i(0, -(1 << 30))
@@ -804,6 +822,8 @@ func step() -> void:
 			continue
 		var idle := _active[t] + 1
 		_active[t] = idle
+		if tiny_pocket_cells > 0 and idle == pocket_settle_steps and _fill_tiny_pockets_in(t):
+			continue
 		if solidify_piles and idle >= settle_steps:
 			_try_solidify(t)
 		if idle >= sleep_steps:
@@ -975,7 +995,83 @@ func _step_liquid(c: Vector2i, byte: int) -> bool:
 			if _free(to + Vector2i.DOWN):
 				_move(c, to, byte)
 				return true
+	if climb_ceilings and _liquid(c + Vector2i.UP):
+		# Air beside us under a ceiling while the water over us reaches higher: swap, so
+		# the air moves under the higher part (then rises as a bubble).
+		for dd: int in [d, -d]:
+			var a := c + Vector2i(dd, 0)
+			if _free(a) and _ceiling(a + Vector2i.UP):
+				_move(c, a, byte)
+				return true
+	elif climb_ceilings and _ceiling(c + Vector2i.UP):
+		# Under the ceiling with air beside us: if the ceiling rises somewhere on our side
+		# (water over water further along), trade places so the air walks toward it.
+		for dd: int in [d, -d]:
+			if _free(c + Vector2i(dd, 0)) and _rise_along(c, -dd):
+				_move(c, c + Vector2i(dd, 0), byte)
+				return true
 	return false
+
+
+## Along the ceiling row from `c` toward `dir`: water under the ceiling until the water
+## reaches higher (water over water). Within water_spread cells.
+func _rise_along(c: Vector2i, dir: int) -> bool:
+	for k in range(1, water_spread + 1):
+		var p := c + Vector2i(dir * k, 0)
+		if not _liquid(p):
+			return false
+		if _liquid(p + Vector2i.UP):
+			return true
+		if not _ceiling(p + Vector2i.UP):
+			return false
+	return false
+
+
+## True when a cell is terrain or a solid cell (a ceiling over air), not water or air.
+func _ceiling(c: Vector2i) -> bool:
+	return _terrain_blocks(c) or (cell(c) != 0 and not _liquid(c))
+
+
+## A tile at rest: fills any tiny air pocket its water touches (Phase 85b). True if any.
+func _fill_tiny_pockets_in(t: Vector2i) -> bool:
+	var filled := false
+	for ly in N:
+		for lx in N:
+			var c := Vector2i(t.x * N + lx, t.y * N + ly)
+			var byte := cell(c)
+			if byte == 0 or _behavior[byte & 15] != VoxelMaterial.Behavior.LIQUID:
+				continue
+			for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if _free(c + d) and _fill_tiny_pocket(c + d, byte):
+					filled = true
+	return filled
+
+
+## The open cells joined to `start`; if there are at most tiny_pocket_cells of them and
+## one sits under a ceiling (a real pocket, not a gap in moving water), fills them with
+## `byte` (Phase 85b). True if filled.
+func _fill_tiny_pocket(start: Vector2i, byte: int) -> bool:
+	var seen: Dictionary[Vector2i, bool] = {start: true}
+	var todo: Array[Vector2i] = [start]
+	while not todo.is_empty():
+		var p: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var n := p + d
+			if seen.has(n) or not _free(n):
+				continue
+			seen[n] = true
+			if seen.size() > tiny_pocket_cells:
+				return false
+			todo.append(n)
+	var roofed := false
+	for p: Vector2i in seen:
+		roofed = roofed or _ceiling(p + Vector2i.UP)
+	if not roofed:
+		return false
+	for p: Vector2i in seen:
+		_set_cell(p, byte)
+		_moved[p] = true
+	return true
 
 
 ## Under water with open cells below (Phase 94): the column of liquid above drops into
@@ -1280,6 +1376,18 @@ func _view_tiles() -> Rect2i:
 		Vector2i(ceili(size.x / TILE) + 4, ceili(size.y / TILE) + 4))
 
 
+## Moves the queued (bulk) painting around the player to paint now: a screen and a bit.
+func _paint_around_player() -> void:
+	var at := world.wrap_tile(world.world_to_tile(world.player.global_position))
+	var half := Vector2i(ceili(get_viewport().get_visible_rect().size.x / TILE * 0.5) + 8,
+		ceili(get_viewport().get_visible_rect().size.y / TILE * 0.5) + 8)
+	var w := world.data.width
+	for t: Vector2i in _paint_bulk.keys():
+		if absi(posmod(t.x - at.x + w / 2, w) - w / 2) <= half.x and absi(t.y - at.y) <= half.y:
+			_paint_bulk.erase(t)
+			_paint[t] = true
+
+
 ## True when a tile without cells is rock with water beside it (a fringe to paint).
 func _has_fringe(t: Vector2i) -> bool:
 	return not tiles.has(t) and not _fringe_rects(t).is_empty()
@@ -1509,6 +1617,7 @@ func from_dict(d: Dictionary) -> void:
 	reset_pass()
 	if d.is_empty():
 		return
+	_paint_view_after_load = true
 	var names: Array = d.get("materials", [])
 	var remap := PackedByteArray()
 	remap.resize(16)

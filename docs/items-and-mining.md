@@ -644,6 +644,13 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
   hole mined under water goes straight to the top: under the nearest ceiling (a
   breathable pocket, which then spreads flat along the ceiling) or to the surface
   (the level drops a hair). `bubble_reach` 0 brings back the old trickle.
+- **Climbing (Phase 85b):** air under a ceiling slides toward where the water reaches
+  higher, so it climbs a sloped or stepped ceiling to its top (or out from under a
+  shelf and up to the surface) instead of leaving a sliver under every step. Water
+  still never slips through a corner. `climb_ceilings` (on).
+- **Tiny pockets (Phase 85b):** an air pocket of `tiny_pocket_cells` (4) cells or fewer
+  under a ceiling fills in once its tile has sat still `pocket_settle_steps` (10), so
+  there are no scattered thin lines; bigger pockets stay to breathe in. 0 keeps them all.
 - **Fair turns (Phase 94):** a step goes over the active tiles bottom up; when its time
   (`step_budget_ms` 5) runs out, the next step carries on where it stopped, so with a
   lot of water moving the far or high water still gets its turn (no frozen water).
@@ -655,7 +662,10 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
   carry a patch of the sand texture (picked by their shade), bricks show the texture
   where they are, water is see-through with a lighter surface. `cell_shade` (0.84)
   matches loose cells to the blocks the shader draws.
-- **Saving:** world meta "voxels" (material ids plus 16 bytes a tile).
+- **Saving:** world meta "voxels" (material ids plus 16 bytes a tile). On load the water
+  around you is painted on the first frame (the rest a bit at a time).
+- **F3:** the "water" line says which step runs (native or GDScript), how many tiles are
+  active and the last step's time. Console `voxnative on|off` switches.
 - Dev console: `water <w> <h>`, `boom [radius]`, `voxels`, and `fill sand <w> <h>` to drop sand.
 
 ## Siphon Liquid (Phase 54)

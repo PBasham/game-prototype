@@ -95,6 +95,7 @@ func test_water_levels_out_flat() -> void:
 		assert_lte(hs.max() - hs.min(), 1, "flat to a cell (native %s): %s" % [native, hs])
 
 
+## A ceiling wall to wall: the pocket can't escape and stays (breathing room).
 func test_air_rises_as_a_bubble_under_a_ceiling() -> void:
 	for native in _backends():
 		v.use_native = native
@@ -102,8 +103,8 @@ func test_air_rises_as_a_bubble_under_a_ceiling() -> void:
 		v._active.clear()
 		v.reset_pass()
 		_tank(0)
-		for x in range(2, 8):
-			w.request_set_block(floor_tile + Vector2i(x, -8), stone)  # a ceiling
+		for x in 10:
+			w.request_set_block(floor_tile + Vector2i(x, -8), stone)  # a ceiling, wall to wall
 		w.request_set_block(floor_tile + Vector2i(5, -4), stone)  # a block under it
 		for y in range(1, 13):
 			for x in 10:
@@ -118,7 +119,7 @@ func test_air_rises_as_a_bubble_under_a_ceiling() -> void:
 			"no air left in the column (native %s)" % native)
 		_steps(40)
 		var under := 0
-		for x in range(2, 8):
+		for x in 10:
 			under += VoxelLayer.CELLS - v.count_in(floor_tile + Vector2i(x, -7), &"water")
 		assert_eq(under, VoxelLayer.CELLS, "all the air sits under the ceiling (native %s)" % native)
 		assert_eq(_water_in_tank(), before, "no water made or lost (native %s)" % native)
@@ -137,3 +138,75 @@ func test_every_tile_gets_a_turn_on_a_tiny_budget() -> void:
 		_steps(8)
 		v.step_budget_ms = 5.0
 		assert_lt(v.count_in(drop, &"water"), VoxelLayer.CELLS, "the top tile moved (native %s)" % native)
+
+
+func test_air_climbs_a_sloped_ceiling() -> void:
+	for native in _backends():
+		v.use_native = native
+		v.tiles.clear()
+		v._active.clear()
+		v.reset_pass()
+		_tank(0)
+		# A ceiling in three steps, rising to the right: rows -8, -9, -10.
+		for x in 10:
+			var top := -8 - x / 3 if x < 9 else -10
+			w.request_set_block(floor_tile + Vector2i(x, top), stone)
+			for y in range(1, -top):
+				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		w.request_set_block(floor_tile + Vector2i(1, -4), stone)
+		v.clear_for_block(floor_tile + Vector2i(1, -4))
+		_steps(60)
+		var before := _water_in_tank()
+		w.request_set_block(floor_tile + Vector2i(1, -4), WorldData.AIR)  # mine it
+		_steps(300)
+		var high := 0
+		for x in range(6, 10):
+			high += VoxelLayer.CELLS - v.count_in(floor_tile + Vector2i(x, -9), &"water")
+		assert_eq(high, VoxelLayer.CELLS, "the air climbed to the highest step (native %s)" % native)
+		assert_eq(_water_in_tank(), before, "no water made or lost (native %s)" % native)
+
+
+func test_tiny_pockets_fill_in() -> void:
+	for native in _backends():
+		v.use_native = native
+		v.tiles.clear()
+		v._active.clear()
+		v.reset_pass()
+		_tank(12)
+		for x in 10:
+			w.request_set_block(floor_tile + Vector2i(x, -6), stone)  # wall to wall
+			v.clear_for_block(floor_tile + Vector2i(x, -6))
+		_steps(30)
+		# Two empty cells right under the block: a tiny pocket.
+		var c := Vector2i(floor_tile.x + 5, floor_tile.y - 5) * VoxelLayer.N
+		v._set_cell(c, 0)
+		v._set_cell(c + Vector2i(1, 0), 0)
+		_steps(30)
+		assert_eq(v.count_in(floor_tile + Vector2i(5, -5), &"water"), VoxelLayer.CELLS,
+			"a 2 cell pocket filled in (native %s)" % native)
+
+
+## A shelf with open water past its ends: the air goes around it and up to the surface.
+func test_air_escapes_from_under_a_shelf() -> void:
+	for native in _backends():
+		v.use_native = native
+		v.tiles.clear()
+		v._active.clear()
+		v.reset_pass()
+		_tank(0)
+		for x in range(2, 8):
+			w.request_set_block(floor_tile + Vector2i(x, -8), stone)
+		w.request_set_block(floor_tile + Vector2i(5, -4), stone)
+		for y in range(1, 13):
+			for x in 10:
+				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		_steps(60)
+		var before := _water_in_tank()
+		w.request_set_block(floor_tile + Vector2i(5, -4), WorldData.AIR)
+		_steps(400)
+		var under := 0
+		for y in range(1, 8):
+			for x in 10:
+				under += VoxelLayer.CELLS - v.count_in(floor_tile + Vector2i(x, -y), &"water")
+		assert_eq(under, 0, "no air left under the shelf (native %s)" % native)
+		assert_eq(_water_in_tank(), before, "no water made or lost (native %s)" % native)

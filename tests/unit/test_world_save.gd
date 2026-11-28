@@ -56,3 +56,18 @@ func test_seed_from_text() -> void:
 	assert_eq(WorldInfo.seed_from_text("123"), 123)
 	assert_eq(WorldInfo.seed_from_text("forest"), WorldInfo.seed_from_text("forest"))
 	assert_ne(WorldInfo.seed_from_text("forest"), WorldInfo.seed_from_text("Forest"))
+
+
+## Phase 85b: a load reads the save's extra sections once, not once a section, and a
+## new save is never answered from the old copy.
+func test_extra_sections_read_once_and_refresh_after_save() -> void:
+	var info := WorldInfo.create("Extras", WorldData.Size.MEDIUM, 7)
+	var c := ChunkData.new(Vector2i(0, 0))
+	c.modified = true
+	assert_eq(WorldSave.save(PATH, info, [c] as Array[ChunkData], blocks, walls, {WorldSave.META_KILLS: {"slime": 3}}), OK)
+	assert_eq(WorldSave.read_extra(PATH, WorldSave.META_KILLS).get("slime"), 3)
+	assert_eq(WorldSave._meta_path, PATH, "kept for the rest of the load")
+	assert_eq(WorldSave.save(PATH, info, [c] as Array[ChunkData], blocks, walls, {WorldSave.META_KILLS: {"slime": 5}}), OK)
+	assert_eq(WorldSave.read_extra(PATH, WorldSave.META_KILLS).get("slime"), 5, "a save forgets the old copy")
+	WorldSave.forget_meta()
+	assert_eq(WorldSave._meta_cache.size(), 0)

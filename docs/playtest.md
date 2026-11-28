@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 85b: air pockets, faster loads (branch phase-85b-air-pockets)**
+- [ ] F3 has a "water" line: it should say native. Console `voxnative off` / `on` switches to compare.
+- [ ] Mine under a sloped or stepped ceiling under water: the air climbs to the top in one pocket, no slivers under each step.
+- [ ] Under a shelf with open water past its ends, the air goes out around it and up to the surface.
+- [ ] No scattered thin lines of air; pockets bigger than a few cells stay to breathe in.
+- [ ] Loading your Testing world: faster than this morning; the water in view is there from the first frame.
+
 **Phase 94: native water, bubbles, fair turns (branch phase-94-native-water)**
 - [ ] F3 / `--perf` shows "voxel step native": the C++ step is running (if it says just "voxel step", tell Claude).
 - [ ] Mine a block under water: the hole fills right away and the air pops up as one pocket under the ceiling (or the surface), no stripes trickling up.

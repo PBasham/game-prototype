@@ -369,6 +369,13 @@ func _register() -> void:
 	_add("pos", "pos", "Your tile position.", func(_a: PackedStringArray) -> void:
 		var t := world.wrap_tile(world.world_to_tile(world.player.global_position))
 		_print("tile %d, %d" % [t.x, t.y]))
+	_add("voxnative", "voxnative [on|off]", "The water and sand step: native C++ (on) or the GDScript one (off), to compare (Phase 85b).", func(a: PackedStringArray) -> void:
+		if world.voxels._native == null:
+			_print("The native step didn't load (addons/voxel_native): GDScript only.")
+			return
+		if a.size() == 1:
+			world.voxels.use_native = a[0] != "off"
+		_print("Water step: %s." % ("native" if world.voxels.native_on() else "GDScript")))
 	_add("tile", "tile [dx dy]", "What's in a tile: block, shape, wall, voxel cells. At the cursor, or dx, dy tiles from your feet (Phase 95, for scripted checks).", _tile)
 	_add("grow", "grow", "Grow every sapling into a tree now.", func(_a: PackedStringArray) -> void:
 		_print("%d saplings growing." % world.plants.grow_all()))

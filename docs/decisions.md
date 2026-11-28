@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-28: Phase 85b, air pockets, faster loads
+
+- **Patrick (85a review):** bubbles fill fast but stick in staircases under sloped
+  ceilings; scattered thin lines; try filling tiny pockets; the world loads slower every
+  time; reloaded water shows up late and shuffles; F3 didn't say native.
+- **Claude:** air now walks along a ceiling toward where the water reaches higher, so
+  it climbs to the top (or out from under a shelf) and water still never cuts corners.
+  Pockets of 4 cells or fewer fill once settled (gaps in moving water are left alone).
+  Loads read the save's extra sections once instead of about 15 times (each read
+  decoded all saved water and the map). Saved water around you paints on the first
+  frame. F3 "water" line and console `voxnative`. Fix phases are named after the phase
+  they fix (85b).
+
 ## 2026-11-28: Phase 95, scripted-run fixes and the changelog
 
 - **Patrick:** fix the tooling so Claude doesn't chase fake bugs; nothing that changes

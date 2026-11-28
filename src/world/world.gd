@@ -324,6 +324,7 @@ func _ready() -> void:
 	if is_saved():
 		for d: Dictionary in WorldSave.read_extra(info.path, WorldSave.META_BAGS).get("list", []):
 			_bags.add_child(ItemBag.from_dict(self, d))
+		WorldSave.forget_meta()  # read once for the whole load (Phase 85b); free it now
 	effects = Node2D.new()
 	effects.name = "Effects"  # projectiles, damage numbers, dev dummies
 	add_child(effects)

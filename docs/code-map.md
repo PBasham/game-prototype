@@ -602,6 +602,16 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 85b: air pockets, faster loads
+
+| Change | Where |
+| --- | --- |
+| Air climbs ceilings | `VoxelLayer.climb_ceilings`, `_ceiling`, `_rise_along` (end of `_step_liquid`); `VoxelStep::ceiling`, `rise_along` |
+| Tiny pockets | `VoxelLayer.tiny_pocket_cells`, `pocket_settle_steps`, `_fill_tiny_pockets_in`, `_fill_tiny_pocket` (from `step` when a tile has idled); `VoxelStep::fill_tiny_pockets_in`, `fill_tiny_pocket` |
+| F3 and console | DebugOverlay watch "water" (`VoxelLayer._physics_process`); console `voxnative` |
+| Loads | `WorldSave._meta`, `forget_meta` (the meta read once a load; `World._ready` frees it); `VoxelLayer._paint_around_player` after `from_dict` |
+| Tests | `test_native_water.gd` (climb, escape, tiny pockets), `test_world_save.gd` |
+
 ## Phase 94: native water, bubbles, fair turns
 
 | Change | Where |

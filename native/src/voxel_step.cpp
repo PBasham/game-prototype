@@ -29,6 +29,9 @@ void VoxelStep::configure(const Dictionary &s) {
 	sleep_steps = int(s.get("sleep_steps", 30));
 	solidify = bool(s.get("solidify_piles", false));
 	bubble_reach = int(s.get("bubble_reach", 64));
+	climb_ceilings = bool(s.get("climb_ceilings", true));
+	tiny_pocket_cells = int(s.get("tiny_pocket_cells", 4));
+	pocket_settle_steps = int(s.get("pocket_settle_steps", 10));
 	sim_radius = int(s.get("sim_radius_tiles", 96));
 	budget_ms = double(s.get("step_budget_ms", 5.0));
 	PackedInt32Array b = s.get("behavior", PackedInt32Array());
@@ -228,6 +231,9 @@ Dictionary VoxelStep::step(Dictionary tiles, Dictionary active, const Vector2i &
 		}
 		int idle = int(active.get(t, 0)) + 1;
 		active[t] = idle;
+		if (tiny_pocket_cells > 0 && idle == pocket_settle_steps && fill_tiny_pockets_in(t)) {
+			continue;
+		}
 		if (solidify && idle >= settle_steps) {
 			settled.push_back(t);
 		}
@@ -488,7 +494,110 @@ bool VoxelStep::step_liquid(int cx, int cy, int b) {
 			}
 		}
 	}
+	if (climb_ceilings && is_liquid(cx, cy - 1)) {
+		// Air beside us under a ceiling while the water over us reaches higher: swap.
+		for (int dd : {d, -d}) {
+			if (is_free(cx + dd, cy) && ceiling(cx + dd, cy - 1)) {
+				move(cx, cy, cx + dd, cy, b);
+				return true;
+			}
+		}
+	} else if (climb_ceilings && ceiling(cx, cy - 1)) {
+		// Under the ceiling with air beside us: if the ceiling rises on our side, trade.
+		for (int dd : {d, -d}) {
+			if (is_free(cx + dd, cy) && rise_along(cx, cy, -dd)) {
+				move(cx, cy, cx + dd, cy, b);
+				return true;
+			}
+		}
+	}
 	return false;
+}
+
+bool VoxelStep::rise_along(int cx, int cy, int dir) {
+	for (int k = 1; k <= water_spread; k++) {
+		int px = cx + dir * k;
+		if (!is_liquid(px, cy)) {
+			return false;
+		}
+		if (is_liquid(px, cy - 1)) {
+			return true;
+		}
+		if (!ceiling(px, cy - 1)) {
+			return false;
+		}
+	}
+	return false;
+}
+
+bool VoxelStep::fill_tiny_pockets_in(const Vector2i &t) {
+	bool filled = false;
+	static const int D[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+	for (int ly = 0; ly < N; ly++) {
+		for (int lx = 0; lx < N; lx++) {
+			int cx = t.x * N + lx, cy = t.y * N + ly;
+			int b = cell(cx, cy);
+			if (b == 0 || behavior[b & 15] != LIQUID) {
+				continue;
+			}
+			for (const auto &d : D) {
+				if (is_free(cx + d[0], cy + d[1]) && fill_tiny_pocket(cx + d[0], cy + d[1], b)) {
+					filled = true;
+				}
+			}
+		}
+	}
+	return filled;
+}
+
+bool VoxelStep::ceiling(int cx, int cy) {
+	if (terrain_blocks(cx, cy)) {
+		return true;
+	}
+	int v = cell(cx, cy);
+	return v != 0 && behavior[v & 15] != LIQUID;
+}
+
+// The open cells joined to (sx, sy); if at most tiny_pocket_cells of them, fills them.
+bool VoxelStep::fill_tiny_pocket(int sx, int sy, int b) {
+	int wc = width_tiles * N;
+	auto wkey = [&](int x, int y) { return key(((x % wc) + wc) % wc, y); };
+	std::vector<std::pair<int, int>> seen;
+	std::vector<std::pair<int, int>> todo;
+	std::unordered_set<int64_t> mark;
+	seen.push_back({ sx, sy });
+	todo.push_back({ sx, sy });
+	mark.insert(wkey(sx, sy));
+	static const int D[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+	while (!todo.empty()) {
+		auto p = todo.back();
+		todo.pop_back();
+		for (const auto &d : D) {
+			int nx = p.first + d[0], ny = p.second + d[1];
+			int64_t k = wkey(nx, ny);
+			if (mark.count(k) || !is_free(nx, ny)) {
+				continue;
+			}
+			mark.insert(k);
+			seen.push_back({ nx, ny });
+			if (int(seen.size()) > tiny_pocket_cells) {
+				return false;
+			}
+			todo.push_back({ nx, ny });
+		}
+	}
+	bool roofed = false;
+	for (const auto &p : seen) {
+		roofed = roofed || ceiling(p.first, p.second - 1);
+	}
+	if (!roofed) {
+		return false;
+	}
+	for (const auto &p : seen) {
+		set_cell(p.first, p.second, b);
+		moved.insert(wkey(p.first, p.second));
+	}
+	return true;
 }
 
 // Under water with open cells below: the liquid column above drops into them as a whole

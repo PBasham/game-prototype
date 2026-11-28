@@ -13,7 +13,12 @@ the version also goes in `project.godot` (`application/config/version`).
   making a pocket you can breathe in under the nearest ceiling, instead of thin stripes
   of air creeping upward.
 
+- Air trapped under water climbs sloped ceilings to their highest point (or escapes
+  around a ledge to the surface), and tiny slivers of air fill in.
+
 ### Fixed
+- Worlds load faster, especially after a lot of play.
+- Water in view appears right away when you load a world instead of filling in.
 - Water stopping partway when a lot of it was moving at once.
 - Water settling into staircase slopes instead of spreading flat after an explosion.
 

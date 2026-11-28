@@ -56,6 +56,7 @@ const META_SEA_PLANTS := "sea_plants"
 static func save(path: String, info: WorldInfo, chunks: Array[ChunkData], blocks: TileTypes, walls: TileTypes,
 		extra: Dictionary = {}, objects: TileTypes = null) -> Error:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	forget_meta()
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -131,6 +132,25 @@ static func load_chunks(path: String, blocks: TileTypes, walls: TileTypes,
 
 ## One extra entry from a world file's meta (plants...); empty if missing.
 static func read_extra(path: String, key: String) -> Dictionary:
+	var meta := _meta(path)
+	var v: Variant = meta.get(key, {})
+	return v if v is Dictionary else {}
+
+
+## The last world file's meta, kept so a load reads it once instead of once a section
+## (Phase 85b: loads slowed as saved water and the map grew). Re-read when the file
+## changes (its modified time) or after a save.
+static var _meta_path := ""
+static var _meta_time := 0
+static var _meta_cache: Dictionary = {}
+
+
+static func _meta(path: String) -> Dictionary:
+	var mtime := FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0
+	if path == _meta_path and mtime == _meta_time and mtime != 0:
+		return _meta_cache
+	_meta_path = ""
+	_meta_cache = {}
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {}
@@ -140,11 +160,20 @@ static func read_extra(path: String, key: String) -> Dictionary:
 	var meta: Variant = f.get_var()
 	if not meta is Dictionary:
 		return {}
-	var v: Variant = (meta as Dictionary).get(key, {})
-	return v if v is Dictionary else {}
+	_meta_path = path
+	_meta_time = mtime
+	_meta_cache = meta
+	return _meta_cache
+
+
+## Forgets the kept meta (after saving or deleting a world).
+static func forget_meta() -> void:
+	_meta_path = ""
+	_meta_cache = {}
 
 
 static func delete(path: String) -> void:
+	forget_meta()
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 
