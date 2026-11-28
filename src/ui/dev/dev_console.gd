@@ -376,6 +376,24 @@ func _register() -> void:
 		if a.size() == 1:
 			world.voxels.use_native = a[0] != "off"
 		_print("Water step: %s." % ("native" if world.voxels.native_on() else "GDScript")))
+	_add("waterfix", "waterfix kinds | wake [radius]", "Debug stuck water (Phase 85c): kinds = the native step forgets what it knew of the terrain; wake = every water tile within radius (64) moves again.", func(a: PackedStringArray) -> void:
+		if a.is_empty():
+			_print("Usage: waterfix kinds | wake [radius]")
+			return
+		if a[0] == "kinds":
+			if world.voxels._native:
+				world.voxels._native.call("forget_kinds")
+			_print("Terrain forgotten: if stuck water moves now, tell Claude 'kinds'.")
+		elif a[0] == "wake":
+			var r := int(a[1]) if a.size() > 1 and a[1].is_valid_int() else 64
+			var at := world.wrap_tile(world.world_to_tile(world.player.global_position))
+			var n := 0
+			for t: Vector2i in world.voxels.tiles:
+				var dx := absi(posmod(t.x - at.x + world.data.width / 2, world.data.width) - world.data.width / 2)
+				if dx <= r and absi(t.y - at.y) <= r:
+					world.voxels._active[t] = 0
+					n += 1
+			_print("Woke %d water tiles: if stuck water moves now, tell Claude 'wake'." % n))
 	_add("tile", "tile [dx dy]", "What's in a tile: block, shape, wall, voxel cells. At the cursor, or dx, dy tiles from your feet (Phase 95, for scripted checks).", _tile)
 	_add("grow", "grow", "Grow every sapling into a tree now.", func(_a: PackedStringArray) -> void:
 		_print("%d saplings growing." % world.plants.grow_all()))

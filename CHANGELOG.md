@@ -13,8 +13,9 @@ the version also goes in `project.godot` (`application/config/version`).
   making a pocket you can breathe in under the nearest ceiling, instead of thin stripes
   of air creeping upward.
 
-- Air trapped under water climbs sloped ceilings to their highest point (or escapes
-  around a ledge to the surface), and tiny slivers of air fill in.
+- Water levels out like in Terraria: tunnels dug beside water fill all the way, edges
+  are flat, and a room dug up into rock from under water stays dry. Tiny slivers of
+  trapped air fill in.
 
 ### Fixed
 - Worlds load faster, especially after a lot of play.

@@ -69,9 +69,10 @@ const Z := 3
 ## a whole (up to this many cells a step), so the air ends up under the ceiling or at the
 ## surface at once instead of trickling up a row at a time. 0 = off (the old trickle).
 @export var bubble_reach := 64
-## Phase 85b: air under a ceiling slides toward where the water reaches higher (so it
-## climbs a sloped ceiling to its top instead of sticking under every step).
-@export var climb_ceilings := true
+## Phase 85c: water with water over it flows sideways into open space at its level
+## (it's pushed by the water above), like Terraria: holes and corners beside water under
+## the surface fill, edges go flat, and water never moves up (dug rooms above stay dry).
+@export var level_sideways := true
 ## Phase 85b: a pocket of air under water this small (cells; a tile is 16) fills in,
 ## once its tile has sat still pocket_settle_steps. 0 = keep every pocket.
 @export var tiny_pocket_cells := 4
@@ -752,7 +753,7 @@ func _native_step() -> void:
 	_native.call("configure", {
 		"width_tiles": world.data.width, "height_tiles": world.data.height, "fall_cells": fall_cells,
 		"water_spread": water_spread, "sand_sink_chance": sand_sink_chance, "settle_steps": settle_steps,
-		"sleep_steps": sleep_steps, "solidify_piles": solidify_piles, "bubble_reach": bubble_reach, "climb_ceilings": climb_ceilings, "tiny_pocket_cells": tiny_pocket_cells, "pocket_settle_steps": pocket_settle_steps,
+		"sleep_steps": sleep_steps, "solidify_piles": solidify_piles, "bubble_reach": bubble_reach, "level_sideways": level_sideways, "tiny_pocket_cells": tiny_pocket_cells, "pocket_settle_steps": pocket_settle_steps,
 		"sim_radius_tiles": sim_radius_tiles, "step_budget_ms": step_budget_ms, "behavior": _behavior,
 	})
 	var at := Vector2i(0, -(1 << 30))
@@ -995,27 +996,24 @@ func _step_liquid(c: Vector2i, byte: int) -> bool:
 			if _free(to + Vector2i.DOWN):
 				_move(c, to, byte)
 				return true
-	if climb_ceilings and _liquid(c + Vector2i.UP):
-		# Air beside us under a ceiling while the water over us reaches higher: swap, so
-		# the air moves under the higher part (then rises as a bubble).
+	if level_sideways and _liquid(c + Vector2i.UP):
 		for dd: int in [d, -d]:
-			var a := c + Vector2i(dd, 0)
-			if _free(a) and _ceiling(a + Vector2i.UP):
-				_move(c, a, byte)
+			if _free(c + Vector2i(dd, 0)):
+				_move(c, c + Vector2i(dd, 0), byte)
 				return true
-	elif climb_ceilings and _ceiling(c + Vector2i.UP):
-		# Under the ceiling with air beside us: if the ceiling rises somewhere on our side
-		# (water over water further along), trade places so the air walks toward it.
+	elif level_sideways and _ceiling(c + Vector2i.UP):
+		# Under a ceiling (a tunnel under the surface): pushed along if the water behind us
+		# in this row reaches up to more water.
 		for dd: int in [d, -d]:
-			if _free(c + Vector2i(dd, 0)) and _rise_along(c, -dd):
+			if _free(c + Vector2i(dd, 0)) and _pushed_from(c, -dd):
 				_move(c, c + Vector2i(dd, 0), byte)
 				return true
 	return false
 
 
-## Along the ceiling row from `c` toward `dir`: water under the ceiling until the water
-## reaches higher (water over water). Within water_spread cells.
-func _rise_along(c: Vector2i, dir: int) -> bool:
+## Along the row from `c` toward `dir`: water under a ceiling until some has water over
+## it (so this row is under the surface and the water presses along). Within water_spread.
+func _pushed_from(c: Vector2i, dir: int) -> bool:
 	for k in range(1, water_spread + 1):
 		var p := c + Vector2i(dir * k, 0)
 		if not _liquid(p):

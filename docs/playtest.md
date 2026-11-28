@@ -358,6 +358,14 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 85c: Terraria-style water (branch phase-85c-terraria-water)**
+- [ ] Dig a tunnel sideways into rock from under water: it fills all the way in.
+- [ ] From inside that tunnel, dig up into the rock: the room above stays dry, with a flat water line at the opening.
+- [ ] Dig a space open to the water along its side (like the diagonal cut earlier): it fills, like Terraria.
+- [ ] No diagonal staircase edges where water meets air; edges are flat.
+- [ ] Mine under a shelf with open water past its ends: the air works out and up; no slivers left.
+- [ ] Water that won't fall into open space below it: console `waterfix kinds`, then `waterfix wake`; tell Claude which one fixed it.
+
 **Phase 85b: air pockets, faster loads (branch phase-85b-air-pockets)**
 - [ ] F3 has a "water" line: it should say native. Console `voxnative off` / `on` switches to compare.
 - [ ] Mine under a sloped or stepped ceiling under water: the air climbs to the top in one pocket, no slivers under each step.

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-28: Phase 85c, Terraria-style water
+
+- **Patrick (85b review):** wants Terraria's water: no special breathing pockets, but a
+  room dug up into rock from under water must stay dry; staircase edges still showed.
+- **Claude:** 85b's "air climbs toward higher water" replaced by Terraria's rule: water
+  only moves down and sideways; water pressed by water above (or along a tunnel from
+  it) flows sideways into open space at its level. Dug spaces open to water along
+  their side fill (as in Terraria); spaces open only at the bottom stay dry. Claude had
+  first said Terraria fills every dome; wrong: its water never goes up.
+
 ## 2026-11-28: Phase 85b, air pockets, faster loads
 
 - **Patrick (85a review):** bubbles fill fast but stick in staircases under sloped

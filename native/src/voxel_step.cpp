@@ -29,7 +29,7 @@ void VoxelStep::configure(const Dictionary &s) {
 	sleep_steps = int(s.get("sleep_steps", 30));
 	solidify = bool(s.get("solidify_piles", false));
 	bubble_reach = int(s.get("bubble_reach", 64));
-	climb_ceilings = bool(s.get("climb_ceilings", true));
+	level_sideways = bool(s.get("level_sideways", true));
 	tiny_pocket_cells = int(s.get("tiny_pocket_cells", 4));
 	pocket_settle_steps = int(s.get("pocket_settle_steps", 10));
 	sim_radius = int(s.get("sim_radius_tiles", 96));
@@ -494,18 +494,18 @@ bool VoxelStep::step_liquid(int cx, int cy, int b) {
 			}
 		}
 	}
-	if (climb_ceilings && is_liquid(cx, cy - 1)) {
-		// Air beside us under a ceiling while the water over us reaches higher: swap.
+	if (level_sideways && is_liquid(cx, cy - 1)) {
+		// Water over us pushes us sideways into open space at our level (Terraria-like).
 		for (int dd : {d, -d}) {
-			if (is_free(cx + dd, cy) && ceiling(cx + dd, cy - 1)) {
+			if (is_free(cx + dd, cy)) {
 				move(cx, cy, cx + dd, cy, b);
 				return true;
 			}
 		}
-	} else if (climb_ceilings && ceiling(cx, cy - 1)) {
-		// Under the ceiling with air beside us: if the ceiling rises on our side, trade.
+	} else if (level_sideways && ceiling(cx, cy - 1)) {
+		// Under a ceiling: pushed along if the water behind us reaches up to more water.
 		for (int dd : {d, -d}) {
-			if (is_free(cx + dd, cy) && rise_along(cx, cy, -dd)) {
+			if (is_free(cx + dd, cy) && pushed_from(cx, cy, -dd)) {
 				move(cx, cy, cx + dd, cy, b);
 				return true;
 			}
@@ -514,21 +514,6 @@ bool VoxelStep::step_liquid(int cx, int cy, int b) {
 	return false;
 }
 
-bool VoxelStep::rise_along(int cx, int cy, int dir) {
-	for (int k = 1; k <= water_spread; k++) {
-		int px = cx + dir * k;
-		if (!is_liquid(px, cy)) {
-			return false;
-		}
-		if (is_liquid(px, cy - 1)) {
-			return true;
-		}
-		if (!ceiling(px, cy - 1)) {
-			return false;
-		}
-	}
-	return false;
-}
 
 bool VoxelStep::fill_tiny_pockets_in(const Vector2i &t) {
 	bool filled = false;
@@ -548,6 +533,22 @@ bool VoxelStep::fill_tiny_pockets_in(const Vector2i &t) {
 		}
 	}
 	return filled;
+}
+
+bool VoxelStep::pushed_from(int cx, int cy, int dir) {
+	for (int k = 1; k <= water_spread; k++) {
+		int px = cx + dir * k;
+		if (!is_liquid(px, cy)) {
+			return false;
+		}
+		if (is_liquid(px, cy - 1)) {
+			return true;
+		}
+		if (!ceiling(px, cy - 1)) {
+			return false;
+		}
+	}
+	return false;
 }
 
 bool VoxelStep::ceiling(int cx, int cy) {

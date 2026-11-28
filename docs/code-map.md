@@ -602,11 +602,19 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 85c: Terraria-style leveling
+
+| Change | Where |
+| --- | --- |
+| Leveling | `VoxelLayer.level_sideways`, `_pushed_from`, `_ceiling` (end of `_step_liquid`); `VoxelStep::pushed_from`, `ceiling` |
+| Debugging stuck water | console `waterfix kinds` (native step forgets terrain) / `waterfix wake [r]` |
+| Tests | `test_native_water.gd`: `test_a_room_dug_up_from_under_water_stays_dry` |
+
 ## Phase 85b: air pockets, faster loads
 
 | Change | Where |
 | --- | --- |
-| Air climbs ceilings | `VoxelLayer.climb_ceilings`, `_ceiling`, `_rise_along` (end of `_step_liquid`); `VoxelStep::ceiling`, `rise_along` |
+| Air climbs ceilings | (replaced in 85c by leveling, below) |
 | Tiny pockets | `VoxelLayer.tiny_pocket_cells`, `pocket_settle_steps`, `_fill_tiny_pockets_in`, `_fill_tiny_pocket` (from `step` when a tile has idled); `VoxelStep::fill_tiny_pockets_in`, `fill_tiny_pocket` |
 | F3 and console | DebugOverlay watch "water" (`VoxelLayer._physics_process`); console `voxnative` |
 | Loads | `WorldSave._meta`, `forget_meta` (the meta read once a load; `World._ready` frees it); `VoxelLayer._paint_around_player` after `from_dict` |

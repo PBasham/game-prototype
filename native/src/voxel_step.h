@@ -63,7 +63,7 @@ private:
 	int sleep_steps = 30;
 	bool solidify = false;
 	int bubble_reach = 64;
-	bool climb_ceilings = true;
+	bool level_sideways = true;
 	int tiny_pocket_cells = 4;
 	int pocket_settle_steps = 10;
 	int sim_radius = 96;
@@ -108,7 +108,7 @@ private:
 	bool step_liquid(int cx, int cy, int b);
 	void bubble(int cx, int cy);
 	bool ceiling(int cx, int cy);
-	bool rise_along(int cx, int cy, int dir);
+	bool pushed_from(int cx, int cy, int dir);
 	bool fill_tiny_pocket(int sx, int sy, int b);
 	bool fill_tiny_pockets_in(const Vector2i &t);
 	static bool in_shape(int s, double x, double y);

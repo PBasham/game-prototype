@@ -644,10 +644,12 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
   hole mined under water goes straight to the top: under the nearest ceiling (a
   breathable pocket, which then spreads flat along the ceiling) or to the surface
   (the level drops a hair). `bubble_reach` 0 brings back the old trickle.
-- **Climbing (Phase 85b):** air under a ceiling slides toward where the water reaches
-  higher, so it climbs a sloped or stepped ceiling to its top (or out from under a
-  shelf and up to the surface) instead of leaving a sliver under every step. Water
-  still never slips through a corner. `climb_ceilings` (on).
+- **Leveling like Terraria (Phase 85c):** water only moves down and sideways, never up.
+  Water with water over it flows sideways into open space at its level, and water
+  under a ceiling keeps flowing along a tunnel when the water behind it reaches up to
+  more water (`level_sideways`, on). So holes and tunnels dug beside water under the
+  surface fill, pocket edges go flat, air under a shelf works its way out and up, and
+  a room dug up into rock from under water stays dry above its opening.
 - **Tiny pockets (Phase 85b):** an air pocket of `tiny_pocket_cells` (4) cells or fewer
   under a ceiling fills in once its tile has sat still `pocket_settle_steps` (10), so
   there are no scattered thin lines; bigger pockets stay to breathe in. 0 keeps them all.
