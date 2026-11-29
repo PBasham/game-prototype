@@ -602,6 +602,15 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 97c: water painting speed
+
+| Change | Where |
+| --- | --- |
+| Copied pictures | `VoxelLayer._water_pictures` (grain, surface, under-surface per kind), `_paint_water_fast` (open tiles); `_paint_water` keeps the slow path for sand and shapes |
+| Repaint what shows | `_repaint_water(t, old, now)` from `_water_touched` (GDScript step keeps the old value in `_wchanged`) and `_native_water_step` (C++ returns `old`) |
+| Budget | `paint_budget_ms`, `_flush_paint`; F3 water line `_last_paint_us` |
+| Faster counting | `_bits` (nibble table) |
+
 ## Phase 97b: level water, Terraria-style drawing
 
 | Change | Where |

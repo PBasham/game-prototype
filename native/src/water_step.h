@@ -7,6 +7,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/callable.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_int64_array.hpp>
 #include <godot_cpp/variant/vector2i.hpp>
 
 #include <cstdint>
@@ -46,6 +47,7 @@ private:
 		int f = 0;
 		int s = 0;
 		int open = -1;  // open cell mask, -1 = not worked out yet
+		int64_t orig = 0;  // packed as it was before this step
 		bool dirty = false;
 	};
 

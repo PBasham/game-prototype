@@ -57,6 +57,8 @@ const FULL := 256
 @export var water_fringe := 3
 ## Water cells' opacity.
 @export_range(0.0, 1.0) var water_alpha := 0.72
+## Most milliseconds a frame spends repainting changed water (the rest waits a frame).
+@export var paint_budget_ms := 6.0
 ## How much each cell of water varies in shade (0 flat color, 1 the old cell look).
 @export_range(0.0, 1.0) var water_grain := 0.25
 ## Generated water nothing has touched (a pristine chunk) is dropped from memory this far
@@ -89,7 +91,8 @@ var water: Dictionary[Vector2i, int] = {}
 var _wactive: Dictionary[Vector2i, int] = {}
 var _wpending: Array[Vector2i] = []
 var _wpending_at := 0
-var _wchanged: Dictionary[Vector2i, bool] = {}
+## Tiles changed this step, with their water before it (to repaint only what shows).
+var _wchanged: Dictionary[Vector2i, int] = {}
 var _in_wstep := false
 var _water_native: RefCounted
 ## The flow on each tile's right edge (units a step, + to the right).
@@ -437,12 +440,11 @@ func open_mask(t: Vector2i) -> int:
 	return mask
 
 
+const _NIBBLE_BITS := [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4]
+
+
 static func _bits(m: int) -> int:
-	var n := 0
-	while m != 0:
-		m &= m - 1
-		n += 1
-	return n
+	return _NIBBLE_BITS[m & 15] + _NIBBLE_BITS[(m >> 4) & 15] + _NIBBLE_BITS[(m >> 8) & 15] + _NIBBLE_BITS[(m >> 12) & 15]
 
 
 ## Units of water a tile can hold.
@@ -483,6 +485,89 @@ func _water_shape(t: Vector2i) -> PackedInt32Array:
 		if na == a + 1 and not _pours(n):
 			a = na
 	return PackedInt32Array([1, _fill_rows(open, a), _fill_rows(open, _salt(v)), 0, 16])
+
+
+## The water pictures (Phase 97c): per kind (fresh, salt) a 64x64 art pixel picture of the
+## grain (it repeats every 16 cells, the same as painting each cell), plus its surface line
+## and the line under it, so a tile's water is one or a few copies instead of 64 fills.
+var _water_tex: Array[Image] = []
+var _last_paint_us := 0
+var _water_tex_key := Vector2(-1, -1)
+
+
+func _water_pictures() -> Array[Image]:
+	var key := Vector2(water_alpha, water_grain)
+	if _water_tex_key == key and not _water_tex.is_empty():
+		return _water_tex
+	_water_tex_key = key
+	_water_tex.clear()
+	for kind_id: StringName in [&"water", &"salt_water"]:
+		var pal := _palettes[code_of(kind_id) - 1]
+		for lighten: float in [0.0, 0.4, 0.15]:
+			var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+			for cy in 16:
+				for cx in 16:
+					var shade := (cx * 7 + cy * 13) & 15
+					var col := pal[8].lerp(pal[shade], water_grain)
+					col.a = water_alpha
+					if lighten > 0.0:
+						col = col.lightened(lighten)
+					img.fill_rect(Rect2i(cx * 4, cy * 4, 4, 4), col)
+			_water_tex.append(img)
+	return _water_tex
+
+
+## A tile with no sand and no shape: its water is copied from the pictures.
+func _paint_water_fast(img: Image, t: Vector2i, at: Vector2i, alone: bool) -> bool:
+	var pics := _water_pictures()
+	var v: int = water[t]
+	var a := _fresh(v) + _salt(v)
+	var o := Vector2i(posmod(t.x * 16, 64), posmod(t.y * 16, 64))  # where the grain lines up
+	var salty := _salt(v) * 2 > a
+	if a < FULL and _pours(t):
+		var x0 := (16 - clampi(roundi(a / 16.0), 2, 16)) / 2
+		var x1 := 16 - x0
+		if water.has(Vector2i(world.data.wrap_x(t.x - 1), t.y)):
+			x0 = 0
+		if water.has(Vector2i(world.data.wrap_x(t.x + 1), t.y)):
+			x1 = 16
+		img.blit_rect(pics[3 if salty else 0], Rect2i(o + Vector2i(x0, 0), Vector2i(x1 - x0, 16)), at + Vector2i(x0, 0))
+		return false
+	# Whole rows from the bottom (as _fill_rows on an open tile); a level neighbor a unit
+	# higher is drawn at its height (as _water_shape).
+	var drawn := a
+	if a < FULL:
+		for n: Vector2i in [Vector2i(world.data.wrap_x(t.x - 1), t.y), Vector2i(world.data.wrap_x(t.x + 1), t.y)]:
+			if water_units(n) == a + 1 and not _pours(n):
+				drawn = a + 1
+	var count := mini((drawn + 8) / 16, 16)
+	if count == 0:
+		return false
+	var top := 16 - count
+	img.blit_rect(pics[0], Rect2i(o + Vector2i(0, top), Vector2i(16, count)), at + Vector2i(0, top))
+	var scount := mini((_salt(v) + 8) / 16, 16)
+	var stop := 16 - scount
+	if scount > 0:
+		img.blit_rect(pics[3], Rect2i(o + Vector2i(0, stop), Vector2i(16, scount)), at + Vector2i(0, stop))
+	var srows := 0xFFFF & ~((1 << stop) - 1) if scount > 0 else 0
+	# The surface line (and the line under it), where open air is above.
+	var above := Vector2i(t.x, t.y - 1)
+	if top > 0:
+		var k := 3 if (srows >> top) & 1 == 1 else 0
+		img.blit_rect(pics[k + 1], Rect2i(o + Vector2i(0, top), Vector2i(16, 1)), at + Vector2i(0, top))
+		if top < 15:
+			var k2 := 3 if (srows >> (top + 1)) & 1 == 1 else 0
+			img.blit_rect(pics[k2 + 2], Rect2i(o + Vector2i(0, top + 1), Vector2i(16, 1)), at + Vector2i(0, top + 1))
+		return false
+	if water.has(above) and (water_units(above) >= 8 or _pours(above)):
+		return alone  # more water above: no surface
+	var k0 := 3 if srows & 1 == 1 else 0
+	for lx in N:
+		if _terrain_blocks(Vector2i(t.x * N + lx, t.y * N - 1)):
+			continue
+		img.blit_rect(pics[k0 + 1], Rect2i(o + Vector2i(lx * 4, 0), Vector2i(4, 1)), at + Vector2i(lx * 4, 0))
+		img.blit_rect(pics[k0 + 2], Rect2i(o + Vector2i(lx * 4, 1), Vector2i(4, 1)), at + Vector2i(lx * 4, 1))
+	return false
 
 
 ## True when art row `row` of resting water is its surface in cell column `lx`: filled,
@@ -542,6 +627,7 @@ func _water_cells(t: Vector2i) -> int:
 func _set_water(t: Vector2i, fresh: int, salt: int) -> void:
 	fresh = maxi(fresh, 0)
 	salt = maxi(salt, 0)
+	var old: int = water.get(t, 0)
 	if fresh + salt == 0:
 		if not water.has(t):
 			return
@@ -550,20 +636,55 @@ func _set_water(t: Vector2i, fresh: int, salt: int) -> void:
 		water[t] = fresh | (salt << 9)
 	_dirty[_chunk_of(t)] = true
 	if _in_wstep:
-		_wchanged[t] = true
+		if not _wchanged.has(t):
+			_wchanged[t] = old
 	else:
-		_water_touched(t)
+		_water_touched(t, old)
 
 
-## A tile's water changed: it and its neighbors move again, repaint (and the tile under
-## it: its surface may change).
-func _water_touched(t: Vector2i) -> void:
+## A tile's water changed (from `old`, packed; -1 unknown): it and its neighbors move
+## again, and what looks different is repainted (Phase 97c: a change that doesn't show,
+## like a lake sloshing by a few units, repaints nothing).
+func _water_touched(t: Vector2i, old := -1) -> void:
 	_wake_water(t)
-	_paint[t] = true
-	_paint[Vector2i(t.x, t.y + 1)] = true
-	_paint[Vector2i(t.x, t.y - 1)] = true
-	_paint[Vector2i(world.data.wrap_x(t.x - 1), t.y)] = true  # a fall joins its neighbors
-	_paint[Vector2i(world.data.wrap_x(t.x + 1), t.y)] = true
+	_repaint_water(t, old, water.get(t, 0))
+
+
+func _repaint_water(t: Vector2i, old: int, now: int) -> void:
+	var below := Vector2i(t.x, t.y + 1)
+	var above := Vector2i(t.x, t.y - 1)
+	var left := Vector2i(world.data.wrap_x(t.x - 1), t.y)
+	var right := Vector2i(world.data.wrap_x(t.x + 1), t.y)
+	if old < 0:
+		for n: Vector2i in [t, below, above, left, right]:
+			_paint[n] = true
+		return
+	var oa := _fresh(old) + _salt(old)
+	var na := _fresh(now) + _salt(now)
+	if oa == na and _salt(old) == _salt(now):
+		return
+	var cap := capacity(t)
+	var emptied := (oa == 0) != (na == 0)
+	var pours := na > 0 and na < cap and _falls(t)
+	# Its own picture: rows drawn, salt rows, or a pouring column's width.
+	if emptied or pours or (oa + 8) / 16 != (na + 8) / 16 or (oa + 9) / 16 != (na + 9) / 16 \
+			or (_salt(old) + 8) / 16 != (_salt(now) + 8) / 16 or (oa == cap) != (na == cap):
+		_paint[t] = true
+	# Above: whether it pours (this tile full or not).
+	if (oa >= cap) != (na >= cap) or emptied:
+		_paint[above] = true
+	# Below: its surface line (covered by this water or not).
+	if (oa >= 8) != (na >= 8) or emptied or pours:
+		_paint[below] = true
+	# Beside: sheets join water beside them, and level neighbors draw a unit higher.
+	for n: Vector2i in [left, right]:
+		if emptied or pours:
+			_paint[n] = true
+			continue
+		# A level neighbor is drawn a unit higher when this tile is: only that can show.
+		var nu := water_units(n)
+		if nu > 0 and (nu + 1 == oa or nu + 1 == na) and (nu + 8) / 16 != (nu + 9) / 16:
+			_paint[n] = true
 
 
 func _wake_water(t: Vector2i) -> void:
@@ -638,7 +759,7 @@ func water_step() -> void:
 				_set_water(t, 0, 0)  # a lone drop under a cell dries up
 	_in_wstep = false
 	for t: Vector2i in _wchanged:
-		_water_touched(t)
+		_water_touched(t, _wchanged[t])
 
 
 ## The active tiles of `set` near the player, bottom row first.
@@ -1176,8 +1297,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_acc = minf(_acc + delta * ticks_per_second, 3.0)
 	# The F3 overlay (Phase 85b): which step runs, how much is moving, the last step's time.
-	DebugOverlay.watch("water", "%s  %d water, %d sand active  step %.2f ms" % ["native" if native_on() else "GDScript",
-		_wactive.size(), _active.size(), _last_step_us / 1000.0])
+	DebugOverlay.watch("water", "%s  %d water, %d sand active  step %.2f ms  paint %.2f ms (%d waiting)" % [
+		"native" if native_on() else "GDScript", _wactive.size(), _active.size(), _last_step_us / 1000.0,
+		_last_paint_us / 1000.0, _paint.size() + _paint_bulk.size()])
 	while _acc >= 1.0:
 		_acc -= 1.0
 		var t0 := Time.get_ticks_usec()
@@ -1211,7 +1333,10 @@ func _process(_delta: float) -> void:
 	if not _paint.is_empty() or not _paint_bulk.is_empty():
 		var t := Time.get_ticks_usec()
 		_flush_paint()
-		PerfStats.add("voxel paint", Time.get_ticks_usec() - t)
+		_last_paint_us = Time.get_ticks_usec() - t
+		PerfStats.add("voxel paint", _last_paint_us)
+	else:
+		_last_paint_us = 0
 	queue_redraw()
 
 
@@ -1306,13 +1431,12 @@ func _native_water_step() -> void:
 	if world.player:
 		at = world.wrap_tile(world.world_to_tile(world.player.global_position))
 	var out: Dictionary = _water_native.call("step", water, tiles, _wactive, at, _tick)
-	for t: Vector2i in out["changed"]:  # woken in C++; painted here
+	var changed: Array = out["changed"]
+	var old: PackedInt64Array = out.get("old", PackedInt64Array())
+	for i in changed.size():  # woken in C++; repainted here where it shows
+		var t: Vector2i = changed[i]
 		_dirty[_chunk_of(t)] = true
-		_paint[t] = true
-		_paint[Vector2i(t.x, t.y + 1)] = true
-		_paint[Vector2i(t.x, t.y - 1)] = true
-		_paint[Vector2i(world.data.wrap_x(t.x - 1), t.y)] = true
-		_paint[Vector2i(world.data.wrap_x(t.x + 1), t.y)] = true
+		_repaint_water(t, old[i] if i < old.size() else -1, water.get(t, 0))
 
 
 ## Starts the step's pass over (a load, tests).
@@ -1752,10 +1876,20 @@ func _shade_at(index: int, px: Vector2i) -> int:
 ## bulk_paint_ms (chunks that arrive in view are painted at once, see _import_chunk).
 func _flush_paint() -> void:
 	var touched: Dictionary[Vector2i, bool] = {}
+	# Phase 97c: changes too have a time budget; the rest is painted next frame.
+	var until := Time.get_ticks_usec() + int(paint_budget_ms * 1000.0)
+	var painted: Array[Vector2i] = []
 	for t: Vector2i in _paint:
+		if (painted.size() & 31) == 31 and Time.get_ticks_usec() > until:
+			break
 		_paint_one(t, touched, true)
-	_paint.clear()
-	if not _paint_bulk.is_empty():
+		painted.append(t)
+	if painted.size() == _paint.size():
+		_paint.clear()
+	else:
+		for t in painted:
+			_paint.erase(t)
+	if not _paint_bulk.is_empty() and _paint.is_empty():
 		var deadline := Time.get_ticks_usec() + int(bulk_paint_ms * 1000.0)
 		var done: Array[Vector2i] = []
 		for t: Vector2i in _paint_bulk:
@@ -1955,10 +2089,13 @@ func _paint_tile(img: Image, t: Vector2i, at: Vector2i) -> void:
 ## own color, a lighter line on top where open air is above, and a faint grain per cell.
 ## True when it painted the whole tile.
 func _paint_water(img: Image, t: Vector2i, at: Vector2i, alone: bool) -> bool:
+	var open0 := open_mask(t)
+	if open0 == 0xFFFF:
+		return _paint_water_fast(img, t, at, alone)
 	var fresh_i := code_of(&"water") - 1
 	var salt_i := code_of(&"salt_water") - 1
 	var s := _water_shape(t)
-	var open := open_mask(t)
+	var open := open0
 	var above := Vector2i(t.x, t.y - 1)
 	var up := _water_shape(above) if water.has(above) else PackedInt32Array([0, 0, 0, 0, 0])
 	for i in CELLS:

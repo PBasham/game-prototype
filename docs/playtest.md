@@ -358,6 +358,12 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 97c: water painting speed (branch phase-97c-water-perf)**
+- [ ] Fly into and across the ocean: no lag spikes, no dark patches left unpainted.
+- [ ] Break into a big lake and let it slosh and even out: FPS stays up.
+- [ ] F3 "water" line: paint ms stays low; "waiting" goes back to 0 quickly.
+- [ ] The water looks the same as 97b (grain, surface line, sheets).
+
 **Phase 97b: level water, new look (branch phase-97b-water-level)**
 - [ ] Lakes and pools end dead flat, even very wide ones; no slant after big digging.
 - [ ] A long tunnel off a lake or the ocean fills right to its ceiling (no notches along the top).

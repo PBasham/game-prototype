@@ -103,6 +103,7 @@ WaterStep::W &WaterStep::at(const Vector2i &t) {
 		int64_t p = v;
 		w.f = int(p & 511);
 		w.s = int((p >> 9) & 511);
+		w.orig = p;
 	}
 	return w;
 }
@@ -548,8 +549,10 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 	}
 	// Write back, then wake each changed tile and its neighbors (VoxelLayer._wake_water).
 	Array changed;
+	PackedInt64Array old;
 	for (const Vector2i &t : changed_list) {
 		W &w = cache[key(t)];
+		old.push_back(w.orig);
 		if (w.f + w.s > 0) {
 			water[t] = int64_t(w.f) | (int64_t(w.s) << 9);
 		} else {
@@ -573,6 +576,7 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 	tiles_ = nullptr;
 	cache.clear();
 	out["changed"] = changed;
+	out["old"] = old;
 	return out;
 }
 

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 97c, water painting speed
+
+- **Patrick (97b):** loves the look and the sway, but entering the ocean lags (with
+  patches still unpainted), and a lake evening out drops to 14 FPS.
+- **Claude:** the simulation was cheap (about 1.3 ms); painting was the cost. 97b
+  painted every tile row by row (about 100 microseconds a full tile) and repainted five
+  tiles for every change. Now open tiles copy prebuilt pictures (about 12), only changes
+  that show are repainted, and changed water has a frame budget. A sloshing 120 wide
+  lake went from about 21 ms to about 4 ms of painting a step here.
+
 ## 2026-11-29: Phase 97b, level water, Terraria-style drawing
 
 - **Patrick (97 review):** fills fast enough, but surfaces stair-step and slant, long

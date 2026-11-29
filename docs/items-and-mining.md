@@ -677,6 +677,13 @@ as wide as its amount, reaching over to any water beside it, so a wide fall is o
 Salt fills the bottom rows in its own color (`data/voxels/salt_water.tres`, blue green).
 `water_grain` (0.25) is how much each cell varies in shade; 0 is a flat color.
 
+**Painting cost (Phase 97c):** tiles with no sand or shape copy their water from small
+pictures (grain, surface line) instead of filling cells one by one, about 12 microseconds
+a tile. Only changes that show are repainted (a lake sloshing a few units repaints
+nothing), and repainting changed water stops after `paint_budget_ms` (6) a frame; the
+rest is painted the next frame. F3's "water" line shows the last frame's paint time and
+how many tiles wait to be painted.
+
 Each step, for every moving tile (bottom row first):
 - **Too full** (sand or a block came in): the extra goes up, then sideways.
 - **Down:** as much as the tile below has room for, salt first.

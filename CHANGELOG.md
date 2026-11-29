@@ -29,6 +29,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- Lag when swimming into the ocean or when a big lake evens out.
 - Ponds and lakes near places you changed could be missing after reloading a world
   (worlds made from now on).
 - Worlds load much faster when you left off near the ocean (or anywhere far from the
