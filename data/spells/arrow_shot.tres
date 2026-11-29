@@ -9,7 +9,6 @@ cast = 1
 cooldown = 0.35
 damage = 14.0
 projectile_speed = 70.0
-projectile_range = 30.0
 projectile_color = Color(0.55, 1, 0.5, 1)
 projectile_style = 1
 mana_cost = 6.0

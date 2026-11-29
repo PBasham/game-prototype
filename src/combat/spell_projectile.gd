@@ -1,7 +1,9 @@
 class_name SpellProjectile
 extends Node2D
-## A spell bolt (Spark): flies straight, hurts the first damageable thing it touches,
-## fizzles on solid blocks or at the end of its range. Spawn with
+## A spell bolt (Spark): flies straight, hurts the first damageable thing it touches
+## (or every one in its path, `projectile_pierce`), fizzles on solid blocks, when its
+## `projectile_lifetime` runs out (like Terraria's timeLeft) or where the world isn't
+## loaded. Homing bolts curve toward enemies near them; some carry a moving light. Spawn with
 ## World.request_spawn_projectile (host-authoritative).
 ##
 ## Damageable things are nodes in the "damageable" group with `hit_rect() -> Rect2`
@@ -17,7 +19,11 @@ var power := 1.0
 ## Drawn and hits this much bigger (a charged Arcane Bolt).
 var size := 1.0
 var source: Node
-var _travelled := 0.0
+## Homing: how far ahead (tiles) it looks for walls to steer around.
+@export var homing_look_tiles := 2.5
+var _age := 0.0
+## Enemies already hit (a piercing bolt hits each once).
+var _hit: Dictionary[int, bool] = {}
 var _trail: PackedVector2Array = []
 var _dying := 0.0
 
@@ -28,6 +34,16 @@ func _ready() -> void:
 		# Phase 96: the abyssal bolt glows (drawn over the dark, like a familiar).
 		z_index = 55
 		add_child(GlowHalo.make(spell.projectile_color, 18.0))
+	if spell and spell.projectile_light_radius > 0.0:
+		add_to_group(&"light_sources")
+
+
+## Its moving light (World.dynamic_lights).
+func light_entries() -> Array[Array]:
+	if _dying > 0.0 or spell == null or spell.projectile_light_radius <= 0.0:
+		return []
+	return [[global_position / TILE, spell.projectile_light_radius, spell.projectile_color,
+		spell.projectile_light_strength, []]]
 
 
 func _physics_process(delta: float) -> void:
@@ -37,27 +53,80 @@ func _physics_process(delta: float) -> void:
 		if _dying <= 0.0:
 			queue_free()
 		return
+	_age += delta
+	if spell.projectile_homing_turn > 0.0:
+		_home_in(delta)
 	var step := spell.projectile_speed * TILE * delta
 	# Sub-steps so a fast bolt can't skip through a 1-tile wall or a thin target.
 	var n := maxi(1, ceili(step / 3.0))
 	for i in n:
 		global_position += direction * (step / n)
-		_travelled += step / n
-		if world.blocks_hits(world.world_to_tile(global_position)):  # blocks and closed doors
+		var tile := world.world_to_tile(global_position)
+		# Past the loaded world: gone (looking would generate chunks).
+		if not world.data.has_chunk(Vector2i(floori(tile.x / float(WorldData.CHUNK)), floori(tile.y / float(WorldData.CHUNK)))):
+			queue_free()
+			return
+		if world.blocks_hits(tile):  # blocks and closed doors
 			_fizzle()
 			return
 		for node in get_tree().get_nodes_in_group(&"damageable"):
-			if node != source and (node.call(&"hit_rect") as Rect2).grow(maxf(size - 1.0, 0.0) * 2.5).has_point(global_position):
+			if node == source or _hit.has(node.get_instance_id()):
+				continue
+			if (node.call(&"hit_rect") as Rect2).grow(maxf(size - 1.0, 0.0) * 2.5).has_point(global_position):
 				node.call(&"take_damage", spell.damage * power * Schools.payoff(node, spell), source)
-				_fizzle()
-				return
-	if _travelled >= spell.projectile_range * TILE:
+				_hit[node.get_instance_id()] = true
+				if spell.projectile_pierce >= 0 and _hit.size() >= maxi(spell.projectile_pierce, 1):
+					_fizzle()
+					return
+	if _age >= spell.projectile_lifetime:
 		_fizzle()
 		return
 	_trail.append(global_position)
 	if _trail.size() > 6:
 		_trail.remove_at(0)
 	queue_redraw()
+
+
+## Homing (like Terraria's Chlorophyte Bullet): turn toward the nearest enemy within
+## projectile_homing_tiles, seen or behind a wall, and steer around blocks ahead of it.
+func _home_in(delta: float) -> void:
+	var best: Vector2 = Vector2.INF
+	var best_d := spell.projectile_homing_tiles * TILE
+	for e in world.enemies():
+		if not e.summon_should_attack() or _hit.has(e.get_instance_id()):
+			continue
+		var c := e.hit_rect().get_center()
+		var d := c.distance_to(global_position)
+		if d < best_d:
+			best_d = d
+			best = c
+	if best == Vector2.INF:
+		return
+	var want := (best - global_position).angle()
+	var now := direction.angle()
+	# A wall ahead: turn toward whichever side is open (the one nearer the target first).
+	if not _open_toward(now):
+		var side := signf(angle_difference(now, want))
+		if side == 0.0:
+			side = 1.0
+		for k in [1.0, 2.0, 3.0, 4.0]:
+			if _open_toward(now + side * k * PI / 8.0):
+				want = now + side * k * PI / 8.0
+				break
+			if _open_toward(now - side * k * PI / 8.0):
+				want = now - side * k * PI / 8.0
+				break
+	var turn := clampf(angle_difference(now, want), -spell.projectile_homing_turn * delta, spell.projectile_homing_turn * delta)
+	direction = Vector2.from_angle(now + turn)
+
+
+## True when the next `homing_look_tiles` along `angle` are open.
+func _open_toward(angle: float) -> bool:
+	var d := Vector2.from_angle(angle)
+	for i in range(1, ceili(homing_look_tiles * 2.0) + 1):
+		if world.blocks_hits(world.world_to_tile(global_position + d * (i * TILE * 0.5))):
+			return false
+	return true
 
 
 func _fizzle() -> void:

@@ -129,6 +129,14 @@ def rapid():  # three arrows stacked: fires faster
     return im
 
 
+def homing():  # Arrow Shot Homing (Phase 96b): an arrow curving round to a target dot
+    im, d = new()
+    d.arc((2, 3, 12, 15), 180, 300, fill=L)
+    d.polygon([(11, 4), (8, 3), (10, 7)], fill=GREEN)
+    d.ellipse((11, 9, 14, 12), fill=RED)
+    return im
+
+
 def blade_up():  # Dancing Daggers damage: a dagger and a plus
     im, d = new()
     d.line((3, 13, 10, 6), fill=L, width=2)
@@ -172,7 +180,7 @@ ICONS = {"mining_power": power, "chopping_power": sharp, "mining_area": area, "g
          "efficient": drop, "potency": flame, "arc": arc, "distance": distance, "lasting": lasting,
          "evolve": evolve, "limit": limit, "swift": swift, "rapid": rapid, "dance_damage": blade_up,
          "dance_rate": tempo, "dance_whirl": whirl, "dance_images": afterimage,
-         "dance_image_share": image_strength}
+         "dance_image_share": image_strength, "homing": homing}
 os.makedirs(OUT, exist_ok=True)
 for name, fn in ICONS.items():
     path = os.path.join(OUT, name + ".png")

@@ -97,7 +97,7 @@ extends ItemData). The full list with numbers is in [items-and-mining.md](items-
 | To... | Do this |
 | --- | --- |
 | Change mana cost | `mana_cost` (per cast) or `mana_per_second` (beams and concentration spells) |
-| Change damage, speed, range | `damage`, `projectile_speed`, `projectile_range`, `reach_tiles` |
+| Change damage, speed, how long it flies | `damage`, `projectile_speed`, `projectile_lifetime`, `projectile_pierce`, `projectile_homing_*`, `projectile_light_*`, `reach_tiles` |
 | Change cooldown | `cooldown` (seconds) |
 | Change what it costs to learn | `learn_cost` (item id to count), `learnable_at_table` |
 | Make it need items each cast | `reagents` |
@@ -601,6 +601,17 @@ saves still load.
 | Drawing | `Hud._draw_inventory` (UiSkin panel and slots), `_draw_pouch`; `SatchelLook` removed |
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
+
+## Phase 96b: spell review (Terraria ranges, Homing, piercing glow, summons, Dancing Daggers)
+
+| Change | Where |
+| --- | --- |
+| Lifetime, not range | `SpellData.projectile_lifetime` (`projectile_range` removed), `SpellProjectile._physics_process` (also gone outside loaded chunks) |
+| Pierce, homing, light | `SpellData.projectile_pierce`, `projectile_homing_turn/tiles`, `projectile_light_radius/strength`; `SpellProjectile._home_in`, `_open_toward`, `light_entries` |
+| Homing rank | `data/empower/homing.tres`, icon from `tools/make_empower_icons.py` |
+| Summon reach | `summon_tiles` 40 in `familiar.tres`, `call_spirit.tres` (`tools/make_items.gd`); `Familiar.nearest_enemy` needs a clear line |
+| Dancing Daggers from a quick key | `Player.home_slot`, `AnimatedArms._process` |
+| Tests | `tests/unit/test_spell_reach.gd` |
 
 ## Phase 100: water detail (droplets, splashes, shimmer)
 

@@ -9,7 +9,6 @@ cast = 7
 cooldown = 0.2
 damage = 30.0
 projectile_speed = 45.0
-projectile_range = 26.0
 projectile_color = Color(0.75, 0.5, 1, 1)
 mana_cost = 15.0
 learn_cost = Dictionary[StringName, int]({

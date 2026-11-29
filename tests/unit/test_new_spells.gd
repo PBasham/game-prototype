@@ -60,7 +60,7 @@ func test_arrow_shot_flies_fast_and_has_its_own_ranks() -> void:
 	assert_eq(arrow.projectile_style, 1, "drawn as an arrow")
 	assert_gt(arrow.projectile_speed, _spell(&"spark").projectile_speed, "faster than Spark")
 	var ids := _node_ids(arrow)
-	for id: StringName in [&"potency", &"efficient", &"swift", &"rapid"]:
+	for id: StringName in [&"potency", &"efficient", &"swift", &"rapid", &"homing"]:
 		assert_has(ids, id)
 	var fast := arrow.duplicate() as SpellData
 	(Registry.get_def(&"empower", &"swift") as EmpowerNode).apply(fast, 2)

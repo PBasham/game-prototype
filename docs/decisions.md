@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 96b, spell review
+
+- **Patrick:** shots should go as far as Terraria's, familiars included (a summon
+  that only shoots close to you is pointless). Arrow Shot gets an auto-target rank that
+  goes round walls like Terraria's tracking bullets. Abyssal Water Bolt goes through
+  every enemy and really lights the world, low. Took Claude's defaults for the rest.
+- **Decided:** like Terraria's timeLeft, bolts live 10 s (a Terraria bullet's) instead of
+  flying a set distance; they still stop on blocks. Homing: 3 ranks, 6 tiles at rank 1
+  and 3 more a rank, turning harder each rank, targets enemies behind walls and steers
+  round blocks ahead (no full pathfinding). Abyssal: pierces every enemy, stops on
+  blocks, glow radius 5 at 0.35. Familiar and Forest Spirit look 40 tiles out but only
+  shoot enemies they can see (Claude's call, so they don't waste shots on rock).
+
 ## 2026-11-29: Phase 100, water detail
 
 - **Patrick:** missed how the old small-pixel water looked like rushing water pouring

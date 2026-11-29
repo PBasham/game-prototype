@@ -93,8 +93,22 @@ const GROUP_NAMES: Array[String] = ["Tools", "Movement", "Attack", "Defense", "L
 @export var damage := 0.0
 ## Tiles per second.
 @export var projectile_speed := 40.0
-## Tiles it flies before fizzling.
-@export var projectile_range := 20.0
+## Phase 96b, like Terraria's timeLeft: seconds it flies before fizzling (10 s, a
+## Terraria bullet's), so shots go well off the screen. It also fizzles on blocks and
+## when it reaches a part of the world that isn't loaded.
+@export var projectile_lifetime := 10.0
+## Like Terraria's penetrate: enemies it can hit before it's spent (each once);
+## -1 = every enemy in its path (Abyssal Water Bolt).
+@export var projectile_pierce := 1
+## Homing (Arrow Shot's Homing rank): it curves toward the nearest enemy within
+## `projectile_homing_tiles` of it that it can see, turning up to this many radians a
+## second (0 = flies straight).
+@export var projectile_homing_turn := 0.0
+@export var projectile_homing_tiles := 3.0
+## A moving light that travels with the bolt (radius in tiles, 0 = none; strength 0..1,
+## in `projectile_color`). Abyssal Water Bolt: a low glow.
+@export var projectile_light_radius := 0.0
+@export var projectile_light_strength := 0.35
 @export var projectile_color := Color(1.0, 0.9, 0.4)
 ## How the bolt is drawn (Phase 96): 0 orb (Spark), 1 arrow (Arrow Shot), 2 glowing
 ## liquid (Abyssal Water Bolt).

@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 96b: spell review (branch phase-96b-spell-review)**
+- [ ] Spark, Arcane Bolt, Arrow Shot, Abyssal Water Bolt in the open: they fly off the screen instead of stopping halfway.
+- [ ] Arrow Shot with Homing (Empower, Spell Weaving Table): arrows curve onto nearby enemies, harder each rank, and bend round a corner to one behind a wall.
+- [ ] Abyssal Water Bolt (`give tome_abyssal_water_bolt`): goes through a row of slimes hitting each; a soft teal light moves with it in a dark cave.
+- [ ] Familiar and Summon Forest Spirit shoot enemies across the screen (not behind rock).
+- [ ] Dancing Daggers cast from a quick key (Z, X, C...) with a dagger selected: it floats and throws. Note: it's tier 2, so a starting spellbook says "Too powerful".
+
 **Phase 100: water detail (branch phase-100-water-fx)**
 - [ ] Dig a shaft beside a lake and break through: droplets fall beside the stream and splash up where it lands.
 - [ ] Still water has a faint moving shimmer; falls have streaks running down. Too much or too little: the shader uniforms in `water.gdshader`, rates in `WaterFx`.

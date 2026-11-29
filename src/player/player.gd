@@ -1891,6 +1891,12 @@ func toggle_movement_spell() -> bool:
 	return true
 
 
+## The hotbar slot you're on, counting a quick cast's spell as the slot it goes back to
+## (Phase 96b: Dancing Daggers cast from a quick key no longer ends at once).
+func home_slot() -> int:
+	return int(_quick_return[0]) if not _quick_return.is_empty() else selected
+
+
 ## Casts a spell once right now and goes back to what you were holding (a quick slot set
 ## to cast). Concentration spells just toggle. `hold_button`: a beam keeps going
 ## while this button is held. Returns true if it cast.

@@ -657,7 +657,6 @@ func _spells() -> Array[ItemData]:
 	spark.cast = SpellData.Cast.PROJECTILE
 	spark.damage = 8.0
 	spark.projectile_speed = 40.0
-	spark.projectile_range = 20.0
 	spark.impact_at = 0.35
 	spark.mana_cost = 2.0
 	out.append(spark)
@@ -789,7 +788,6 @@ func _spells() -> Array[ItemData]:
 	bolt.charge_min_damage = 0.2
 	bolt.charge_min_mana = 0.27
 	bolt.projectile_speed = 45.0
-	bolt.projectile_range = 26.0
 	bolt.cooldown = 0.2
 	bolt.projectile_color = Color(0.75, 0.5, 1.0)
 	out.append(bolt)
@@ -803,8 +801,9 @@ func _spells() -> Array[ItemData]:
 	abyss.damage = 28.0
 	abyss.mana_cost = 14.0
 	abyss.projectile_speed = 42.0
-	abyss.projectile_range = 24.0
 	abyss.projectile_style = 2
+	abyss.projectile_pierce = -1  # Phase 96b: through every enemy
+	abyss.projectile_light_radius = 5.0  # a low glow that lights the world
 	abyss.cooldown = 0.3
 	abyss.projectile_color = Color(0.3, 1.0, 0.85)
 	out.append(abyss)
@@ -814,7 +813,6 @@ func _spells() -> Array[ItemData]:
 	arrow.damage = 14.0
 	arrow.mana_cost = 6.0
 	arrow.projectile_speed = 70.0
-	arrow.projectile_range = 30.0
 	arrow.projectile_style = 1
 	arrow.cooldown = 0.35
 	arrow.projectile_color = Color(0.55, 1.0, 0.5)
@@ -889,9 +887,8 @@ func _spells() -> Array[ItemData]:
 	fam.damage = 5.0
 	fam.duration = 60.0
 	fam.summon_interval = 1.0
-	fam.summon_tiles = 15.0
+	fam.summon_tiles = 40.0
 	fam.projectile_speed = 35.0
-	fam.projectile_range = 18.0
 	fam.mana_cost = 30.0
 	fam.cooldown = 1.0
 	fam.impact_at = 0.3
@@ -908,10 +905,9 @@ func _spells() -> Array[ItemData]:
 	call.summon_charge = 1.0
 	call.summon_tint = Color(0.78, 1.0, 0.96)  # a little teal: yours
 	call.summon_marker = true
-	call.summon_tiles = 20.0
+	call.summon_tiles = 40.0
 	call.summon_texture = load("res://assets/enemies/forest_spirit.png") as Texture2D
 	call.projectile_speed = 30.0
-	call.projectile_range = 24.0
 	call.mana_cost = 45.0
 	call.cooldown = 2.0
 	call.impact_at = 0.3

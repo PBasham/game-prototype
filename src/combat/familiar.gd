@@ -96,7 +96,9 @@ func nearest_enemy() -> Enemy:
 		if not e.summon_should_attack():
 			continue  # critters (unless they've turned on you), other summons
 		var d := e.hit_rect().get_center().distance_to(global_position)
-		if d < best_d:
+		# Phase 96b: farther reach, so only enemies it can see (a shot at one behind
+		# rock just hits the rock).
+		if d < best_d and world.line_clear(global_position, e.hit_rect().get_center()):
 			best_d = d
 			best = e
 	return best

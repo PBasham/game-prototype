@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 	var p := world.player
 	var inv := p.character.inventory if p.character else null
 	if time_left <= 0.0 or inv == null or inv.item(slot) != item \
-			or (spell.cast == SpellData.Cast.DANCE and p.selected != slot):
+			or (spell.cast == SpellData.Cast.DANCE and p.home_slot() != slot):
 		_end()
 		return
 	var speed := spell.arms_speed * TILE

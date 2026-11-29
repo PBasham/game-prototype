@@ -7,6 +7,8 @@ the version also goes in `project.godot` (`application/config/version`).
 ## Unreleased
 
 ### New
+- Arrow Shot has a new Empower rank, **Homing**: arrows curve onto nearby enemies,
+  even round walls.
 - Five new spells: **Arrow Shot** (a fast, straight arrow), **Air Bubble** (swim
   freely and breathe under water for a minute), **Animate Weapon** (your weapon fights
   on its own), **Dancing Daggers** (throw your floating dagger and it comes back; later
@@ -14,6 +16,10 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Spell shots fly as far as Terraria's: off the screen instead of stopping halfway.
+  The Familiar and Forest Spirit shoot enemies much farther away.
+- Abyssal Water Bolt goes through every enemy in its path and lights up the world
+  around it.
 - Falling water throws off droplets and splashes where it lands; still water shimmers
   faintly.
 - Lights work more like Terraria's: they hug caves, bend round corners and fade a
@@ -38,6 +44,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- Dancing Daggers cast from a quick key no longer ends the moment it starts.
 - Lights carried by you, your familiars and spells now move exactly with them instead of
   trailing behind, and lighting no longer keeps the game busy (steadier FPS).
 - Low FPS among kelp on the sea floor, and flickering bits on lake surfaces.
