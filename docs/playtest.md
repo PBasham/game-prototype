@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 98b: water speed, sea pop-in (branch phase-98b-water-speed)**
+- [ ] Console `waterspeed 1 1`, `waterspeed 1 2`, `waterspeed 2 2`, `waterspeed 4 3` (now): dig the same tunnel off a lake each time; tell Claude which feels right.
+- [ ] Fly across the ocean at top speed: no patches without water.
+
 **Phase 99b: sea plants behind the water (branch phase-99b-plants-behind-water)**
 - [ ] Seagrass and kelp look underwater the same way you do; kelp above the surface looks normal.
 

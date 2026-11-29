@@ -369,6 +369,14 @@ func _register() -> void:
 	_add("pos", "pos", "Your tile position.", func(_a: PackedStringArray) -> void:
 		var t := world.wrap_tile(world.world_to_tile(world.player.global_position))
 		_print("tile %d, %d" % [t.x, t.y]))
+	_add("waterspeed", "waterspeed [passes] [reach]", "Water flow speed (Phase 98b): passes a step (1 to 8) and how many tiles a pass reaches each side (1 to 3). Without numbers: shows them.", func(a: PackedStringArray) -> void:
+		var v := world.voxels
+		if a.size() >= 1 and a[0].is_valid_int():
+			v.water_passes = clampi(int(a[0]), 1, 8)
+		if a.size() >= 2 and a[1].is_valid_int():
+			v.water_reach = clampi(int(a[1]), 1, 3)
+		_print("Water: %d passes a step, reach %d (up to %d tiles a second)." % [v.water_passes, v.water_reach,
+			int(v.water_passes * v.water_reach * v.ticks_per_second)]))
 	_add("voxnative", "voxnative [on|off]", "The water and sand step: native C++ (on) or the GDScript one (off), to compare (Phase 85b).", func(a: PackedStringArray) -> void:
 		if world.voxels._native == null:
 			_print("The native step didn't load (addons/voxel_native): GDScript only.")

@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 98b, water speed is Patrick's to pick
+
+- **Patrick:** water now throws itself into a shaft at mock speed; he misses the
+  flooding look. Was that needed for leveling, no bubbles, no lag? Sea water pops in
+  late when flying at top speed.
+- **Claude:** no: speed is just `water_passes` (4) x `water_reach` (3). Added console
+  `waterspeed` so Patrick picks the default by feel. Far sea water now streams back in
+  every 0.25 s instead of 2 s.
+
 ## 2026-11-29: Phase 99b, sea plants behind the water; design calls go to Patrick
 
 - **Patrick:** asked why sea plants were drawn in front of the water with a fake tint;

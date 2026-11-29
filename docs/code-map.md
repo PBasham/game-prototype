@@ -602,6 +602,13 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 98b: water speed command, sea water streams in sooner
+
+| Change | Where |
+| --- | --- |
+| Console `waterspeed` | `src/ui/dev/dev_console.gd` (sets `VoxelLayer.water_passes`, `water_reach` live) |
+| Streaming | `VoxelLayer.stream_interval` (0.25 s) |
+
 ## Phase 99b: sea plants behind the water
 
 | Change | Where |

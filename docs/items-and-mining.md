@@ -663,7 +663,9 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
   as amounts. On load the water in view is there and painted on the first frame.
 - **F3:** the "water" line says which step runs (native or GDScript), how many tiles are
   active and the last step's time. Console `voxnative on|off` switches.
-- Dev console: `water <w> <h>`, `boom [radius]`, `voxels`, and `fill sand <w> <h>` to drop sand.
+- Generated water dropped far away comes back within `water_load_tiles`, checked every
+  `stream_interval` (0.25 s; Phase 98b, was 2 s, which flying fast outran).
+- Dev console: `waterspeed [passes] [reach]`, `water <w> <h>`, `boom [radius]`, `voxels`, and `fill sand <w> <h>` to drop sand.
 
 ## Water (Phase 97)
 
@@ -698,8 +700,10 @@ each tile:
 - **Evens out sideways, Terraria's way:** if it can't fall, it and the open tiles beside
   it, up to `water_reach` (3) each side, all take the average at once (a tile that can't
   hold it keeps what fits; leftover units stay with the tiles that had the most). Tiles
-  within a unit of each other count as level. So a flood front moves up to 3 tiles a
-  pass, 12 a step, and surfaces go flat in a moment, with no sloshing.
+  within a unit of each other count as level. So a flood front moves up to
+  `water_reach` tiles a pass (`water_passes` x `water_reach` x 30 a second), and
+  surfaces go flat in a moment, with no sloshing. Slower settings show the flood as a
+  creeping wave (Terraria's feel); try them live with console `waterspeed <passes> <reach>`.
 - **Evening out a row:** a row of resting water side by side (whole open tiles, not
   falling) is evened out exactly, up to `settle_max_run` (512) tiles at once, so small
   differences can't add up into a slope across a wide lake.

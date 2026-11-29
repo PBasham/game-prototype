@@ -62,6 +62,8 @@ const FULL := 256
 ## water_load_tiles. It isn't saved either: the generator makes it again.
 @export var water_unload_tiles := 192
 @export var water_load_tiles := 144
+## Seconds between those checks (Phase 98b: was 2, which flying fast outran).
+@export var stream_interval := 0.25
 ## Phase 85: streamed and loaded water is painted a little each frame (this many
 ## milliseconds), nearest the player first, and chunks of it are added this many a frame,
 ## so swimming through the sea doesn't hitch.
@@ -1268,7 +1270,7 @@ func _physics_process(delta: float) -> void:
 		var at := world.wrap_tile(world.world_to_tile(world.player.global_position))
 		_stream_left -= delta
 		if _stream_left <= 0.0:
-			_stream_left = 2.0
+			_stream_left = stream_interval
 			var t1 := Time.get_ticks_usec()
 			stream_water(at)
 			PerfStats.add("voxel stream", Time.get_ticks_usec() - t1)

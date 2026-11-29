@@ -35,6 +35,7 @@ the version also goes in `project.godot` (`application/config/version`).
 - Lights carried by you, your familiars and spells now move exactly with them instead of
   trailing behind, and lighting no longer keeps the game busy (steadier FPS).
 - Low FPS among kelp on the sea floor, and flickering bits on lake surfaces.
+- Sea water no longer shows up late when flying fast across the ocean.
 - Lag when swimming into the ocean or when a big lake evens out; water no longer pops
   in late when you move fast.
 - Ponds and lakes near places you changed could be missing after reloading a world
