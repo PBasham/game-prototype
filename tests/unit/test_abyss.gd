@@ -1,6 +1,6 @@
 extends GutTest
-## Phase 65: Abyssal Stone, the sea refilling itself, pristine water (not saved, dropped
-## far away and put back).
+## Phase 65: Abyssal Stone, pristine water (not saved, dropped far away and put back).
+## Phase 97: the sea is endless (its tiles stay full).
 
 const WORLD_SCENE := preload("res://scenes/world/world.tscn")
 const PATH := "user://test_abyss_world.tres"
@@ -19,7 +19,6 @@ func before_each() -> void:
 	add_child(w)
 	await wait_physics_frames(3)
 	g = w.generator as ForestGenerator
-	w.voxels.ocean_refill = false
 
 
 func after_each() -> void:
@@ -54,32 +53,30 @@ func test_nothing_breaks_abyssal_stone() -> void:
 	assert_eq(w.data.get_shape(t.x, t.y) & 7, 0)
 
 
-func test_the_sea_refills_near_you() -> void:
+func test_the_sea_is_endless() -> void:
 	var c := roundi(g.ocean().x - g.ocean().y * 0.5)
 	var sea := _sea_row()
-	for x in range(c - 60, c + 60, 16):
-		w.data.get_chunk(Vector2i(posmod(x, w.data.width) / ChunkData.SIZE, sea / ChunkData.SIZE))
-		w.data.get_chunk(Vector2i(posmod(x, w.data.width) / ChunkData.SIZE, (sea + 12) / ChunkData.SIZE))
+	var t := Vector2i(c, sea + 4)
+	w.data.get_chunk(Vector2i(t.x / ChunkData.SIZE, t.y / ChunkData.SIZE))
 	w.voxels.import_generated()
-	w.teleport_player(w.tile_to_world(Vector2i(c, sea + 4)))
-	await wait_seconds(1.0)
-	w.voxels.import_generated()
-	var band := Rect2i(c - 60, sea, 120, 12)
-	var full := w.voxels.liquid_in(band, &"salt_water")
-	assert_gt(w.voxels.take_liquid(Rect2i(c - 4, sea, 8, 6), 8 * 6 * 16, &"salt_water"), 300)
-	await wait_seconds(1.0)
-	var low := w.voxels.liquid_in(band, &"salt_water")
-	assert_lt(low, full - 300, "water was taken")
-	w.voxels.ocean_refill = true
-	await wait_seconds(3.0)
-	assert_gt(w.voxels.liquid_in(band, &"salt_water"), low + 150, "the sea filled back up")
+	w.teleport_player(w.tile_to_world(t + Vector2i(0, -2)))  # the water near you runs
+	assert_true(w.voxels.is_sea_source(t))
+	var box := Rect2i(t.x - 2, t.y, 4, 3)
+	assert_gt(w.voxels.take_liquid(box, 4 * 3 * 16, &"salt_water"), 100)
+	assert_lt(w.voxels.liquid_in(box, &"salt_water"), 20, "taken")
+	for i in 10:
+		w.voxels.step()
+	assert_eq(w.voxels.liquid_in(box, &"salt_water"), 4 * 3 * 16, "the sea filled straight back")
 
 
-func test_no_refill_out_of_the_sea() -> void:
-	w.voxels.ocean_refill = true
+func test_only_the_sea_is_endless() -> void:
 	var dry := Vector2i(g.settings.spawn_x, g.surface_at(g.settings.spawn_x) - 3)
-	assert_false(g.sea_at(dry.x, dry.y))
-	assert_eq(w.voxels.refill_sea(dry, 50), 0)
+	assert_false(w.voxels.is_sea_source(dry))
+	w.voxels.request_fill(dry, &"water")
+	w.voxels.take_liquid(Rect2i(dry, Vector2i.ONE), 8)
+	for i in 5:
+		w.voxels.step()
+	assert_lt(w.voxels.water_units(dry), VoxelLayer.FULL, "a pond's water doesn't come back")
 
 
 func test_pristine_water_is_not_saved_and_streams() -> void:
@@ -88,7 +85,7 @@ func test_pristine_water_is_not_saved_and_streams() -> void:
 	w.data.get_chunk(c)
 	w.voxels.import_generated()
 	assert_true(w.voxels.is_pristine(c))
-	var saved: Dictionary = w.voxels.to_dict().get("tiles", {})
+	var saved: Dictionary = w.voxels.to_dict().get("water", {})
 	assert_false(saved.has("%d,%d" % [t.x, t.y]), "untouched water isn't saved")
 	# Far away it's dropped, near again it's back.
 	w.voxels.stream_water(t + Vector2i(w.data.width / 2, 0))
@@ -99,7 +96,7 @@ func test_pristine_water_is_not_saved_and_streams() -> void:
 	# Touched water is saved and stays.
 	w.voxels.take_liquid(Rect2i(t, Vector2i.ONE), 4, &"salt_water")
 	assert_false(w.voxels.is_pristine(c))
-	saved = w.voxels.to_dict().get("tiles", {})
+	saved = w.voxels.to_dict().get("water", {})
 	assert_true(saved.has("%d,%d" % [t.x, t.y]))
 	w.voxels.stream_water(t + Vector2i(w.data.width / 2, 0))
-	assert_eq(w.voxels.count_in(t, &"salt_water"), 12, "not dropped")
+	assert_gt(w.voxels.count_in(t, &"salt_water"), 0, "not dropped")

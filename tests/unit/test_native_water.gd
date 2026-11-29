@@ -1,7 +1,7 @@
 extends GutTest
-## Phase 94: the C++ water step (addons/voxel_native) and the rules both steps share:
-## water levels out, air under water rises as a bubble, and every active tile gets its
-## turn even when the time budget runs out. Each test runs on both steps.
+## Phase 97: water as an amount per tile (Terraria style). Both steps (C++ WaterStep and the
+## GDScript one) share the rules: water levels flat, floods a tunnel fast, never climbs,
+## salt sits under fresh, and every active tile gets its turn on a tiny budget.
 
 const WORLD_SCENE := preload("res://scenes/world/world.tscn")
 
@@ -42,11 +42,11 @@ func _tank(depth: int) -> void:
 			v.request_fill(floor_tile + Vector2i(x, -y), &"water")
 
 
-func _water_in_tank() -> int:
+func _units(x0: int, x1: int, y0: int, y1: int) -> int:
 	var n := 0
-	for y in range(1, 15):
-		for x in 10:
-			n += v.count_in(floor_tile + Vector2i(x, -y), &"water")
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			n += v.water_units(floor_tile + Vector2i(x, -y))
 	return n
 
 
@@ -55,193 +55,163 @@ func _steps(n: int) -> void:
 		v.step()
 
 
-## The top water cell's row in each cell column of the tank (cells, from the floor).
-func _heights() -> Array[int]:
-	var out: Array[int] = []
-	var base := floor_tile.y * VoxelLayer.N
-	for cx in 10 * VoxelLayer.N:
-		var x := floor_tile.x * VoxelLayer.N + cx
-		var h := 0
-		for k in range(1, 14 * VoxelLayer.N):
-			if v.material_of(v.cell(Vector2i(x, base - k))) != null:
-				h = k
-		out.append(h)
-	return out
-
-
 func _backends() -> Array[bool]:
-	return [true, false] if v._native != null else [false]
+	return [true, false] if v._water_native != null else [false]
 
 
-func test_native_step_loads() -> void:
-	assert_true(ClassDB.class_exists(&"VoxelStep"), "addons/voxel_native loaded")
+func _reset(native: bool) -> void:
+	v.use_native = native
+	v.water.clear()
+	v._wactive.clear()
+	v._hflow.clear()
+	v.reset_pass()
+
+
+func test_both_steps_exist() -> void:
+	assert_true(ClassDB.class_exists(&"VoxelStep"), "the sand step loaded")
+	assert_true(ClassDB.class_exists(&"WaterStep"), "the water step loaded")
 	assert_true(v.native_on())
 
 
-func test_water_levels_out_flat() -> void:
+## Two full columns poured into an empty tank level out flat, nothing lost.
+func test_water_levels_flat() -> void:
 	for native in _backends():
-		v.use_native = native
-		v.tiles.clear()
-		v._active.clear()
-		v.reset_pass()
+		_reset(native)
 		_tank(0)
 		for y in range(1, 9):
 			for x in 2:
 				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
-		var before := _water_in_tank()
-		_steps(600)
-		assert_eq(_water_in_tank(), before, "no water lost (native %s)" % native)
-		var hs := _heights()
-		assert_lte(hs.max() - hs.min(), 1, "flat to a cell (native %s): %s" % [native, hs])
-
-
-## A ceiling wall to wall: the pocket can't escape and stays (breathing room).
-func test_air_rises_as_a_bubble_under_a_ceiling() -> void:
-	for native in _backends():
-		v.use_native = native
-		v.tiles.clear()
-		v._active.clear()
-		v.reset_pass()
-		_tank(0)
+		var before := _units(0, 9, 1, 14)
+		_steps(400)
+		assert_eq(_units(0, 9, 1, 14), before, "no water lost (native %s)" % native)
+		var lo := 1 << 30
+		var hi := 0
 		for x in 10:
-			w.request_set_block(floor_tile + Vector2i(x, -8), stone)  # a ceiling, wall to wall
-		w.request_set_block(floor_tile + Vector2i(5, -4), stone)  # a block under it
+			var h := 0
+			for y in range(1, 15):
+				h += v.water_units(floor_tile + Vector2i(x, -y))
+			lo = mini(lo, h)
+			hi = maxi(hi, h)
+		assert_lte(hi - lo, VoxelLayer.UNIT, "flat to a cell (native %s): %d..%d" % [native, lo, hi])
+
+
+## The Terraria case: a tunnel dug sideways from under water fills all the way in; a room
+## dug up from its end stays dry (water never goes up).
+func test_tunnel_fills_and_the_room_above_stays_dry() -> void:
+	for native in _backends():
+		_reset(native)
+		_tank(0)
+		for y in range(1, 15):
+			for x in range(5, 10):
+				w.request_set_block(floor_tile + Vector2i(x, -y), stone)
+		for y in range(1, 12):
+			for x in 5:
+				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		_steps(10)
+		for at: Vector2i in [Vector2i(5, -3), Vector2i(6, -3), Vector2i(7, -3), Vector2i(8, -3),
+				Vector2i(8, -4), Vector2i(8, -5), Vector2i(9, -5), Vector2i(8, -6), Vector2i(9, -6)]:
+			w.request_set_block(floor_tile + at, WorldData.AIR)
+		var before := _units(0, 9, 1, 14)
+		_steps(200)
+		for x in range(5, 9):
+			assert_gte(v.water_units(floor_tile + Vector2i(x, -3)), VoxelLayer.FULL - VoxelLayer.UNIT,
+				"the tunnel fills at x %d (native %s)" % [x, native])
+		for at: Vector2i in [Vector2i(8, -5), Vector2i(9, -5), Vector2i(8, -6), Vector2i(9, -6)]:
+			assert_eq(v.water_units(floor_tile + at), 0, "the room above stays dry (native %s)" % native)
+		assert_eq(_units(0, 9, 1, 14), before, "no water made or lost (native %s)" % native)
+
+
+## A long tunnel from a big body of water floods quickly, as a body, not cell by cell.
+func test_a_tunnel_floods_fast() -> void:
+	for native in _backends():
+		_reset(native)
+		# A pool 10 wide and 10 deep, a tunnel 25 long off its bottom right.
+		for x in range(-1, 37):
+			w.request_set_block(floor_tile + Vector2i(x, 0), stone)
+			w.request_set_block(floor_tile + Vector2i(x, -2), stone)
 		for y in range(1, 13):
+			w.request_set_block(floor_tile + Vector2i(-1, -y), stone)
+			w.request_set_block(floor_tile + Vector2i(10, -y), stone)
+		for x in range(10, 37):
+			w.request_set_block(floor_tile + Vector2i(x, -1), WorldData.AIR)
+		w.request_set_block(floor_tile + Vector2i(36, -1), stone)
+		for x in 10:
+			w.request_set_block(floor_tile + Vector2i(x, -2), WorldData.AIR)
+		w.request_set_block(floor_tile + Vector2i(10, -1), stone)
+		for y in range(1, 11):
 			for x in 10:
 				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		_steps(5)
+		w.request_set_block(floor_tile + Vector2i(10, -1), WorldData.AIR)
 		_steps(60)
-		var before := _water_in_tank()
-		w.request_set_block(floor_tile + Vector2i(5, -4), WorldData.AIR)  # mine it
-		_steps(2)
-		assert_eq(v.count_in(floor_tile + Vector2i(5, -4), &"water"), VoxelLayer.CELLS,
-			"the hole filled at once (native %s)" % native)
-		assert_eq(v.count_in(floor_tile + Vector2i(5, -6), &"water"), VoxelLayer.CELLS,
-			"no air left in the column (native %s)" % native)
-		_steps(40)
-		var under := 0
+		assert_gte(v.water_units(floor_tile + Vector2i(30, -1)), VoxelLayer.FULL / 2,
+			"20 tiles down the tunnel in 2 s (native %s)" % native)
+
+
+## Salt water poured on fresh doesn't turn it salty: it sinks under it.
+func test_salt_sits_under_fresh() -> void:
+	for native in _backends():
+		_reset(native)
+		_tank(0)
+		for y in range(1, 4):
+			for x in 10:
+				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		var fresh_before := 0
+		for y in range(1, 15):
+			for x in 10:
+				fresh_before += VoxelLayer._fresh(v.water.get(floor_tile + Vector2i(x, -y), 0))
+		v.request_fill(floor_tile + Vector2i(4, -6), &"salt_water")
+		_steps(300)
+		var fresh := 0
+		var salt := 0
+		for y in range(1, 15):
+			for x in 10:
+				var u: int = v.water.get(floor_tile + Vector2i(x, -y), 0)
+				fresh += VoxelLayer._fresh(u)
+				salt += VoxelLayer._salt(u)
+		assert_eq(fresh, fresh_before, "the fresh water is all still fresh (native %s)" % native)
+		assert_eq(salt, VoxelLayer.FULL, "the salt is all still there (native %s)" % native)
+		var bottom := 0
 		for x in 10:
-			under += VoxelLayer.CELLS - v.count_in(floor_tile + Vector2i(x, -7), &"water")
-		# Tiny pieces (tiny_pocket_cells) may fill in as it settles.
-		assert_between(under, VoxelLayer.CELLS - v.tiny_pocket_cells, VoxelLayer.CELLS,
-			"the air sits under the ceiling (native %s)" % native)
-		assert_between(_water_in_tank() - before, 0, v.tiny_pocket_cells, "no water lost (native %s)" % native)
+			bottom += VoxelLayer._salt(v.water.get(floor_tile + Vector2i(x, -1), 0))
+		assert_gt(bottom, VoxelLayer.FULL / 2, "the salt sank to the bottom (native %s)" % native)
 
 
 func test_every_tile_gets_a_turn_on_a_tiny_budget() -> void:
 	for native in _backends():
-		v.use_native = native
-		v.tiles.clear()
-		v._active.clear()
-		v.reset_pass()
+		_reset(native)
 		_tank(12)
 		var drop := floor_tile + Vector2i(14, -14)  # high up, outside the tank: last in a pass
 		v.request_fill(drop, &"water")
 		v.step_budget_ms = 0.0001
 		_steps(8)
 		v.step_budget_ms = 5.0
-		assert_lt(v.count_in(drop, &"water"), VoxelLayer.CELLS, "the top tile moved (native %s)" % native)
+		assert_lt(v.water_units(drop), VoxelLayer.FULL, "the top tile moved (native %s)" % native)
 
 
-func test_air_climbs_a_sloped_ceiling() -> void:
+## Water on a ledge pours off the edge and lands below; a lone drop left behind dries up.
+func test_water_falls_off_a_ledge() -> void:
 	for native in _backends():
-		v.use_native = native
-		v.tiles.clear()
-		v._active.clear()
-		v.reset_pass()
+		_reset(native)
 		_tank(0)
-		# A ceiling in three steps, rising to the right: rows -8, -9, -10.
-		for x in 10:
-			var top := -8 - x / 3 if x < 9 else -10
-			w.request_set_block(floor_tile + Vector2i(x, top), stone)
-			for y in range(1, -top):
-				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
-		w.request_set_block(floor_tile + Vector2i(1, -4), stone)
-		v.clear_for_block(floor_tile + Vector2i(1, -4))
-		_steps(60)
-		var before := _water_in_tank()
-		w.request_set_block(floor_tile + Vector2i(1, -4), WorldData.AIR)  # mine it
-		_steps(300)
-		var high := 0
-		for x in range(6, 10):
-			high += VoxelLayer.CELLS - v.count_in(floor_tile + Vector2i(x, -9), &"water")
-		assert_between(high, VoxelLayer.CELLS - v.tiny_pocket_cells, VoxelLayer.CELLS,
-			"the air climbed to the highest step (native %s)" % native)
-		assert_between(_water_in_tank() - before, 0, v.tiny_pocket_cells, "no water lost (native %s)" % native)
+		for x in range(0, 6):
+			w.request_set_block(floor_tile + Vector2i(x, -6), stone)
+		v.request_fill(floor_tile + Vector2i(0, -7), &"water")
+		v.request_fill(floor_tile + Vector2i(1, -7), &"water")
+		_steps(200)
+		assert_eq(_units(0, 9, 7, 14), 0, "nothing left on the ledge (native %s)" % native)
+		assert_gte(_units(0, 9, 1, 5), 2 * VoxelLayer.FULL - VoxelLayer.UNIT,
+			"it landed below; a lone drop may dry up (native %s)" % native)
 
 
-func test_tiny_pockets_fill_in() -> void:
-	for native in _backends():
-		v.use_native = native
-		v.tiles.clear()
-		v._active.clear()
-		v.reset_pass()
-		_tank(12)
-		for x in 10:
-			w.request_set_block(floor_tile + Vector2i(x, -6), stone)  # wall to wall
-			v.clear_for_block(floor_tile + Vector2i(x, -6))
-		_steps(30)
-		# Two empty cells right under the block: a tiny pocket.
-		var c := Vector2i(floor_tile.x + 5, floor_tile.y - 5) * VoxelLayer.N
-		v._set_cell(c, 0)
-		v._set_cell(c + Vector2i(1, 0), 0)
-		_steps(30)
-		assert_eq(v.count_in(floor_tile + Vector2i(5, -5), &"water"), VoxelLayer.CELLS,
-			"a 2 cell pocket filled in (native %s)" % native)
-
-
-## A shelf with open water past its ends: the air goes around it and up to the surface.
-func test_air_escapes_from_under_a_shelf() -> void:
-	for native in _backends():
-		v.use_native = native
-		v.tiles.clear()
-		v._active.clear()
-		v.reset_pass()
-		_tank(0)
-		for x in range(2, 8):
-			w.request_set_block(floor_tile + Vector2i(x, -8), stone)
-		w.request_set_block(floor_tile + Vector2i(5, -4), stone)
-		for y in range(1, 13):
-			for x in 10:
-				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
-		_steps(60)
-		var before := _water_in_tank()
-		w.request_set_block(floor_tile + Vector2i(5, -4), WorldData.AIR)
-		_steps(400)
-		var under := 0
-		for y in range(1, 8):
-			for x in 10:
-				under += VoxelLayer.CELLS - v.count_in(floor_tile + Vector2i(x, -y), &"water")
-		assert_eq(under, 0, "no air left under the shelf (native %s)" % native)
-		assert_eq(_water_in_tank(), before, "no water made or lost (native %s)" % native)
-
-
-## Phase 85c: a room dug up into rock from under water, open only at the bottom, stays
-## dry above the opening; the tunnel into it (level with the water) fills.
-func test_a_room_dug_up_from_under_water_stays_dry() -> void:
-	for native in _backends():
-		v.use_native = native
-		v.tiles.clear()
-		v._active.clear()
-		v.reset_pass()
-		_tank(0)
-		for y in range(1, 15):
-			for x in range(5, 10):
-				w.request_set_block(floor_tile + Vector2i(x, -y), stone)  # rock on the right
-		for y in range(1, 11):
-			for x in 5:
-				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
-		_steps(30)
-		# A tunnel in at row -3, then a room above its end.
-		for at: Vector2i in [Vector2i(5, -3), Vector2i(6, -3), Vector2i(7, -3), Vector2i(7, -4),
-				Vector2i(7, -5), Vector2i(8, -5), Vector2i(7, -6), Vector2i(8, -6)]:
-			w.request_set_block(floor_tile + at, WorldData.AIR)
-		var before := _water_in_tank()
-		_steps(400)
-		for at: Vector2i in [Vector2i(5, -3), Vector2i(6, -3)]:
-			assert_eq(v.count_in(floor_tile + at, &"water"), VoxelLayer.CELLS, "the tunnel filled (native %s)" % native)
-		# Under the room's opening the water's top row is the room's water line.
-		assert_gte(v.count_in(floor_tile + Vector2i(7, -3), &"water"), VoxelLayer.CELLS - VoxelLayer.N,
-			"the tunnel under the room filled (native %s)" % native)
-		for at: Vector2i in [Vector2i(7, -5), Vector2i(8, -5), Vector2i(7, -6), Vector2i(8, -6)]:
-			assert_eq(v.count_in(floor_tile + at, &"water"), 0, "the room stayed dry (native %s)" % native)
-		assert_eq(_water_in_tank(), before, "no water made or lost (native %s)" % native)
+## Saves from before Phase 97 kept water as cells: they load as amounts.
+func test_old_saves_convert_cells_to_amounts() -> void:
+	_reset(false)
+	var cells := PackedByteArray()
+	cells.resize(VoxelLayer.CELLS)
+	for i in 8:
+		cells[VoxelLayer.CELLS - 1 - i] = 1  # water is code 1 in the materials list below
+	var d := {"materials": ["water"], "tiles": {"%d,%d" % [floor_tile.x, floor_tile.y - 3]: cells}}
+	v.from_dict(d)
+	assert_eq(v.water_units(floor_tile + Vector2i(0, -3)), 8 * VoxelLayer.UNIT, "8 cells became 8 units of 16")
+	assert_false(v.tiles.has(floor_tile + Vector2i(0, -3)), "no water cells left behind")

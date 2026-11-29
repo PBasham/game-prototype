@@ -363,6 +363,8 @@ func _ready() -> void:
 	# Torches pop off when what holds them goes away.
 	block_changed.connect(func(t: Vector2i, _o: int, _n: int) -> void: _check_supports(t))
 	wall_changed.connect(func(t: Vector2i, _o: int, _n: int) -> void: _check_supports(t))
+	voxels.import_and_paint_view()  # Phase 97: the water on screen is there on the first frame
+	_load_mark("water in view")
 	lights.rebuild_now()
 	_load_mark("lighting")
 

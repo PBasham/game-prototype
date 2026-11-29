@@ -107,10 +107,10 @@ func test_water_falls_and_levels() -> void:
 	var total := 0
 	for x in range(0, 6):
 		for y in range(1, 6):
-			total += v.count_in(floor + Vector2i(x, -y), &"water")
-		bottom += v.count_in(floor + Vector2i(x, -1), &"water")
-	assert_eq(total, 16, "no water lost")
-	assert_eq(bottom, 16, "all of it on the floor of the basin")
+			total += v.water_units(floor + Vector2i(x, -y))
+		bottom += v.water_units(floor + Vector2i(x, -1))
+	assert_eq(total, VoxelLayer.FULL, "no water lost")
+	assert_eq(bottom, VoxelLayer.FULL, "all of it on the floor of the basin")
 	var spread := 0
 	for x in range(0, 6):
 		if v.count_in(floor + Vector2i(x, -1), &"water") > 0:
@@ -130,8 +130,8 @@ func test_sand_sinks_through_water() -> void:
 	var water := 0
 	for x in 6:
 		for y in range(1, 5):
-			water += v.count_in(floor + Vector2i(x, -y), &"water")
-	assert_eq(water, 96, "water pushed up, none lost")
+			water += v.water_units(floor + Vector2i(x, -y))
+	assert_eq(water, 6 * VoxelLayer.FULL, "water pushed up, none lost")
 
 
 func test_bomb_bites_sand_bricks_and_they_stay_put() -> void:
@@ -242,8 +242,10 @@ func test_voxels_save_and_load() -> void:
 	var code := v.code_of(&"sand_bricks")
 	v._set_cell(Vector2i(t.x * 4, (t.y + 1) * 4), code)
 	var d := v.to_dict()
-	assert_eq((d["tiles"] as Dictionary).size(), 2)
+	assert_eq((d["tiles"] as Dictionary).size(), 1, "the bricks")
+	assert_eq((d["water"] as Dictionary).size(), 1, "the water (Phase 97: amounts)")
 	v.tiles.clear()
+	v.water.clear()
 	v.from_dict(d)
 	assert_eq(v.count_in(t, &"water"), 16)
 	assert_eq(v.count_in(t + Vector2i.DOWN, &"sand_bricks"), 1)

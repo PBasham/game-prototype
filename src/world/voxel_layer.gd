@@ -22,11 +22,24 @@ const Z := 3
 @export var ticks_per_second := 30.0
 ## Cells a falling grain or drop moves per step when nothing is under it.
 @export_range(1, 4) var fall_cells := 2
-## How far (cells) a water cell looks sideways for somewhere lower to flow to. Water
-## only slides toward a drop, so a level surface settles (and stops costing anything).
-@export var water_spread := 32
-## Chance a sand cell sinks into the water under it each step (lower = slower sinking).
-@export_range(0.0, 1.0) var sand_sink_chance := 0.35
+## Phase 97: water is an amount per tile, like Terraria (see "water" below): it pours
+## down, evens out sideways with lower neighbors, never moves up, and is drawn as cells.
+## Units per cell; a full tile holds 16 cells (256 units).
+const UNIT := 16
+const FULL := 256
+## Steps with no water moving before a tile of water stops being simulated.
+@export var water_sleep_steps := 20
+## Neighbors closer than this (units) count as level: no flow (so it settles).
+@export var water_level_units := 2
+## The sea never runs out: its tiles (where the generator put sea water) stay full.
+@export var ocean_endless := true
+## Salt water sinks under fresh water: units that swap places a step.
+@export var salt_sink_units := 16
+## Sideways flow (the pipe model): each edge between two tiles keeps a flow that grows by
+## `water_push` x the difference each step and keeps this much of itself (momentum), so
+## water rushes into a tunnel as a body, sloshes a little and settles flat.
+@export_range(0.0, 0.9) var water_push := 0.6
+@export_range(0.0, 1.0) var water_momentum := 0.9
 ## Turn tiles full of resting sand back into sand blocks (cheaper for huge piles, but
 ## the terrain shader rounds their edges inside a loose pile, so it's off for now).
 @export var solidify_piles := false
@@ -42,14 +55,6 @@ const Z := 3
 @export var water_fringe := 3
 ## Water cells' opacity.
 @export_range(0.0, 1.0) var water_alpha := 0.72
-## The sea refills itself: open space in the sea (inside its Abyssal Stone shell, below
-## sea level) that touches water fills back up, this many tiles a second, within
-## refill_radius tiles of the player.
-@export var ocean_refill := true
-@export var refill_tiles_per_second := 8.0
-@export var refill_radius := 48
-## Tiles tried per refill pass (4 passes a second).
-@export var refill_samples := 48
 ## Generated water nothing has touched (a pristine chunk) is dropped from memory this far
 ## from the player (tiles, either axis) and put back from the generator within
 ## water_load_tiles. It isn't saved either: the generator makes it again.
@@ -65,18 +70,6 @@ const Z := 3
 ## Time a simulation step may take (ms); what's left waits for the next step.
 @export var step_budget_ms := 5.0
 @export var imports_per_frame := 1
-## Phase 94: air under water rises as a bubble: a water column over an open cell drops as
-## a whole (up to this many cells a step), so the air ends up under the ceiling or at the
-## surface at once instead of trickling up a row at a time. 0 = off (the old trickle).
-@export var bubble_reach := 64
-## Phase 85c: water with water over it flows sideways into open space at its level
-## (it's pushed by the water above), like Terraria: holes and corners beside water under
-## the surface fill, edges go flat, and water never moves up (dug rooms above stay dry).
-@export var level_sideways := true
-## Phase 85b: a pocket of air under water this small (cells; a tile is 16) fills in,
-## once its tile has sat still pocket_settle_steps. 0 = keep every pocket.
-@export var tiny_pocket_cells := 4
-@export var pocket_settle_steps := 10
 ## Phase 94: the step in C++ (addons/voxel_native) when it's there; off = the GDScript
 ## step below (kept until the native one is confirmed).
 @export var use_native := true
@@ -86,6 +79,17 @@ var world: World
 var materials: Array[VoxelMaterial] = []
 ## Wrapped tile -> 16 cell bytes (row by row, top row first).
 var tiles: Dictionary[Vector2i, PackedByteArray] = {}
+## Phase 97: water per tile, fresh | salt << 9 (units, UNIT a cell). Sand and bricks stay
+## cells in `tiles`; water fills the open cells under them.
+var water: Dictionary[Vector2i, int] = {}
+var _wactive: Dictionary[Vector2i, int] = {}
+var _wpending: Array[Vector2i] = []
+var _wpending_at := 0
+var _wchanged: Dictionary[Vector2i, bool] = {}
+var _in_wstep := false
+var _water_native: RefCounted
+## The flow on each tile's right edge (units a step, + to the right).
+var _hflow: Dictionary[Vector2i, float] = {}
 var _index: Dictionary[StringName, int] = {}
 var _palettes: Array[PackedColorArray] = []
 var _palette_lum: Array[PackedFloat32Array] = []
@@ -134,8 +138,6 @@ var _imported: Dictionary[Vector2i, bool] = {}
 var _dirty: Dictionary[Vector2i, bool] = {}
 ## Pristine chunks dropped while far away, put back when the player comes near.
 var _unloaded: Dictionary[Vector2i, bool] = {}
-var _refill_left := 0.0
-var _refill_budget := 0.0
 var _stream_left := 0.0
 
 
@@ -168,6 +170,9 @@ func setup(w: World) -> void:
 	if ClassDB.class_exists(&"VoxelStep"):
 		_native = ClassDB.instantiate(&"VoxelStep")
 		_native.call("set_kind_provider", _native_kind)
+	if ClassDB.class_exists(&"WaterStep"):
+		_water_native = ClassDB.instantiate(&"WaterStep")
+		_water_native.call("set_kind_provider", _native_kind)
 
 
 ## A material's cell code (0 = unknown).
@@ -269,10 +274,6 @@ func _free(c: Vector2i) -> bool:
 	return not _terrain_blocks(c) and cell(c) == 0
 
 
-func _liquid(c: Vector2i) -> bool:
-	return _behavior[cell(c) & 15] == VoxelMaterial.Behavior.LIQUID
-
-
 ## Whether a point inside a tile (0 to 8 px) is inside a Shaping Spell shape (the same
 ## test as terrain.gdshader's in_shape).
 static func in_shape(s: int, c: Vector2) -> bool:
@@ -298,12 +299,16 @@ func solid_at(p: Vector2) -> bool:
 	return m != null and m.is_solid()
 
 
-## True when a liquid cell (water) is at this world point.
+## True when water is at this world point (inside the cells its tile's water fills).
 func liquid_at(p: Vector2) -> bool:
-	return _behavior[cell(Vector2i(floori(p.x / CELL_PX), floori(p.y / CELL_PX))) & 15] == VoxelMaterial.Behavior.LIQUID
+	var c := Vector2i(floori(p.x / CELL_PX), floori(p.y / CELL_PX))
+	var t := _tile_of(c)
+	if not water.has(t):
+		return false
+	return (_water_layout(t)[0] >> ((c.y & 3) * N + (c.x & 3))) & 1 == 1
 
 
-## Liquid cells of a material in a box of tiles.
+## Cells of water of a kind (`water` or `salt_water`) in a box of tiles.
 func liquid_in(tiles_rect: Rect2i, material_id: StringName = &"water") -> int:
 	var n := 0
 	for y in range(tiles_rect.position.y, tiles_rect.end.y):
@@ -312,40 +317,53 @@ func liquid_in(tiles_rect: Rect2i, material_id: StringName = &"water") -> int:
 	return n
 
 
-## Takes up to `count` liquid cells from a box of tiles, top cells first (the surface
-## drops, the rest flows in). Returns how many it took.
+## Takes up to `count` cells of water of a kind from a box of tiles, top tiles first.
+## Returns how many it took.
 func take_liquid(tiles_rect: Rect2i, count: int, material_id: StringName = &"water") -> int:
 	if not Game.is_authority() or count <= 0:
 		return 0
-	var code := code_of(material_id)
-	var taken := 0
-	for cy in range(tiles_rect.position.y * N, tiles_rect.end.y * N):
-		for cx in range(tiles_rect.position.x * N, tiles_rect.end.x * N):
-			if taken >= count:
-				return taken
-			var c := Vector2i(cx, cy)
-			if (cell(c) & 15) == code:
-				_set_cell(c, 0)
-				taken += 1
-	return taken
+	var salt := material_id == &"salt_water"
+	var want := count * UNIT
+	for y in range(tiles_rect.position.y, tiles_rect.end.y):
+		for x in range(tiles_rect.position.x, tiles_rect.end.x):
+			if want <= 0:
+				break
+			var t := world.wrap_tile(Vector2i(x, y))
+			var v: int = water.get(t, 0)
+			var have := _salt(v) if salt else _fresh(v)
+			var take := mini(have, want)
+			if take > 0:
+				want -= take
+				if salt:
+					_set_water(t, _fresh(v), _salt(v) - take)
+				else:
+					_set_water(t, _fresh(v) - take, _salt(v))
+	return count - ceili(want / float(UNIT))
 
 
-## Pours up to `count` liquid cells into the empty cells of a box of tiles, bottom
-## first. Returns how many it poured.
+## Pours up to `count` cells of water of a kind into a box of tiles, bottom first.
+## Returns how many it poured.
 func pour_liquid(tiles_rect: Rect2i, count: int, material_id: StringName = &"water") -> int:
 	if not Game.is_authority() or count <= 0:
 		return 0
-	var code := code_of(material_id)
-	var poured := 0
-	for cy in range(tiles_rect.end.y * N - 1, tiles_rect.position.y * N - 1, -1):
-		for cx in range(tiles_rect.position.x * N, tiles_rect.end.x * N):
-			if poured >= count:
-				return poured
-			var c := Vector2i(cx, cy)
-			if _free(c) and world.data.get_block(_tile_of(c).x, _tile_of(c).y) == WorldData.AIR:
-				_set_cell(c, code | ((randi() % 16) << 4))
-				poured += 1
-	return poured
+	var salt := material_id == &"salt_water"
+	var left := count * UNIT
+	for y in range(tiles_rect.end.y - 1, tiles_rect.position.y - 1, -1):
+		for x in range(tiles_rect.position.x, tiles_rect.end.x):
+			if left <= 0:
+				break
+			var t := world.wrap_tile(Vector2i(x, y))
+			if world.data.get_block(t.x, t.y) != WorldData.AIR:
+				continue
+			var v: int = water.get(t, 0)
+			var add := mini(left, capacity(t) - _fresh(v) - _salt(v))
+			if add > 0:
+				left -= add
+				if salt:
+					_set_water(t, _fresh(v), _salt(v) + add)
+				else:
+					_set_water(t, _fresh(v) + add, _salt(v))
+	return count - ceili(left / float(UNIT))
 
 
 ## Cells of anything but liquid in a tile (what mining takes).
@@ -357,14 +375,396 @@ func has_minable(tile: Vector2i) -> bool:
 	return false
 
 
+## Cells of a material in a tile: sand and bricks counted, water rounded from its amount.
 func count_in(tile: Vector2i, material_id: StringName) -> int:
-	var arr: PackedByteArray = tiles.get(world.wrap_tile(tile), PackedByteArray())
+	var t := world.wrap_tile(tile)
+	if material_id == &"water":
+		return roundi(_fresh(water.get(t, 0)) / float(UNIT))
+	if material_id == &"salt_water":
+		return roundi(_salt(water.get(t, 0)) / float(UNIT))
+	var arr: PackedByteArray = tiles.get(t, PackedByteArray())
 	var code := code_of(material_id)
 	var n := 0
 	for b in arr:
 		if b != 0 and (b & 15) == code:
 			n += 1
 	return n
+
+
+# --- water (Phase 97) --------------------------------------------------------------------
+# An amount per tile, like Terraria: each step a tile pushes out what no longer fits (sand
+# or a block came in), pours down what the tile below can take, lets salt sink under
+# fresh, then evens out with lower neighbors left and right. It never moves up, so a room
+# dug up from under water stays dry. The sea's own tiles stay full (endless).
+
+static func _fresh(v: int) -> int:
+	return v & 511
+
+
+static func _salt(v: int) -> int:
+	return (v >> 9) & 511
+
+
+## Cells a tile has room for (no terrain, no sand), one bit each (bit = ly * 4 + lx).
+func open_mask(t: Vector2i) -> int:
+	var kind := _terrain_kind(t)
+	if kind == 1:
+		return 0
+	var mask := 0xFFFF
+	if kind == 2:
+		var s := world.data.get_shape(t.x, t.y) & 7
+		for i in CELLS:
+			if in_shape(s, Vector2((i % N) * CELL_PX + 1.0, (i / N) * CELL_PX + 1.0)):
+				mask &= ~(1 << i)
+	elif kind == 3:
+		mask &= ~0xF  # a platform's top row
+	var arr: PackedByteArray = tiles.get(t, PackedByteArray())
+	if not arr.is_empty():
+		for i in CELLS:
+			if arr[i] != 0:
+				mask &= ~(1 << i)
+	return mask
+
+
+static func _bits(m: int) -> int:
+	var n := 0
+	while m != 0:
+		m &= m - 1
+		n += 1
+	return n
+
+
+## Units of water a tile can hold.
+func capacity(t: Vector2i) -> int:
+	return _bits(open_mask(t)) * UNIT
+
+
+func water_units(t: Vector2i) -> int:
+	var v: int = water.get(world.wrap_tile(t), 0)
+	return _fresh(v) + _salt(v)
+
+
+## Which cells a tile's water fills, [water mask, salt mask]: its amount rounded to cells,
+## from the bottom row up, the middle columns first. Water pouring through (room below)
+## is drawn as a thin stream down the middle instead. Salt takes the lowest cells.
+const _COLS := [1, 2, 0, 3]
+
+
+func _water_layout(t: Vector2i) -> Array[int]:
+	var v: int = water.get(t, 0)
+	var n := roundi((_fresh(v) + _salt(v)) / float(UNIT))
+	if n <= 0:
+		n = 1 if _fresh(v) + _salt(v) > 0 else 0
+	var ns := mini(roundi(_salt(v) / float(UNIT)), n)
+	var open := open_mask(t)
+	var order: Array[int] = []
+	var below := Vector2i(t.x, t.y + 1)
+	var falling := n < _bits(open) and below.y < world.data.height \
+		and water_units(below) < capacity(below)
+	if falling:
+		for lx: int in _COLS:
+			for ly in range(N - 1, -1, -1):
+				order.append(ly * N + lx)
+	else:
+		for ly in range(N - 1, -1, -1):
+			for lx: int in _COLS:
+				order.append(ly * N + lx)
+	var mask := 0
+	var salt := 0
+	var k := 0
+	for i in order:
+		if k >= n:
+			break
+		if (open >> i) & 1 == 0:
+			continue
+		mask |= 1 << i
+		if k < ns:
+			salt |= 1 << i
+		k += 1
+	return [mask, salt]
+
+
+## Sets a tile's water (units of each), marking what changed.
+func _set_water(t: Vector2i, fresh: int, salt: int) -> void:
+	fresh = maxi(fresh, 0)
+	salt = maxi(salt, 0)
+	if fresh + salt == 0:
+		if not water.has(t):
+			return
+		water.erase(t)
+	else:
+		water[t] = fresh | (salt << 9)
+	_dirty[_chunk_of(t)] = true
+	if _in_wstep:
+		_wchanged[t] = true
+	else:
+		_water_touched(t)
+
+
+## A tile's water changed: it and its neighbors move again, repaint (and the tile under
+## it: its surface may change).
+func _water_touched(t: Vector2i) -> void:
+	_wake_water(t)
+	_paint[t] = true
+	_paint[Vector2i(t.x, t.y + 1)] = true
+	_paint[Vector2i(t.x, t.y - 1)] = true
+
+
+func _wake_water(t: Vector2i) -> void:
+	for d: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+		var n := Vector2i(world.data.wrap_x(t.x + d.x), t.y + d.y)
+		if n.y >= 0 and n.y < world.data.height and water.has(n):
+			_wactive[n] = 0
+	if water.has(t) or is_sea_source(t):
+		_wactive[t] = 0  # an emptied sea tile too: it fills back up
+
+
+## True for a tile of the sea itself (where the generator put sea water): it stays full.
+func is_sea_source(t: Vector2i) -> bool:
+	if not ocean_endless:
+		return false
+	var c := world.data.peek_chunk(Vector2i(t.x / ChunkData.SIZE, t.y / ChunkData.SIZE))
+	if c == null or c.water.is_empty():
+		return false
+	return c.water[(t.y % ChunkData.SIZE) * ChunkData.SIZE + (t.x % ChunkData.SIZE)] == 2
+
+
+## One water step over the active tiles, bottom up (a pass may take several steps).
+func water_step() -> void:
+	if _wactive.is_empty():
+		return
+	if native_on() and _water_native:
+		_native_water_step()
+		return
+	_in_wstep = true
+	_wchanged.clear()
+	if _wpending_at >= _wpending.size():
+		_wpending = _pass_from(_wactive)
+		_wpending_at = 0
+	var flip := (_tick & 1) == 0
+	var deadline := Time.get_ticks_usec() + int(step_budget_ms * 1000.0)
+	var k := 0
+	var done: Array[Vector2i] = []
+	var moved: Dictionary = {}
+	while _wpending_at < _wpending.size():
+		k += 1
+		if (k & 63) == 0 and Time.get_ticks_usec() > deadline:
+			break
+		var t := _wpending[_wpending_at]
+		_wpending_at += 1
+		if not _wactive.has(t):
+			continue
+		if not water.has(t):
+			var room := capacity(t) if is_sea_source(t) and world.data.get_block(t.x, t.y) == WorldData.AIR else 0
+			if room > 0:
+				_set_water(t, 0, room)  # the sea doesn't run out
+				_wactive[t] = 0
+			else:
+				_wactive.erase(t)
+				_hflow.erase(t)
+			continue
+		done.append(t)
+		if _flow(t, flip):
+			moved[t] = true
+	var flowing := _flow_sideways(done)
+	for t in done:
+		if not _wactive.has(t):
+			continue
+		if moved.has(t) or flowing.has(t):
+			_wactive[t] = 0
+			continue
+		var idle := _wactive[t] + 1
+		_wactive[t] = idle
+		if idle >= water_sleep_steps:
+			_wactive.erase(t)
+			_hflow.erase(t)
+			if water_units(t) < UNIT and _alone(t):
+				_set_water(t, 0, 0)  # a lone drop under a cell dries up
+	_in_wstep = false
+	for t: Vector2i in _wchanged:
+		_water_touched(t)
+
+
+## The active tiles of `set` near the player, bottom row first.
+func _pass_from(set: Dictionary) -> Array[Vector2i]:
+	var list: Array[Vector2i] = []
+	list.assign(set.keys())
+	if world.player and sim_radius_tiles > 0:
+		var at := world.wrap_tile(world.world_to_tile(world.player.global_position))
+		var w := world.data.width
+		list = list.filter(func(t: Vector2i) -> bool:
+			return absi(posmod(t.x - at.x + w / 2, w) - w / 2) <= sim_radius_tiles and absi(t.y - at.y) <= sim_radius_tiles)
+	# Bottom row first; along a row, left to right one step and right to left the next,
+	# so a flow front can run many tiles in one step (water moves as a body).
+	var rightward := (_tick & 1) == 0
+	list.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y > b.y
+		return a.x < b.x if rightward else a.x > b.x)
+	return list
+
+
+## One tile's water moves. True if anything changed.
+func _flow(t: Vector2i, flip: bool) -> bool:
+	var v: int = water.get(t, 0)
+	var f := _fresh(v)
+	var s := _salt(v)
+	var cap := capacity(t)
+	var changed := false
+	var above := Vector2i(t.x, t.y - 1)
+	var below := Vector2i(t.x, t.y + 1)
+	var sides: Array[Vector2i] = [Vector2i(world.data.wrap_x(t.x - 1), t.y), Vector2i(world.data.wrap_x(t.x + 1), t.y)]
+	if flip:
+		sides.reverse()
+	# Too much for the room it has (sand or a block came in): up first, then sideways.
+	if f + s > cap:
+		for n: Vector2i in [above] + sides:
+			var extra := f + s - cap
+			if extra <= 0 or n.y < 0:
+				break
+			var room := capacity(n) - water_units(n)
+			var give := mini(extra, room)
+			if give > 0:
+				var gf := mini(f, give)  # fresh is lighter: it goes first
+				_add_water(n, gf, give - gf)
+				f -= gf
+				s -= give - gf
+		if f + s > cap:  # nowhere to go: it's squeezed out
+			var over := f + s - cap
+			var df := mini(f, over)
+			f -= df
+			s -= over - df
+		changed = true
+	# The sea stays full.
+	if f + s < cap and is_sea_source(t):
+		s += cap - f - s
+		changed = true
+	# Down: as much as fits; salt (heavier) first.
+	if below.y < world.data.height and f + s > 0:
+		var room := capacity(below) - water_units(below)
+		if room > 0:
+			var m := mini(f + s, room)
+			var ms := mini(s, m)
+			_add_water(below, m - ms, ms)
+			s -= ms
+			f -= m - ms
+			changed = true
+		elif s > 0 and salt_sink_units > 0:
+			# Salt sinks under fresh: swap some with the fresh water below.
+			var bv: int = water.get(below, 0)
+			var swap := mini(mini(s, _fresh(bv)), salt_sink_units)
+			if swap > 0:
+				_set_water(below, _fresh(bv) - swap, _salt(bv) + swap)
+				s -= swap
+				f += swap
+				changed = true
+	# A thin film (under a cell) on the ground runs into a bigger neighbor, so leftover
+	# drops gather into puddles instead of lying everywhere.
+	if f + s > 0 and f + s < UNIT and not _falls(t):
+		for n: Vector2i in sides:
+			var nu := water_units(n)
+			if nu > 0 and (nu > f + s or (nu == f + s and n.x == world.data.wrap_x(t.x - 1))):
+				var room := capacity(n) - nu
+				if room >= f + s:
+					_add_water(n, f, s)
+					f = 0
+					s = 0
+					changed = true
+					break
+	if changed:
+		_set_water(t, f, s)
+	return changed
+
+
+## Sideways flow for the tiles of this step, the pipe model: every edge's flow is worked out
+## from the same amounts first (so it settles instead of sloshing forever), scaled down where
+## a tile would give more than it has, then moved. Returns the tiles that moved or still flow.
+func _flow_sideways(done: Array[Vector2i]) -> Dictionary:
+	var edges: Dictionary[Vector2i, float] = {}  # key: the edge's left tile
+	for t in done:
+		if not water.has(t):
+			continue
+		var left := Vector2i(world.data.wrap_x(t.x - 1), t.y)
+		var right := Vector2i(world.data.wrap_x(t.x + 1), t.y)
+		if not edges.has(t):
+			_edge_flow(t, right, edges)
+		if not edges.has(left) and not water.has(left):
+			_edge_flow(left, t, edges)
+	# What each tile gives away; scale its edges down if that's more than it has.
+	var out: Dictionary[Vector2i, float] = {}
+	for a: Vector2i in edges:
+		var fl: float = edges[a]
+		var src := a if fl > 0.0 else Vector2i(world.data.wrap_x(a.x + 1), a.y)
+		out[src] = out.get(src, 0.0) + absf(fl)
+	var moving: Dictionary = {}
+	for a: Vector2i in edges:
+		var fl: float = edges[a]
+		var b := Vector2i(world.data.wrap_x(a.x + 1), a.y)
+		var src := a if fl > 0.0 else b
+		var dst := b if fl > 0.0 else a
+		var have := water_units(src)
+		var total: float = out[src]
+		if total > have and total > 0.0:
+			fl *= have / total
+		var room := capacity(dst) - water_units(dst)
+		var move := mini(mini(int(absf(fl)), room), have)
+		if move < int(absf(fl)):
+			fl = signf(fl) * move  # it hit a wall of water: the flow stops there
+		if absf(fl) < 0.5:
+			_hflow.erase(a)
+		else:
+			_hflow[a] = fl
+			moving[a] = true
+			moving[b] = true
+		if move > 0:
+			var sv: int = water.get(src, 0)
+			var sf := _fresh(sv)
+			var ss := _salt(sv)
+			var ms := (move * ss) / (sf + ss)
+			_set_water(src, sf - (move - ms), ss - ms)
+			_add_water(dst, move - ms, ms)
+			moving[a] = true
+			moving[b] = true
+	return moving
+
+
+## True if no water touches `t` from the sides.
+func _alone(t: Vector2i) -> bool:
+	return not water.has(Vector2i(world.data.wrap_x(t.x - 1), t.y)) and not water.has(Vector2i(world.data.wrap_x(t.x + 1), t.y))
+
+
+## True if water in `t` would fall (the tile under it has room).
+func _falls(t: Vector2i) -> bool:
+	var below := Vector2i(t.x, t.y + 1)
+	return below.y < world.data.height and capacity(below) > water_units(below)
+
+
+## The flow on the edge from `a` to its right neighbor `b` this step (+ to the right).
+func _edge_flow(a: Vector2i, b: Vector2i, edges: Dictionary[Vector2i, float]) -> void:
+	if capacity(a) <= 0 or capacity(b) <= 0:
+		_hflow.erase(a)
+		return
+	var na := water_units(a)
+	var nb := water_units(b)
+	if na == 0 and nb == 0:
+		_hflow.erase(a)
+		return
+	# Thin water (under a cell) doesn't spread out on flat ground, only off an edge.
+	if (na > nb and na < UNIT and not _falls(b)) or (nb > na and nb < UNIT and not _falls(a)):
+		_hflow.erase(a)
+		return
+	var fl: float = _hflow.get(a, 0.0) * water_momentum + water_push * (na - nb)
+	if absi(na - nb) <= water_level_units and absf(fl) < 4.0:  # level enough: it rests
+		_hflow.erase(a)
+		return
+	edges[a] = fl
+
+
+func _add_water(t: Vector2i, fresh: int, salt: int) -> void:
+	if fresh + salt <= 0:
+		return
+	var v: int = water.get(t, 0)
+	_set_water(t, _fresh(v) + fresh, _salt(v) + salt)
 
 
 # --- blocks <-> cells --------------------------------------------------------------------
@@ -447,12 +847,23 @@ func _on_block_changed(tile: Vector2i, _old: int, _new: int) -> void:
 	_terrain_cache.erase(t)  # a block appeared or went mid-step
 	forget_terrain(t)
 	_wake_around(t)
+	_wake_water_around(t)
+	_paint[t] = true
+
+
+## Water next to a tile that opened up or closed moves again (it may flow in, or out).
+func _wake_water_around(t: Vector2i) -> void:
+	for d: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i(-1, -1), Vector2i(1, -1), Vector2i.DOWN]:
+		var n := Vector2i(world.data.wrap_x(t.x + d.x), t.y + d.y)
+		if water.has(n):
+			_wactive[n] = 0
 
 
 # --- simulation --------------------------------------------------------------------------
 
 func _touched(t: Vector2i) -> void:
 	_wake_around(t)
+	_wake_water_around(t)  # sand moved: the water's room changed
 	_col_dirty[t] = true
 	_paint[t] = true
 	_paint[Vector2i(t.x, t.y + 1)] = true  # a water surface under it may change
@@ -529,8 +940,7 @@ func _import_one(chunk: ChunkData) -> void:
 
 func _import_chunk(chunk: ChunkData) -> void:
 	# The generator marks fresh water 1 (ponds, lakes) and salt water 2 (the sea).
-	var codes := [0, code_of(&"water"), code_of(&"salt_water")]
-	if codes[1] == 0 or chunk.water.is_empty():
+	if chunk.water.is_empty():
 		return
 	_imported[chunk.coord] = true
 	var ox := chunk.coord.x * ChunkData.SIZE
@@ -544,17 +954,31 @@ func _import_chunk(chunk: ChunkData) -> void:
 		if chunk.water[i] == 0:
 			continue
 		var t := Vector2i(ox + i % ChunkData.SIZE, oy + i / ChunkData.SIZE)
-		if tiles.has(t) or chunk.blocks[i] != WorldData.AIR:
+		if water.has(t) or tiles.has(t) or chunk.blocks[i] != WorldData.AIR:
 			continue
-		var arr := PackedByteArray()
-		arr.resize(CELLS)
-		var code: int = codes[clampi(chunk.water[i], 1, 2)]
-		if code == 0:
-			code = codes[1]
-		for k in CELLS:
-			arr[k] = code | ((randi() % 16) << 4)
-		tiles[t] = arr
+		water[t] = FULL << 9 if chunk.water[i] == 2 else FULL
 		queue[t] = true
+
+
+## Loading (Phase 97): every generated chunk's water in now, and what's on screen painted
+## now, so the first frame already has its water.
+func import_and_paint_view() -> void:
+	_queue_generated()
+	for chunk in _import_queue:
+		_import_one(chunk)
+	_import_queue.clear()
+	if world.player:
+		_paint_around_player()
+	var touched: Dictionary[Vector2i, bool] = {}
+	for t: Vector2i in _paint:
+		_paint_one(t, touched, true)
+	_paint.clear()
+	for rg: Vector2i in touched:
+		var entry: Array = _regions[rg]
+		if entry[1] == null:
+			entry[1] = ImageTexture.create_from_image(entry[0] as Image)
+		else:
+			(entry[1] as ImageTexture).update(entry[0] as Image)
 
 
 static func _chunk_of(t: Vector2i) -> Vector2i:
@@ -598,6 +1022,9 @@ func _drop_chunk(c: Vector2i) -> void:
 		for tx in ChunkData.SIZE:
 			var t := o + Vector2i(tx, ty)
 			tiles.erase(t)
+			water.erase(t)
+			_wactive.erase(t)
+			_hflow.erase(t)
 			_active.erase(t)
 			_paint.erase(t)
 			_paint_bulk.erase(t)
@@ -609,35 +1036,6 @@ func _drop_chunk(c: Vector2i) -> void:
 			_regions.erase(Vector2i(c.x * per + rx, c.y * per + ry))
 
 
-## Fills open sea tiles near `center` that touch salt water, up to the budget.
-func refill_sea(center: Vector2i, budget: int) -> int:
-	var gen := world.generator
-	var air := WorldData.AIR
-	var n := 0
-	for i in refill_samples:
-		if n >= budget:
-			break
-		var t := Vector2i(world.data.wrap_x(center.x + randi_range(-refill_radius, refill_radius)),
-				center.y + randi_range(-refill_radius, refill_radius))
-		# Only where the generator put sea water (Phase 85): dry caverns in the Deep
-		# aren't flooded a few tiles at a time forever.
-		if t.y < 0 or t.y >= world.data.height - 1 or not gen.sea_at(t.x, t.y) or not gen.water_at(t.x, t.y):
-			continue
-		if not _imported.has(_chunk_of(t)):
-			continue  # its water hasn't been added yet (it's queued): it isn't missing
-		if world.data.get_block(t.x, t.y) != air or count_in(t, &"salt_water") == CELLS:
-			continue
-		var wet := count_in(t, &"salt_water") > 0
-		if not wet:
-			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if count_in(Vector2i(world.data.wrap_x(t.x + d.x), t.y + d.y), &"salt_water") > 0:
-					wet = true
-					break
-		if wet and request_fill(t, &"salt_water") > 0:
-			n += 1
-	return n
-
-
 func _physics_process(delta: float) -> void:
 	if world == null:
 		return
@@ -647,14 +1045,14 @@ func _physics_process(delta: float) -> void:
 		return
 	_acc = minf(_acc + delta * ticks_per_second, 3.0)
 	# The F3 overlay (Phase 85b): which step runs, how much is moving, the last step's time.
-	DebugOverlay.watch("water", "%s  %d active  step %.2f ms" % ["native" if native_on() else "GDScript",
-		_active.size(), _last_step_us / 1000.0])
+	DebugOverlay.watch("water", "%s  %d water, %d sand active  step %.2f ms" % ["native" if native_on() else "GDScript",
+		_wactive.size(), _active.size(), _last_step_us / 1000.0])
 	while _acc >= 1.0:
 		_acc -= 1.0
 		var t0 := Time.get_ticks_usec()
 		step()
 		_last_step_us = Time.get_ticks_usec() - t0
-		PerfStats.add("voxel step%s (%d active)" % [" native" if native_on() else "", _active.size() / 500 * 500],
+		PerfStats.add("voxel step%s (%d active)" % [" native" if native_on() else "", (_active.size() + _wactive.size()) / 500 * 500],
 			Time.get_ticks_usec() - t0)
 	if world.player:
 		var at := world.wrap_tile(world.world_to_tile(world.player.global_position))
@@ -664,14 +1062,6 @@ func _physics_process(delta: float) -> void:
 			var t1 := Time.get_ticks_usec()
 			stream_water(at)
 			PerfStats.add("voxel stream", Time.get_ticks_usec() - t1)
-		if ocean_refill:
-			_refill_budget = minf(_refill_budget + delta * refill_tiles_per_second, refill_tiles_per_second)
-			_refill_left -= delta
-			if _refill_left <= 0.0:
-				_refill_left = 0.25
-				var t2 := Time.get_ticks_usec()
-				_refill_budget -= refill_sea(at, floori(_refill_budget))
-				PerfStats.add("voxel refill", Time.get_ticks_usec() - t2)
 	_col_check_left -= delta
 	if _col_check_left <= 0.0:
 		_col_check_left = 1.0
@@ -709,8 +1099,6 @@ func _step_cells(t: Vector2i, flip: bool) -> bool:
 			match _behavior[byte & 15]:
 				VoxelMaterial.Behavior.POWDER:
 					moved = _step_powder(c, byte) or moved
-				VoxelMaterial.Behavior.LIQUID:
-					moved = _step_liquid(c, byte) or moved
 	return moved
 
 
@@ -729,7 +1117,7 @@ func _pass_list() -> Array[Vector2i]:
 
 ## True when the C++ step runs (the addon loaded and use_native is on).
 func native_on() -> bool:
-	return _native != null and use_native
+	return (_native != null or _water_native != null) and use_native
 
 
 ## A tile's block or shape changed: the C++ step forgets what it knew of it.
@@ -744,16 +1132,17 @@ func _native_kind(t: Vector2i) -> int:
 	if world.data.peek_chunk(Vector2i(world.data.wrap_x(t.x) / ChunkData.SIZE, t.y / ChunkData.SIZE)) == null:
 		return 9
 	var k := _terrain_kind(t)
+	var sea := 128 if is_sea_source(t) else 0  # Phase 97: the water step keeps it full
 	if k == 2:
-		return 2 | ((world.data.get_shape(t.x, t.y) & 7) << 4)
-	return k
+		return 2 | ((world.data.get_shape(t.x, t.y) & 7) << 4) | sea
+	return k | sea
 
 
 func _native_step() -> void:
 	_native.call("configure", {
 		"width_tiles": world.data.width, "height_tiles": world.data.height, "fall_cells": fall_cells,
-		"water_spread": water_spread, "sand_sink_chance": sand_sink_chance, "settle_steps": settle_steps,
-		"sleep_steps": sleep_steps, "solidify_piles": solidify_piles, "bubble_reach": bubble_reach, "level_sideways": level_sideways, "tiny_pocket_cells": tiny_pocket_cells, "pocket_settle_steps": pocket_settle_steps,
+		"settle_steps": settle_steps,
+		"sleep_steps": sleep_steps, "solidify_piles": solidify_piles, "bubble_reach": 0, "level_sideways": false, "tiny_pocket_cells": 0,
 		"sim_radius_tiles": sim_radius_tiles, "step_budget_ms": step_budget_ms, "behavior": _behavior,
 	})
 	var at := Vector2i(0, -(1 << 30))
@@ -765,26 +1154,55 @@ func _native_step() -> void:
 		_col_dirty[t] = true
 		_paint[t] = true
 		_paint[Vector2i(t.x, t.y + 1)] = true
+		_wake_water_around(t)  # the water's room changed
 	for t: Vector2i in out["emptied"]:
 		_check_block(t)
 	for t: Vector2i in out["settled"]:
 		_try_solidify(t)
 
 
+## The water step in C++ (WaterStep): same rules as water_step's GDScript.
+func _native_water_step() -> void:
+	_water_native.call("configure", {
+		"width_tiles": world.data.width, "height_tiles": world.data.height, "unit": UNIT,
+		"sleep_steps": water_sleep_steps, "level_units": water_level_units, "ocean_endless": ocean_endless,
+		"salt_sink_units": salt_sink_units, "sim_radius_tiles": sim_radius_tiles, "step_budget_ms": step_budget_ms,
+	})
+	var at := Vector2i(0, -(1 << 30))
+	if world.player:
+		at = world.wrap_tile(world.world_to_tile(world.player.global_position))
+	var out: Dictionary = _water_native.call("step", water, tiles, _wactive, at, _tick)
+	for t: Vector2i in out["changed"]:  # woken in C++; painted here
+		_dirty[_chunk_of(t)] = true
+		_paint[t] = true
+		_paint[Vector2i(t.x, t.y + 1)] = true
+		_paint[Vector2i(t.x, t.y - 1)] = true
+
+
 ## Starts the step's pass over (a load, tests).
 func reset_pass() -> void:
 	_pending.clear()
 	_pending_at = 0
+	_wpending.clear()
+	_wpending_at = 0
+	if _water_native:
+		_water_native.call("reset_pass")
 	if _native:
 		_native.call("reset_pass")
 
 
-## One simulation step over the active tiles, bottom up (a pass may take several).
+## One simulation step: sand cells, then water (Phase 97).
 func step() -> void:
+	_tick += 1
+	_sand_step()
+	water_step()
+
+
+## One step of the sand and brick cells over the active tiles, bottom up.
+func _sand_step() -> void:
 	if _active.is_empty():
 		return
-	_tick += 1
-	if native_on():
+	if native_on() and _native:
 		_native_step()
 		return
 	_moved.clear()
@@ -823,8 +1241,6 @@ func step() -> void:
 			continue
 		var idle := _active[t] + 1
 		_active[t] = idle
-		if tiny_pocket_cells > 0 and idle == pocket_settle_steps and _fill_tiny_pockets_in(t):
-			continue
 		if solidify_piles and idle >= settle_steps:
 			_try_solidify(t)
 		if idle >= sleep_steps:
@@ -962,132 +1378,15 @@ func _fall(c: Vector2i, byte: int) -> Vector2i:
 func _step_powder(c: Vector2i, byte: int) -> bool:
 	if _fall(c, byte) != c:
 		return true
-	var down := c + Vector2i.DOWN
-	if _liquid(down) and randf() < sand_sink_chance:
-		_move(c, down, byte)
-		return true
 	var d := 1 if randf() < 0.5 else -1
 	for dd: int in [d, -d]:
 		var diag := c + Vector2i(dd, 1)
 		if _terrain_blocks(c + Vector2i(dd, 0)):
 			continue
-		if _free(diag) or (_liquid(diag) and randf() < sand_sink_chance):
+		if _free(diag):
 			_move(c, diag, byte)
 			return true
 	return false
-
-
-func _step_liquid(c: Vector2i, byte: int) -> bool:
-	if bubble_reach > 0 and _liquid(c + Vector2i.UP) and _free(c + Vector2i.DOWN):
-		_bubble(c)
-		return true
-	if _fall(c, byte) != c:
-		return true
-	var d := 1 if randf() < 0.5 else -1
-	for dd: int in [d, -d]:
-		if not _terrain_blocks(c + Vector2i(dd, 0)) and _free(c + Vector2i(dd, 1)):
-			_move(c, c + Vector2i(dd, 1), byte)
-			return true
-	for dd: int in [d, -d]:
-		for k in range(1, water_spread + 1):
-			var to := c + Vector2i(dd * k, 0)
-			if not _free(to):
-				break
-			if _free(to + Vector2i.DOWN):
-				_move(c, to, byte)
-				return true
-	if level_sideways and _liquid(c + Vector2i.UP):
-		for dd: int in [d, -d]:
-			if _free(c + Vector2i(dd, 0)):
-				_move(c, c + Vector2i(dd, 0), byte)
-				return true
-	elif level_sideways and _ceiling(c + Vector2i.UP):
-		# Under a ceiling (a tunnel under the surface): pushed along if the water behind us
-		# in this row reaches up to more water.
-		for dd: int in [d, -d]:
-			if _free(c + Vector2i(dd, 0)) and _pushed_from(c, -dd):
-				_move(c, c + Vector2i(dd, 0), byte)
-				return true
-	return false
-
-
-## Along the row from `c` toward `dir`: water under a ceiling until some has water over
-## it (so this row is under the surface and the water presses along). Within water_spread.
-func _pushed_from(c: Vector2i, dir: int) -> bool:
-	for k in range(1, water_spread + 1):
-		var p := c + Vector2i(dir * k, 0)
-		if not _liquid(p):
-			return false
-		if _liquid(p + Vector2i.UP):
-			return true
-		if not _ceiling(p + Vector2i.UP):
-			return false
-	return false
-
-
-## True when a cell is terrain or a solid cell (a ceiling over air), not water or air.
-func _ceiling(c: Vector2i) -> bool:
-	return _terrain_blocks(c) or (cell(c) != 0 and not _liquid(c))
-
-
-## A tile at rest: fills any tiny air pocket its water touches (Phase 85b). True if any.
-func _fill_tiny_pockets_in(t: Vector2i) -> bool:
-	var filled := false
-	for ly in N:
-		for lx in N:
-			var c := Vector2i(t.x * N + lx, t.y * N + ly)
-			var byte := cell(c)
-			if byte == 0 or _behavior[byte & 15] != VoxelMaterial.Behavior.LIQUID:
-				continue
-			for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if _free(c + d) and _fill_tiny_pocket(c + d, byte):
-					filled = true
-	return filled
-
-
-## The open cells joined to `start`; if there are at most tiny_pocket_cells of them and
-## one sits under a ceiling (a real pocket, not a gap in moving water), fills them with
-## `byte` (Phase 85b). True if filled.
-func _fill_tiny_pocket(start: Vector2i, byte: int) -> bool:
-	var seen: Dictionary[Vector2i, bool] = {start: true}
-	var todo: Array[Vector2i] = [start]
-	while not todo.is_empty():
-		var p: Vector2i = todo.pop_back()
-		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			var n := p + d
-			if seen.has(n) or not _free(n):
-				continue
-			seen[n] = true
-			if seen.size() > tiny_pocket_cells:
-				return false
-			todo.append(n)
-	var roofed := false
-	for p: Vector2i in seen:
-		roofed = roofed or _ceiling(p + Vector2i.UP)
-	if not roofed:
-		return false
-	for p: Vector2i in seen:
-		_set_cell(p, byte)
-		_moved[p] = true
-	return true
-
-
-## Under water with open cells below (Phase 94): the column of liquid above drops into
-## them as a whole (up to fall_cells), so the air goes straight to the top of the column.
-func _bubble(c: Vector2i) -> void:
-	var f := 0
-	while f < fall_cells and _free(c + Vector2i(0, f + 1)):
-		f += 1
-	var length := 1
-	while length < bubble_reach and _liquid(c + Vector2i(0, -length)):
-		length += 1
-	for i in length:  # bottom first: each cell drops f
-		var src := c + Vector2i(0, -i)
-		var dst := src + Vector2i(0, f)
-		_set_cell(dst, cell(src))
-		_moved[dst] = true
-	for i in mini(f, length):
-		_set_cell(c + Vector2i(0, -(length - 1) + i), 0)
 
 
 # --- requests ----------------------------------------------------------------------------
@@ -1097,17 +1396,17 @@ func request_fill(tile: Vector2i, material_id: StringName) -> int:
 	if not Game.is_authority():
 		return 0
 	var t := world.wrap_tile(tile)
-	var code := code_of(material_id)
-	if code == 0 or world.data.get_block(t.x, t.y) != WorldData.AIR:
+	if (material_id != &"water" and material_id != &"salt_water") or world.data.get_block(t.x, t.y) != WorldData.AIR:
 		return 0
-	var n := 0
-	for ly in N:
-		for lx in N:
-			var c := Vector2i(t.x * N + lx, t.y * N + ly)
-			if cell(c) == 0:
-				_set_cell(c, code | ((randi() % 16) << 4))
-				n += 1
-	return n
+	var v: int = water.get(t, 0)
+	var room := capacity(t) - _fresh(v) - _salt(v)
+	if room <= 0:
+		return 0
+	if material_id == &"salt_water":
+		_set_water(t, _fresh(v), _salt(v) + room)
+	else:
+		_set_water(t, _fresh(v) + room, _salt(v))
+	return room / UNIT
 
 
 ## Mining a tile of cells: takes every solid cell at once (at the material's health).
@@ -1179,6 +1478,23 @@ func place_cost(tile: Vector2i, item: ItemData) -> int:
 ## block), other solid cells drop as items, liquid is pushed into the tile above.
 func clear_for_block(tile: Vector2i) -> void:
 	var t := world.wrap_tile(tile)
+	var wv: int = water.get(t, 0)
+	if wv != 0:
+		# The tile's water goes up, then to the sides; what doesn't fit is squeezed out.
+		water.erase(t)
+		_dirty[_chunk_of(t)] = true
+		var f := _fresh(wv)
+		var s := _salt(wv)
+		for n: Vector2i in [Vector2i(t.x, t.y - 1), Vector2i(world.data.wrap_x(t.x - 1), t.y), Vector2i(world.data.wrap_x(t.x + 1), t.y)]:
+			if n.y < 0 or world.data.get_block(n.x, n.y) != WorldData.AIR or f + s <= 0:
+				continue
+			var give := mini(f + s, capacity(n) - water_units(n))
+			if give > 0:
+				var gf := mini(f, give)
+				_add_water(n, gf, give - gf)
+				f -= gf
+				s -= give - gf
+		_water_touched(t)
 	var arr: PackedByteArray = tiles.get(t, PackedByteArray())
 	if arr.is_empty():
 		return
@@ -1326,8 +1642,8 @@ func _flush_paint() -> void:
 func _paint_one(t: Vector2i, touched: Dictionary[Vector2i, bool], urgent: bool) -> void:
 	if t.y < 0 or t.y >= world.data.height:
 		return
-	var has := tiles.has(t)
-	if has and water_fringe > 0:
+	var has := tiles.has(t) or water.has(t)
+	if water.has(t) and water_fringe > 0:
 		# Rock beside water gets a fringe of water painted over its edge.
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var n := Vector2i(world.data.wrap_x(t.x + d.x), t.y + d.y)
@@ -1388,7 +1704,7 @@ func _paint_around_player() -> void:
 
 ## True when a tile without cells is rock with water beside it (a fringe to paint).
 func _has_fringe(t: Vector2i) -> bool:
-	return not tiles.has(t) and not _fringe_rects(t).is_empty()
+	return not tiles.has(t) and not water.has(t) and not _fringe_rects(t).is_empty()
 
 
 ## The fringe of water to paint over a rock tile's edges: [rect in the tile's art
@@ -1402,9 +1718,12 @@ func _fringe_rects(t: Vector2i) -> Array:
 	var f := water_fringe
 	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var n := Vector2i(world.data.wrap_x(t.x + d.x), t.y + d.y)
-		var arr: PackedByteArray = tiles.get(n, PackedByteArray())
-		if arr.is_empty():
+		if not water.has(n):
 			continue
+		var lay := _water_layout(n)
+		var salty := _salt(water[n]) * 2 > _fresh(water[n]) + _salt(water[n])
+		var col := _palettes[code_of(&"salt_water" if salty else &"water") - 1][8]
+		col.a = water_alpha
 		for k in N:
 			# The neighbor's cell on the shared edge, and ours next to it.
 			var their: int
@@ -1427,11 +1746,8 @@ func _fringe_rects(t: Vector2i) -> Array:
 					their = k
 					ours = Vector2i(t.x * N + k, t.y * N + N - 1)
 					r = Rect2i(k * cp, size - f, cp, f)
-			var b := arr[their]
-			if b == 0 or _behavior[b & 15] != VoxelMaterial.Behavior.LIQUID or not _terrain_blocks(ours):
+			if (lay[0] >> their) & 1 == 0 or not _terrain_blocks(ours):
 				continue
-			var col := _palettes[(b & 15) - 1][8]
-			col.a = water_alpha
 			out.append([r, col])
 	return out
 
@@ -1440,26 +1756,16 @@ func _paint_tile(img: Image, t: Vector2i, at: Vector2i) -> void:
 	var size := TILE * 2
 	img.fill_rect(Rect2i(at, Vector2i(size, size)), Color(0, 0, 0, 0))
 	var arr: PackedByteArray = tiles.get(t, PackedByteArray())
-	if arr.is_empty():
+	if arr.is_empty() and not water.has(t):
 		for f: Array in _fringe_rects(t):
 			var r: Rect2i = f[0]
 			img.fill_rect(Rect2i(at + r.position, r.size), f[1])
 		return
 	var cp := CELL_PX * 2  # a cell's art pixels
-	# Deep water (a full tile of it under more water): one fill, no surface to draw.
-	if arr.count(0) == 0 and _behavior[arr[0] & 15] == VoxelMaterial.Behavior.LIQUID:
-		var above: PackedByteArray = tiles.get(Vector2i(t.x, t.y - 1), PackedByteArray())
-		if above.size() == CELLS and above[12] != 0 and _behavior[above[12] & 15] == VoxelMaterial.Behavior.LIQUID:
-			var uniform := true
-			for b in arr:
-				if (b & 15) != (arr[0] & 15):
-					uniform = false
-					break
-			if uniform:
-				var col := _palettes[(arr[0] & 15) - 1][8]
-				col.a = water_alpha
-				img.fill_rect(Rect2i(at, Vector2i(size, size)), col)
-				return
+	if water.has(t) and _paint_water(img, t, at, arr.is_empty()):
+		return
+	if arr.is_empty():
+		return
 	for i in CELLS:
 		var b := arr[i]
 		if b == 0:
@@ -1498,6 +1804,40 @@ func _paint_tile(img: Image, t: Vector2i, at: Vector2i) -> void:
 			for px in cp:
 				var c := src.get_pixel(posmod(origin.x + px, w), posmod(origin.y + py, h))
 				img.set_pixel(o.x + px, o.y + py, Color(c.r * cell_shade, c.g * cell_shade, c.b * cell_shade, c.a))
+
+
+## Paints a tile's water as cells (Phase 97): the cells its amount fills, salt at the
+## bottom, a lighter top row where open air is above, each cell its own shade like the
+## cell water was. True when it painted the whole tile (deep water: one fill).
+func _paint_water(img: Image, t: Vector2i, at: Vector2i, alone: bool) -> bool:
+	var size := TILE * 2
+	var cp := CELL_PX * 2
+	var v: int = water[t]
+	var fresh_i := code_of(&"water") - 1
+	var salt_i := code_of(&"salt_water") - 1
+	var lay := _water_layout(t)
+	var open := open_mask(t)
+	# Deep water (full, more full water above): one fill, no surface.
+	if alone and lay[0] == 0xFFFF and open == 0xFFFF and water_units(Vector2i(t.x, t.y - 1)) >= FULL:
+		var col := _palettes[salt_i if _salt(v) * 2 > _fresh(v) + _salt(v) else fresh_i][8]
+		col.a = water_alpha
+		img.fill_rect(Rect2i(at, Vector2i(size, size)), col)
+		return true
+	var above_lay := _water_layout(Vector2i(t.x, t.y - 1))[0] if water.has(Vector2i(t.x, t.y - 1)) else 0
+	for i in CELLS:
+		if (lay[0] >> i) & 1 == 0:
+			continue
+		var lx := i % N
+		var ly := i / N
+		var shade := ((t.x * N + lx) * 7 + (t.y * N + ly) * 13) & 15
+		var col := _palettes[salt_i if (lay[1] >> i) & 1 == 1 else fresh_i][shade]
+		col.a = water_alpha
+		var up_water := (lay[0] >> (i - N)) & 1 == 1 if ly > 0 else (above_lay >> (12 + lx)) & 1 == 1
+		var up_open := (open >> (i - N)) & 1 == 1 if ly > 0 else not _terrain_blocks(Vector2i(t.x * N + lx, t.y * N - 1))
+		if not up_water and up_open:
+			col = col.lightened(0.35)  # the surface
+		img.fill_rect(Rect2i(at + Vector2i(lx * cp, ly * cp), Vector2i(cp, cp)), col)
+	return false
 
 
 func _draw() -> void:
@@ -1581,7 +1921,7 @@ func _check_collision_copies() -> void:
 # --- saving ------------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	if tiles.is_empty() and _imported.is_empty():
+	if tiles.is_empty() and water.is_empty() and _imported.is_empty():
 		return {}
 	var names: Array[String] = []
 	for m in materials:
@@ -1608,7 +1948,12 @@ func to_dict() -> Dictionary:
 	for c: Vector2i in _imported:
 		if not skip.has(c):
 			done.append("%d,%d" % [c.x, c.y])
-	return {"materials": names, "tiles": out, "imported": done}
+	# Phase 97: water as amounts (fresh | salt << 9 a tile).
+	var wet := {}
+	for tw: Vector2i in water:
+		if not skip.has(_chunk_of(tw)):
+			wet["%d,%d" % [tw.x, tw.y]] = water[tw]
+	return {"v": 2, "materials": names, "tiles": out, "water": wet, "imported": done}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1639,13 +1984,35 @@ func from_dict(d: Dictionary) -> void:
 			if arr[i] != 0:
 				var code := remap[arr[i] & 15]
 				arr[i] = (code | (arr[i] & 0xF0)) if code > 0 else 0
+		var tp := Vector2i(int(parts[0]), int(parts[1]))
+		# Saves from before Phase 97 kept water as cells: those become amounts.
+		var fresh_n := 0
+		var salt_n := 0
+		for i in CELLS:
+			var m := material_of(arr[i])
+			if m and m.behavior == VoxelMaterial.Behavior.LIQUID:
+				if m.id == &"salt_water":
+					salt_n += 1
+				else:
+					fresh_n += 1
+				arr[i] = 0
+		if fresh_n + salt_n > 0:
+			water[tp] = (fresh_n * UNIT) | ((salt_n * UNIT) << 9)
+			_paint_bulk[tp] = true
 		if arr.count(0) < CELLS:
-			var t := Vector2i(int(parts[0]), int(parts[1]))
+			var t := tp
 			tiles[t] = arr
 			# Quiet: it was at rest when saved (what was still moving starts again
 			# when anything near it changes).
 			_paint_bulk[t] = true
 			_col_dirty[t] = true
+	var wet: Dictionary = d.get("water", {})
+	for key: String in wet:
+		var parts := key.split(",")
+		if parts.size() == 2:
+			var tw := Vector2i(int(parts[0]), int(parts[1]))
+			water[tw] = int(wet[key])
+			_paint_bulk[tw] = true
 	for key: String in d.get("imported", []):
 		var parts := key.split(",")
 		if parts.size() == 2:
