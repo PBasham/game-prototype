@@ -358,6 +358,12 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 101: Floating Crossbow (branch phase-101-floating-crossbow)**
+- [ ] Workbench, Items tab: Rope (2 Wood = 3), Wooden Crossbow (8 Wood, 2 Rope), Wooden Bolts (1 Wood, 1 Stone = 10).
+- [ ] Hold the crossbow and left click: a bolt flies at the cursor (one used), about one a second; with none left it says "No Wooden Bolts". Bolts that hit a block sometimes drop back.
+- [ ] Learn Floating Crossbow (`learn floating_crossbow`), select the crossbow and cast it (a quick key works): it floats over your shoulder and aims at the cursor; left click fires. Switching slots ends it.
+- [ ] Ranks (`give magic_essence 50`, Spell Weaving Table): Reload Speed, Shot Speed, Shot Power, then Piercing (through enemies), Multishot (2 then 3 bolts for one), Homing (curves onto enemies).
+
 **Phase 96b: spell review (branch phase-96b-spell-review)**
 - [ ] Spark, Arcane Bolt, Arrow Shot, Abyssal Water Bolt in the open: they fly off the screen instead of stopping halfway.
 - [ ] Arrow Shot with Homing (Empower, Spell Weaving Table): arrows curve onto nearby enemies, harder each rank, and bend round a corner to one behind a wall.

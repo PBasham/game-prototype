@@ -502,6 +502,11 @@ Bed (20 wood). Anvil: Copper Sword (8 bars, 2 wood), Copper Helmet (10 bars), Co
 Chestplate (16 bars), Copper Greaves (12 bars). The bed object is 9x3 with `needs_floor`
 and the new `ObjectDef.bed` flag; what it does is in [combat.md](combat.md).
 
+## Phase 101: rope, crossbow, bolts
+
+Workbench, Items tab: **Rope** (2 Wood = 3 Rope, a placeholder cost; rope had no recipe
+before), **Wooden Crossbow** (8 Wood, 2 Rope), **Wooden Bolt** (1 Wood, 1 Stone = 10).
+
 ## Spell scrolls (placeholder chain, will change)
 
 Not playtested yet.

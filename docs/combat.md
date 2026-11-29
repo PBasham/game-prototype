@@ -265,6 +265,7 @@ in it is hit once per swing.
 | Copper Sword | 13 | 4.5 | Anvil: 8 copper bars, 2 wood |
 | Iron Sword | 18 | 4.75 | Anvil: 10 iron bars, 2 wood |
 | Dual Storm Axes | 7 per chop | 3.75 | Anvil: 10 iron bars, 8 Magic Essence (a Storm weapon, below) |
+| Wooden Crossbow | 5 + the bolt's | ranged | Workbench: 8 wood, 2 rope. Phase 101: left click shoots one **Wooden Bolt** (Workbench: 1 wood + 1 stone = 10; 4 damage) from your inventory, 50 tiles/s, one every 0.8 s (`ItemData.ammo`, `shot_damage`, `shot_speed`, `reload_seconds`; the bolt's `ammo_damage`, `ammo_color`). Bolts fly 10 s like spell shots, stop on blocks and drop back as an item half the time (`ammo_recover_chance`). No bolts: "No Wooden Bolts". The Floating Crossbow spell fires it for you (items-and-mining.md). |
 | Fists (empty hands) | 3 | 4 | `fist_damage`, `fist_reach_tiles`, `fist_impact_at` (0.4 of the punch) on the Player. Light knockback, no stagger. Also with the held item put away (H); pressing its hotbar number again takes it back out. Pickups don't go into an empty slot in your hand unless nothing else has room, so an empty hand stays free for punching. |
 
 ## Schools and school weapons (Phase 25)

@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 101, Floating Crossbow
+
+- **Patrick:** first of a family: each weapon type gets a floating spell. A weak first
+  crossbow of wood and rope; rope gets a placeholder recipe. Real bolts (Wood + Stone,
+  10 a craft), and ranks can change the bolts. Name: Floating Crossbow. Ranks: Reload
+  Speed, Shot Speed, Shot Power, Piercing, Multishot, Homing. Spear, bow and shield
+  versions later, one phase each (backlog).
+- **Decided (Claude's defaults, Patrick took them):** Rope 2 Wood = 3 at the workbench;
+  Wooden Crossbow 8 Wood + 2 Rope, 5 damage plus the bolt's 4, one shot every 0.8 s;
+  bolts drop back half the time where they hit a block; the spell tier 1 Arcane, 20 mana,
+  60 s, floats over your back shoulder; Multishot fires 2 then 3 bolts for one bolt of
+  ammo; Homing like Arrow Shot's.
+
 ## 2026-11-29: Phase 96b, spell review
 
 - **Patrick:** shots should go as far as Terraria's, familiars included (a summon

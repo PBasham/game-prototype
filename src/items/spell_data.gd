@@ -53,6 +53,10 @@ extends ItemData
 ##               (`arms_interval` between throws); right click with Whirl keeps it
 ##               spinning at the cursor; `arms_images` afterimages juggle with it at
 ##               `arms_image_share` of its damage. Switching slots ends it.
+##   CROSSBOW    (Phase 101, Floating Crossbow) cast holding a crossbow: it floats beside
+##               you for `duration`, aiming at the cursor. Left click fires your real
+##               ammo from it (`bow_*` fields, plus `projectile_pierce`, homing and
+##               `arms_damage_mult` from its ranks). Switching slots ends it.
 ##   LIGHT       a floating light for `duration` seconds: follows you (Light Orb), or with
 ##               `light_placed` you steer it while the button is held and it stays where
 ##               you let go (Wisp).
@@ -61,7 +65,7 @@ extends ItemData
 ## channels at the cursor). Its Channel motion (0.3 s) is the time between casts.
 
 enum Cast { TOOL, PROJECTILE, TOGGLE, GUST, BLINK, LIGHT, BUFF, CHARGED, ZONE, WARD, SUMMON, CONJURE,
-	CHAIN, RITUAL, SENSE, GRAB, COMMAND, ANIMATE, DANCE }
+	CHAIN, RITUAL, SENSE, GRAB, COMMAND, ANIMATE, DANCE, CROSSBOW }
 
 ## Spell Index tabs.
 enum Group { TOOLS, MOVEMENT, ATTACK, DEFENSE, LIGHT }
@@ -112,7 +116,7 @@ const GROUP_NAMES: Array[String] = ["Tools", "Movement", "Attack", "Defense", "L
 @export var projectile_color := Color(1.0, 0.9, 0.4)
 ## How the bolt is drawn (Phase 96): 0 orb (Spark), 1 arrow (Arrow Shot), 2 glowing
 ## liquid (Abyssal Water Bolt).
-@export_enum("Orb", "Arrow", "Liquid") var projectile_style := 0
+@export_enum("Orb", "Arrow", "Liquid", "Bolt") var projectile_style := 0
 ## Phase 96: only a tome casts it (no scroll or page is made, it can't be learned).
 @export var tome_only := false
 
@@ -291,6 +295,15 @@ enum BookPose { HAND, FLOAT, HIP }
 @export var arms_whirl_share := 0.4
 @export var arms_whirl_rate := 4.0
 @export var arms_whirl_tiles := 1.5
+## Floating Crossbow (Phase 101): reload time and shot speed times these (Empower:
+## Reload Speed, Shot Speed), and extra bolts fired in a spread from one bolt of ammo
+## (Empower: Multishot). Shot Power is `arms_damage_mult`; Piercing `projectile_pierce`;
+## Homing `projectile_homing_*`.
+@export var bow_reload_mult := 1.0
+@export var bow_speed_mult := 1.0
+@export var bow_multishot := 0
+## Degrees between the bolts of a multishot.
+@export var bow_spread_degrees := 6.0
 
 @export_group("Air Bubble")
 ## In water with the bubble on: swim speed times this, in every direction.

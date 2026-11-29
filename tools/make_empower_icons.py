@@ -137,6 +137,56 @@ def homing():  # Arrow Shot Homing (Phase 96b): an arrow curving round to a targ
     return im
 
 
+def xbow(d, c=None):  # Floating Crossbow ranks (Phase 101): a little crossbow, then a mark
+    d.line((2, 9, 10, 9), fill=L)
+    d.line((9, 4, 9, 14), fill=M)
+    d.line((9, 4, 6, 9), fill=D)
+    d.line((9, 14, 6, 9), fill=D)
+
+
+def bow_reload():
+    im, d = new()
+    xbow(d)
+    d.arc((9, 1, 15, 7), 0, 270, fill=GOLD)
+    return im
+
+
+def bow_speed():
+    im, d = new()
+    xbow(d)
+    for y in (2, 4):
+        d.line((10, y, 15, y), fill=BLUE)
+    return im
+
+
+def bow_power():
+    im, d = new()
+    xbow(d)
+    d.line((13, 1, 13, 6), fill=RED)
+    d.line((11, 3, 15, 3), fill=RED)
+    return im
+
+
+def bow_pierce():
+    im, d = new()
+    d.ellipse((5, 5, 10, 10), outline=GREEN)
+    d.line((1, 8, 14, 8), fill=L)
+    d.polygon([(15, 8), (12, 6), (12, 10)], fill=L)
+    return im
+
+
+def bow_multishot():
+    im, d = new()
+    for dy in (-4, 0, 4):
+        d.line((2, 8, 13, 8 + dy), fill=L)
+    return im
+
+
+def bow_homing():
+    im = homing()
+    return im
+
+
 def blade_up():  # Dancing Daggers damage: a dagger and a plus
     im, d = new()
     d.line((3, 13, 10, 6), fill=L, width=2)
@@ -180,7 +230,9 @@ ICONS = {"mining_power": power, "chopping_power": sharp, "mining_area": area, "g
          "efficient": drop, "potency": flame, "arc": arc, "distance": distance, "lasting": lasting,
          "evolve": evolve, "limit": limit, "swift": swift, "rapid": rapid, "dance_damage": blade_up,
          "dance_rate": tempo, "dance_whirl": whirl, "dance_images": afterimage,
-         "dance_image_share": image_strength, "homing": homing}
+         "dance_image_share": image_strength, "homing": homing,
+         "bow_reload": bow_reload, "bow_speed": bow_speed, "bow_power": bow_power, "bow_pierce": bow_pierce,
+         "bow_multishot": bow_multishot, "bow_homing": bow_homing}
 os.makedirs(OUT, exist_ok=True)
 for name, fn in ICONS.items():
     path = os.path.join(OUT, name + ".png")

@@ -226,6 +226,21 @@ enum BottleShape { NONE, CLAY_THIN, CLAY_REGULAR, CLAY_LARGE, GLASS_THIN, GLASS_
 ## second, for this many seconds.
 @export var poison_dps := 0.0
 @export var poison_seconds := 0.0
+@export_group("Ranged (Phase 101)")
+## A ranged weapon (the Wooden Crossbow): left click shoots one of this ammo item from
+## your inventory. Empty = not ranged.
+@export var ammo: StringName = &""
+## Damage a shot adds to its ammo's `ammo_damage` (times your spell power when it floats).
+@export var shot_damage := 0.0
+## Tiles per second a shot flies.
+@export var shot_speed := 50.0
+## Seconds between shots.
+@export var reload_seconds := 0.8
+## Ammo (Wooden Bolts): its damage, added to the weapon's, its color in flight, and the
+## chance it drops back as an item where it stops.
+@export var ammo_damage := 0.0
+@export var ammo_color := Color(0.78, 0.62, 0.4)
+@export_range(0.0, 1.0) var ammo_recover_chance := 0.5
 @export_group("Throwing")
 ## Left click throws one (it's used up): the Poison Flask. Speed in tiles per second.
 @export var throw_speed := 0.0

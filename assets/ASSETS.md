@@ -352,3 +352,7 @@ or .ogg); the generator never overwrites without `--force`.
 | `items/icons/{arrow_shot,air_bubble,animate_weapon,dancing_daggers,abyssal_water_bolt}.png`, `items/{icons,held}/tome_abyssal_water_bolt.png` | **Placeholder** (`tools/make_spell_art_96.py`, Phase 96) |
 | `items/icons/{scroll,page}_{arrow_shot,air_bubble,animate_weapon,dancing_daggers}.png` | **Placeholder** (`tools/make_item_art.gd --scrolls`) |
 | `ui/empower/{swift,rapid,dance_damage,dance_rate,dance_whirl,dance_images,dance_image_share}.png` | **Placeholder** (`tools/make_empower_icons.py`) |
+| `ui/empower/{homing,bow_reload,bow_speed,bow_power,bow_pierce,bow_multishot,bow_homing}.png` | **Placeholder** (`tools/make_empower_icons.py`, Phases 96b and 101) |
+| `items/{icons,held}/{wooden_crossbow,wooden_bolt}.png`, `items/icons/floating_crossbow.png` | **Placeholder** (`tools/make_crossbow_art_101.py`, Phase 101) |
+| `items/icons/{scroll,page}_floating_crossbow.png` | **Placeholder** (`tools/make_item_art.gd --scrolls`) |
+| `sounds/{crossbow_shot,cast_crossbow}.wav` | **Placeholder** (`tools/make_sounds.gd`, Phase 101) |

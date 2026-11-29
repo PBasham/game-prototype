@@ -19,6 +19,9 @@ var power := 1.0
 ## Drawn and hits this much bigger (a charged Arcane Bolt).
 var size := 1.0
 var source: Node
+## Ammo (Phase 101): the item it drops back as where it hits a block, at this chance.
+var drop_item: StringName = &""
+var drop_chance := 0.0
 ## Homing: how far ahead (tiles) it looks for walls to steer around.
 @export var homing_look_tiles := 2.5
 var _age := 0.0
@@ -67,6 +70,8 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 		if world.blocks_hits(tile):  # blocks and closed doors
+			if drop_item != &"" and randf() < drop_chance:
+				world.request_spawn_drop(drop_item, 1, global_position - direction * TILE)
 			_fizzle()
 			return
 		for node in get_tree().get_nodes_in_group(&"damageable"):
@@ -146,6 +151,9 @@ func _draw() -> void:
 		2:
 			_draw_liquid(c)
 			return
+		3:
+			_draw_bolt(c)
+			return
 	for i in _trail.size():
 		var a := float(i + 1) / _trail.size()
 		draw_circle(to_local(_trail[i]), (0.6 + a) * size, Color(c, 0.35 * a))
@@ -164,6 +172,18 @@ func _draw_arrow(c: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([d * 5.0, d * 1.5 + n * 2.0, d * 1.5 - n * 2.0]), c.lightened(0.3))
 	draw_line(-d * 7.0, -d * 9.0 + n * 2.0, Color(c, 0.8), 1.0)
 	draw_line(-d * 7.0, -d * 9.0 - n * 2.0, Color(c, 0.8), 1.0)
+
+
+## A crossbow bolt (Phase 101): a short thick shaft with a dark head and pale fletching.
+func _draw_bolt(c: Color) -> void:
+	var d := direction
+	var n := d.orthogonal()
+	draw_line(-d * 5.0, d * 2.0, c, 1.5)
+	draw_colored_polygon(PackedVector2Array([d * 4.5, d * 1.5 + n * 1.5, d * 1.5 - n * 1.5]), Color(0.55, 0.55, 0.6))
+	draw_line(-d * 5.0, -d * 6.5 + n * 1.5, Color(0.92, 0.9, 0.82), 1.0)
+	draw_line(-d * 5.0, -d * 6.5 - n * 1.5, Color(0.92, 0.9, 0.82), 1.0)
+	if spell.projectile_homing_turn > 0.0 or spell.projectile_pierce != 1:
+		draw_circle(Vector2.ZERO, 2.5, Color(0.75, 0.55, 1.0, 0.25))  # enchanted (floating)
 
 
 ## Abyssal Water Bolt (Phase 96): a wobbling blob of glowing water with drips behind.

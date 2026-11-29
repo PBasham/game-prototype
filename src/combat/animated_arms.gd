@@ -38,6 +38,7 @@ var time_left := 60.0
 var blades: Array[Blade] = []
 var _next_throw := 0.0
 var _clock := 0.0
+var _next_warn := 0.0
 var _halo: GlowHalo
 
 
@@ -64,6 +65,8 @@ func setup(w: World, s: SpellData, weapon: ItemData, in_slot: int, spell_power: 
 func _home(i: int) -> Vector2:
 	var p := world.player
 	var bob := sin(_clock * 3.0 + i * 1.7) * 2.0
+	if spell.cast == SpellData.Cast.CROSSBOW:
+		return p.global_position + Vector2(-14.0 * p.facing, -54.0 + bob)  # over your back shoulder
 	return p.global_position + Vector2((-16.0 - 11.0 * i) * p.facing, -46.0 - 5.0 * i + bob)
 
 
@@ -94,6 +97,28 @@ func throw(at: Vector2) -> bool:
 	return false
 
 
+## Floating Crossbow (Phase 101): fires your ammo from the crossbow toward `at` when it's
+## reloaded. False if it isn't, or there's no ammo.
+func shoot(at: Vector2) -> bool:
+	if spell.cast != SpellData.Cast.CROSSBOW or _clock < _next_throw:
+		return false
+	var b := blades[0]
+	var tip := b.pos + Vector2.from_angle(b.angle) * 6.0
+	if not world.item_user.fire_ammo(item, tip, at, spell):
+		if _clock >= _next_warn:
+			_next_warn = _clock + 1.0
+			EventBus.debug_message.emit("No %s" % (ItemData.find(item.ammo).display_name if ItemData.find(item.ammo) else String(item.ammo)))
+		return false
+	_next_throw = _clock + item.reload_seconds * maxf(spell.bow_reload_mult, 0.05)
+	b.tick = 0.12  # a little kick back
+	return true
+
+
+## Seconds until it can shoot again.
+func reload_left() -> float:
+	return maxf(_next_throw - _clock, 0.0)
+
+
 ## Dancing Daggers with Whirl: the main blade spins at `at` while `on` (held right click).
 func whirl(at: Vector2, on: bool) -> void:
 	if spell.cast != SpellData.Cast.DANCE or spell.arms_whirl <= 0:
@@ -117,7 +142,7 @@ func _process(delta: float) -> void:
 	var p := world.player
 	var inv := p.character.inventory if p.character else null
 	if time_left <= 0.0 or inv == null or inv.item(slot) != item \
-			or (spell.cast == SpellData.Cast.DANCE and p.home_slot() != slot):
+			or (spell.cast in [SpellData.Cast.DANCE, SpellData.Cast.CROSSBOW] and p.home_slot() != slot):
 		_end()
 		return
 	var speed := spell.arms_speed * TILE
@@ -126,6 +151,13 @@ func _process(delta: float) -> void:
 		match b.state:
 			State.IDLE:
 				b.pos = b.pos.lerp(_home(i), minf(8.0 * delta, 1.0))
+				if spell.cast == SpellData.Cast.CROSSBOW:
+					# It aims at the cursor (the art points right; flipped when aiming left).
+					b.angle = lerp_angle(b.angle, (p.aim_point() - b.pos).angle(), minf(14.0 * delta, 1.0))
+					if b.tick > 0.0:
+						b.pos -= Vector2.from_angle(b.angle) * b.tick * 20.0
+						b.tick = maxf(b.tick - delta, 0.0)
+					continue
 				b.angle = lerp_angle(b.angle, -PI * 0.25 * p.facing, minf(6.0 * delta, 1.0))
 				if spell.cast == SpellData.Cast.ANIMATE and _clock >= b.ready_at:
 					var e := _nearest_enemy()
@@ -236,7 +268,9 @@ func _draw() -> void:
 	for i in blades.size():
 		var b := blades[i]
 		var c := Color(1, 1, 1, fade) if i == 0 else Color(0.7, 0.8, 1.0, 0.55 * fade)
-		draw_set_transform(to_local(b.pos), b.angle, Vector2.ONE)
+		# A crossbow's art points right: flip it upright when it aims left.
+		var flip := spell.cast == SpellData.Cast.CROSSBOW and cos(b.angle) < 0.0
+		draw_set_transform(to_local(b.pos), b.angle, Vector2(1, -1) if flip else Vector2.ONE)
 		draw_texture_rect(tex, Rect2(-size * 0.5, size), false, c)
 		if b.state in [State.OUT, State.BACK, State.WHIRL]:
 			draw_arc(Vector2.ZERO, maxf(size.x, size.y) * 0.6, 0.0, TAU, 16, Color(spell.projectile_color, 0.35 * fade), 1.0)

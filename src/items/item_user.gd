@@ -19,7 +19,7 @@ extends Node2D
 ## the edge of reach. Ctrl + mouse wheel changes the area.
 
 enum Mode { NONE, MINE, CHOP, PLACE_BLOCK, PLACE_WALL, PLACE_OBJECT, PLANT_TREE, PLANT_GRASS, CAST, TOGGLE, EAT,
-	CHARGE, SCROLL, THROW, PAGE, GRAB, SHAPE, SIPHON, FILL, POUR }
+	CHARGE, SCROLL, THROW, PAGE, GRAB, SHAPE, SIPHON, FILL, POUR, SHOOT }
 
 const TILE := World.TILE
 
@@ -404,6 +404,14 @@ func can_use(on_back: bool = false) -> bool:
 			return false
 		Mode.CHARGE:
 			return false  # charged in _update_charge, no swing
+		Mode.SHOOT:
+			if on_back or shot_cooldown_left(_item) > 0.0:
+				return false
+			if ammo_for(_item) == null:
+				if Input.is_action_just_pressed("use_primary"):
+					EventBus.debug_message.emit("No %s" % _ammo_name(_item))
+				return false
+			return true
 		Mode.NONE:
 			# Empty hands punch and weapons swing; materials, books and the like have no
 			# use, so the arm just keeps holding them.
@@ -915,7 +923,7 @@ func _mode_for(item: ItemData, on_back: bool) -> Mode:
 			SpellData.Cast.PROJECTILE, SpellData.Cast.GUST, SpellData.Cast.BLINK, SpellData.Cast.LIGHT, \
 					SpellData.Cast.BUFF, SpellData.Cast.ZONE, SpellData.Cast.WARD, SpellData.Cast.SUMMON, \
 					SpellData.Cast.CONJURE, SpellData.Cast.CHAIN, SpellData.Cast.RITUAL, SpellData.Cast.SENSE, \
-					SpellData.Cast.COMMAND, SpellData.Cast.ANIMATE, SpellData.Cast.DANCE:
+					SpellData.Cast.COMMAND, SpellData.Cast.ANIMATE, SpellData.Cast.DANCE, SpellData.Cast.CROSSBOW:
 				return Mode.CAST
 			SpellData.Cast.TOGGLE:
 				return Mode.TOGGLE
@@ -935,6 +943,8 @@ func _mode_for(item: ItemData, on_back: bool) -> Mode:
 		return Mode.EAT if not on_back else Mode.NONE  # left click
 	if item.throw_speed > 0.0:
 		return Mode.THROW if not on_back else Mode.NONE
+	if item.ammo != &"":
+		return Mode.SHOOT if not on_back else Mode.NONE
 	if item.teaches_spell != &"":
 		return Mode.NONE if on_back else Mode.SCROLL
 	if item.learns_spell != &"":
@@ -1090,6 +1100,9 @@ func _on_impact(item: ItemData) -> void:
 			for t in valid:
 				if p.held_count() > 0 and world.request_place_object(t, id, p.facing < 0):
 					p.take_held()
+		Mode.SHOOT:
+			if fire_ammo(item, p.casting_hand_position(), cursor()):
+				_ready_at[_shot_key(item)] = _now() + item.reload_seconds
 		Mode.CAST:
 			var spell := item as SpellData
 			# Mana is checked before the reagents are used up, so a failed cast costs nothing.
@@ -1197,8 +1210,72 @@ func cast(spell: SpellData) -> bool:
 			return p.start_ritual(spell)
 		SpellData.Cast.COMMAND:
 			world.command_summons(cursor())  # pointing at nothing clears it: still a cast
-		SpellData.Cast.ANIMATE, SpellData.Cast.DANCE:
+		SpellData.Cast.ANIMATE, SpellData.Cast.DANCE, SpellData.Cast.CROSSBOW:
 			return animate_arms(spell)
+	return true
+
+
+## Ranged weapons (Phase 101) ---------------------------------------------------------
+
+## The ammo in your inventory a ranged weapon would shoot (the first stack of it), or null.
+func ammo_for(weapon: ItemData) -> ItemData:
+	var p := world.player
+	if weapon == null or weapon.ammo == &"" or p.character == null:
+		return null
+	return ItemData.find(weapon.ammo) if p.character.inventory.count_of(weapon.ammo) > 0 else null
+
+
+func _ammo_name(weapon: ItemData) -> String:
+	var a := ItemData.find(weapon.ammo)
+	return a.display_name if a else String(weapon.ammo)
+
+
+func _shot_key(weapon: ItemData) -> StringName:
+	return StringName("shot:" + String(weapon.id))
+
+
+## Seconds before a held ranged weapon can shoot again.
+func shot_cooldown_left(weapon: ItemData) -> float:
+	return maxf(_ready_at.get(_shot_key(weapon), 0.0) - _now(), 0.0)
+
+
+## Shoots one of `weapon`'s ammo from `from` toward `at` (used up from the inventory).
+## `spell`: the Floating Crossbow's ranks (power, speed, piercing, homing, multishot)
+## and spell power. False (nothing used) without ammo.
+func fire_ammo(weapon: ItemData, from: Vector2, at: Vector2, spell: SpellData = null) -> bool:
+	var p := world.player
+	var ammo := ammo_for(weapon)
+	if ammo == null or not Game.is_authority():
+		return false
+	p.character.inventory.remove(ammo.id, 1)
+	var shot := SpellData.new()
+	shot.id = StringName("shot_" + String(ammo.id))
+	shot.display_name = ammo.display_name
+	shot.damage = weapon.shot_damage + ammo.ammo_damage
+	shot.projectile_speed = weapon.shot_speed
+	shot.projectile_color = ammo.ammo_color
+	shot.projectile_style = 3
+	var count := 1
+	var power := 1.0
+	if spell:
+		shot.damage *= spell.arms_damage_mult
+		shot.projectile_speed *= spell.bow_speed_mult
+		shot.projectile_pierce = spell.projectile_pierce
+		shot.projectile_homing_turn = spell.projectile_homing_turn
+		shot.projectile_homing_tiles = spell.projectile_homing_tiles
+		shot.school = spell.school
+		count += maxi(spell.bow_multishot, 0)
+		power = _spell_power(spell)
+	var dir := (at - from).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.RIGHT * p.facing
+	var spread := deg_to_rad(spell.bow_spread_degrees if spell else 6.0)
+	for i in count:
+		var b := world.request_spawn_projectile(shot, from, dir.rotated((i - (count - 1) * 0.5) * spread), power, p)
+		if b and i == 0:
+			b.drop_item = ammo.id  # only the one bolt you spent can come back
+			b.drop_chance = ammo.ammo_recover_chance
+	EventBus.sound_requested.emit(&"crossbow_shot", from)
 	return true
 
 
@@ -1210,7 +1287,11 @@ func animate_arms(spell: SpellData) -> bool:
 	var slot := int(p._quick_return[0]) if not p._quick_return.is_empty() else p.selected
 	var weapon := p.character.inventory.item(slot) if p.character and slot >= 0 else null
 	var dagger := weapon != null and weapon.held != null and weapon.held.type == &"dagger"
-	if weapon == null or weapon.kind != ItemData.Kind.WEAPON or weapon.melee_damage <= 0.0:
+	if spell.cast == SpellData.Cast.CROSSBOW:
+		if weapon == null or weapon.ammo == &"" or weapon.held == null or weapon.held.type != &"crossbow":
+			EventBus.debug_message.emit("Hold a crossbow, then cast it")
+			return false
+	elif weapon == null or weapon.kind != ItemData.Kind.WEAPON or weapon.melee_damage <= 0.0:
 		EventBus.debug_message.emit("Hold a melee weapon in your hotbar, then cast it")
 		return false
 	if spell.cast == SpellData.Cast.DANCE and not dagger:

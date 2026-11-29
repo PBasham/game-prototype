@@ -705,7 +705,7 @@ func cast_buff_set() -> int:
 ## Whether a timed spell of yours is on right now (a buff, a following light, a familiar).
 func is_spell_active(spell: SpellData) -> bool:
 	match spell.cast:
-		SpellData.Cast.ANIMATE, SpellData.Cast.DANCE:
+		SpellData.Cast.ANIMATE, SpellData.Cast.DANCE, SpellData.Cast.CROSSBOW:
 			return arms != null and is_instance_valid(arms) and arms.spell.id == spell.id
 		SpellData.Cast.BUFF:
 			return has_buff(spell.effect)
@@ -1771,7 +1771,10 @@ func _update_use(delta: float) -> void:
 	if arms and selected == arms_slot and not input_blocked and _attack == null:
 		# Phase 96: the weapon in this slot is animated. Dancing Daggers: left click
 		# throws, right click whirls (with Whirl). Animate Weapon: it fights on its own.
-		if arms.spell.cast == SpellData.Cast.DANCE and mouse_stack == null:
+		if arms.spell.cast == SpellData.Cast.CROSSBOW and mouse_stack == null:
+			if _held("use_primary"):
+				arms.shoot(aim_point())
+		elif arms.spell.cast == SpellData.Cast.DANCE and mouse_stack == null:
 			if _held("use_primary"):
 				arms.throw(aim_point())
 			arms.whirl(aim_point(), _held("use_secondary"))

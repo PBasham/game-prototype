@@ -7,6 +7,10 @@ the version also goes in `project.godot` (`application/config/version`).
 ## Unreleased
 
 ### New
+- **Wooden Crossbow** and **Wooden Bolts**: craft them at the workbench (Rope can now be
+  crafted too). Left click shoots a bolt; some can be picked up again.
+- **Floating Crossbow** spell: your crossbow floats beside you and fires your bolts.
+  Ranks: Reload Speed, Shot Speed, Shot Power, Piercing, Multishot and Homing.
 - Arrow Shot has a new Empower rank, **Homing**: arrows curve onto nearby enemies,
   even round walls.
 - Five new spells: **Arrow Shot** (a fast, straight arrow), **Air Bubble** (swim
@@ -60,6 +64,7 @@ the version also goes in `project.godot` (`application/config/version`).
 - Water settling into staircase slopes instead of spreading flat after an explosion.
 
 ### Try this
+- Float your crossbow with Multishot and Homing and clear a cave of slimes.
 - Dig a long tunnel off the bottom of a lake and watch it rush in.
 - Dig caves right next to the ocean: they flood, and the ocean stays full.
 - Pour some sea water into a pond: it sinks to the bottom.

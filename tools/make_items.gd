@@ -485,6 +485,20 @@ func _items() -> Array[ItemData]:
 	cdagger.melee_reach = 3.5
 	cdagger.knockback = 6.0
 	out.append(cdagger)
+	# Phase 101: the Wooden Crossbow and its bolts.
+	var xbow := _weapon(&"wooden_crossbow", "Wooden Crossbow", "A weak crossbow of wood and rope. Left click shoots a Wooden Bolt from your inventory.")
+	xbow.held = _look(&"wooden_crossbow", &"crossbow", Vector2(5, 9))
+	xbow.ammo = &"wooden_bolt"
+	xbow.shot_damage = 5.0
+	xbow.shot_speed = 50.0
+	xbow.reload_seconds = 0.8
+	xbow.knockback = 4.0
+	out.append(xbow)
+	var wbolt := _small(&"wooden_bolt", "Wooden Bolt", "Crossbow ammo: a stone-tipped wooden bolt. Sometimes it can be picked up again where it lands.")
+	wbolt.ammo_damage = 4.0
+	wbolt.ammo_color = Color(0.78, 0.62, 0.4)
+	wbolt.ammo_recover_chance = 0.5
+	out.append(wbolt)
 	var axes := _weapon(&"dual_storm_axes", "Dual Storm Axes",
 		"A pair of crackling hand axes. Hits leave enemies shocked; Storm spells hit shocked enemies harder. Holding them powers up Storm spells. Right click: leap and slam.")
 	axes.held = _look(&"dual_storm_axes", &"dual_axes", Vector2(2, 13))
@@ -857,6 +871,17 @@ func _spells() -> Array[ItemData]:
 	dance.arms_range = 14.0
 	dance.projectile_color = Color(0.75, 0.8, 1.0)
 	out.append(dance)
+
+	# Phase 101: a crossbow version of Animated Arms.
+	var fxbow := _spell(&"floating_crossbow", "Floating Crossbow", "Cast holding a crossbow: it floats beside you for 60 s and aims at the cursor. Left click fires your bolts from it. Switching slots ends it.")
+	fxbow.cast = SpellData.Cast.CROSSBOW
+	fxbow.duration = 60.0
+	fxbow.mana_cost = 20.0
+	fxbow.cooldown = 1.0
+	fxbow.impact_at = 0.3
+	fxbow.arms_damage_mult = 1.0
+	fxbow.projectile_color = Color(0.85, 0.7, 1.0)
+	out.append(fxbow)
 
 	var circle := _spell(&"healing_circle", "Healing Circle", "A circle of light at the cursor for 10 seconds. Standing in it heals you.")
 	circle.cast = SpellData.Cast.ZONE
@@ -1478,6 +1503,10 @@ func _recipes() -> Array[RecipeData]:
 		# Phase 7: combat and beds.
 		[&"torch_from_slime", &"", {&"slime": 1, &"wood": 1}, &"torch", 5, []],
 		[&"wooden_sword", &"workbench", {&"wood": 10}, &"wooden_sword", 1, []],
+		# Phase 101: rope (placeholder cost), the Wooden Crossbow and its bolts.
+		[&"rope", &"workbench", {&"wood": 2}, &"rope", 3, []],
+		[&"wooden_crossbow", &"workbench", {&"wood": 8, &"rope": 2}, &"wooden_crossbow", 1, []],
+		[&"wooden_bolt", &"workbench", {&"wood": 1, &"stone": 1}, &"wooden_bolt", 10, []],
 		[&"bug_net", &"workbench", {&"wood": 4, &"rope": 6}, &"bug_net", 1, []],
 		[&"firefly_lamp", &"workbench", {&"glass_bottle": 1, &"firefly": 3}, &"firefly_lamp", 1, []],
 		[&"bed", &"workbench", {&"wood": 20}, &"bed", 1, []],
@@ -1600,6 +1629,7 @@ const SCHOOLS := {
 	&"arrow_shot": ItemData.School.AIR,
 	&"animate_weapon": ItemData.School.SPIRIT,
 	&"dancing_daggers": ItemData.School.SPIRIT,
+	&"floating_crossbow": ItemData.School.ARCANE,
 }
 
 ## Where the book is while casting (Phase 30); the rest are HAND. FLOAT: big beams and
@@ -1631,6 +1661,7 @@ const LEARN_COSTS := {&"gel_cushion": {&"slime": 20},
 	&"air_bubble": {&"copper_bar": 8, &"kelp": 5, &"magic_essence": 3},
 	&"animate_weapon": {&"copper_bar": 8, &"magic_essence": 5},
 	&"dancing_daggers": {&"copper_bar": 8, &"magic_essence": 5},
+	&"floating_crossbow": {&"wood": 10, &"rope": 4, &"magic_essence": 3},  # Phase 101 placeholder
 	&"floating_torch": {&"torch": 10, &"paper": 5, &"magic_essence": 2},
 	&"call_spirit": {&"spirit_core": 1, &"magic_essence": 5},
 	&"summon_slime": {&"slime_core": 1, &"slime": 20, &"magic_essence": 5}}
@@ -1663,6 +1694,9 @@ const RECIPE_TABS := {
 	&"copper_bar": "Smelting",
 	&"copper_chestplate": "Armor",
 	&"copper_dagger": "Weapons",
+	&"wooden_crossbow": "Items",
+	&"wooden_bolt": "Items",
+	&"rope": "Items",
 	&"copper_greaves": "Armor",
 	&"copper_helmet": "Armor",
 	&"copper_sword": "Weapons",

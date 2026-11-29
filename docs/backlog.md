@@ -26,4 +26,8 @@ brief and his go. Newest at the bottom of each section.
   tune: learn costs, where to find them).
 - **Animated Arms** family (Phase 96 has the first two): later spells for swords or
   axes. Name options kept: Spectral Arsenal, Dancing Blades.
+- **Floating weapons for every weapon type** (Patrick, Phase 101 talk; the Floating
+  Crossbow is the first): a floating spear that jabs, a bow, maybe a shield that
+  blocks. Each is its own weapon plus spell, about the size of Phase 101; brief one at
+  a time. Also Patrick's first idea: Animate Weapon cast on a crossbow, shooting on its own.
 - Dancing Daggers: whether its throws count as projectiles (Storm Charm and the like).

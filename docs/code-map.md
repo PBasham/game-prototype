@@ -602,6 +602,17 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 101: Floating Crossbow, Wooden Crossbow, bolts, rope recipe
+
+| Change | Where |
+| --- | --- |
+| Ranged weapons and ammo | `ItemData` "Ranged" group (`ammo`, `shot_damage`, `shot_speed`, `reload_seconds`, `ammo_damage`, `ammo_color`, `ammo_recover_chance`); `ItemUser` `Mode.SHOOT`, `ammo_for`, `fire_ammo`, `shot_cooldown_left` |
+| Bolts in flight | `SpellProjectile` style 3 (`_draw_bolt`), `drop_item` / `drop_chance` |
+| The spell | `SpellData.Cast.CROSSBOW`, `bow_*` fields; `AnimatedArms.shoot`, `reload_left`, `_home`; `Player` left click with `arms`; `ItemUser.animate_arms` |
+| Ranks | `data/empower/bow_*.tres` |
+| Content | `tools/make_items.gd` (wooden_crossbow, wooden_bolt, floating_crossbow, recipes rope / crossbow / bolts), art `tools/make_crossbow_art_101.py`, sounds `crossbow_shot`, `cast_crossbow` |
+| Tests | `tests/unit/test_floating_crossbow.gd` |
+
 ## Phase 96b: spell review (Terraria ranges, Homing, piercing glow, summons, Dancing Daggers)
 
 | Change | Where |
