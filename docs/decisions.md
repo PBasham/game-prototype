@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 102b, water lag and sway
+
+- **Patrick:** filling a big area lagged (new with 102); the surface swayed for longer than
+  it needed. Wants the flowing pixel cascade back: picked option A (flow-driven pixels,
+  Phase 103) over a finer water sim.
+- **Decided:** droplets move to the GPU (their flight worked out when made), ripples damp
+  more than twice as fast.
+
 ## 2026-11-29: Phase 102, the voxel look back (drawn only)
 
 - **Patrick:** missed how pleasing the old voxel water looked; asked whether it could

@@ -602,6 +602,13 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 102b: water lag, shorter sway
+
+| Change | Where |
+| --- | --- |
+| Droplets on the GPU | `WaterFx` (`emit`, `_flight_time`, `_landing_y`, `_land_due`; MultiMesh), `src/world/water_drops.gdshader` |
+| Sway | `WaterRipples.damping` 5 |
+
 ## Phase 102: voxel-looking water (drawn)
 
 | Change | Where |

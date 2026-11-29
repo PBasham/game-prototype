@@ -50,6 +50,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- Less lag when a lot of water falls at once; ripples settle sooner.
 - Dancing Daggers cast from a quick key no longer ends the moment it starts.
 - Lights carried by you, your familiars and spells now move exactly with them instead of
   trailing behind, and lighting no longer keeps the game busy (steadier FPS).

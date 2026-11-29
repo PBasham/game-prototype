@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 102b: water lag, sway (branch phase-102b-water-lag)**
+- [ ] Fill a big area at once (F3 open): no lag spike from the droplets.
+- [ ] Ripples settle in about a second instead of swaying back and forth.
+
 **Phase 102: voxel-looking water (branch phase-102-water-pixels)**
 - [ ] Break into a cave from under a lake, and dig a shaft beside one: the water rushes in as streams breaking into pixels at their sides, not falling blocks.
 - [ ] Where a stream lands in a pool the surface churns, and droplets splash out sideways.

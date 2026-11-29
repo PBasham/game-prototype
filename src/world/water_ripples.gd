@@ -17,7 +17,7 @@ extends Node
 ## Pull back to flat.
 @export var stiffness := 4.0
 ## How fast ripples fade (per second).
-@export var damping := 2.2
+@export var damping := 5.0
 ## Largest height in art pixels either way.
 @export var max_height := 5.0
 ## Simulation steps a second.

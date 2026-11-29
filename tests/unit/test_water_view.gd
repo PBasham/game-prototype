@@ -93,7 +93,7 @@ func test_pouring_water_makes_droplets_that_survive_beside_it() -> void:
 	v.water_fx.splashes_per_second = 0.0
 	v.water_fx._spawn(0.1)
 	assert_gt(v.water_fx.particle_count(), 0, "droplets spawned")
-	v.water_fx._move(0.01)
+	v.water_fx._clock += 0.05
 	assert_gt(v.water_fx.particle_count(), 0, "droplets beside the stream aren't killed at once")
 	v.water.erase(spot)
 	v.water_fx._spawn(0.0)

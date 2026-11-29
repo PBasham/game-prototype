@@ -708,10 +708,14 @@ own). Falling water (even full tiles) is drawn pouring: its open sides and top b
 into falling pixels (`pour_ragged` 0.45 in water.gdshader; thin streams drip,
 `pour_gaps` 0.3; flags 16/32/128 on a pouring tile = open left, right, above). Droplets
 are art pixels (`WaterFx.drop_px` 0.5) and splash out sideways where a stream lands.
+Since Phase 102b they're drawn on the GPU (src/world/water_drops.gdshader, a MultiMesh of
+`max_particles` 8192 reused slots): each droplet's flight is worked out when it's made
+(`WaterFx.emit`: start, speed, and when it meets ground or still water below), so the CPU
+never moves it; one in `drop_push_every` (3) ripples the water where it lands.
 Surfaces ripple (`WaterRipples`, src/world/water_ripples.gd): a height every half tile
 along a surface (flag 64 on a resting tile = the top of its water, uncovered), blended
 pixel by pixel in the shader, spreading like a string and fading (`spread` 400,
-`stiffness` 4, `damping` 2.2, `max_height` 5 art pixels, 30 steps a second, at most
+`stiffness` 4, `damping` 5 (Phase 102b, was 2.2: it swayed too long), `max_height` 5 art pixels, 30 steps a second, at most
 `max_columns` 3000 moving). What pushes it: a stream landing (`WaterFx.stream_push` 9,
 churning), droplets falling back in (`drop_push` 2.5), you crossing the surface
 (`player_splash` 22) and wading along it (`player_wade` 1.2). Console `ripple
