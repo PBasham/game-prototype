@@ -602,6 +602,14 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 100: water detail (droplets, splashes, shimmer)
+
+| Change | Where |
+| --- | --- |
+| Shimmer, flow streaks | `src/world/water.gdshader` (`detail`, `world_px`, `shimmer*`, `flow_*` uniforms) |
+| Droplets, splashes | `src/world/water_fx.gd` (`WaterFx`: `add_pour`, `_spawn`, `_move`); made in `VoxelLayer` setup (`water_fx`), fed by `_repaint_water`; `VoxelLayer.water_view_color` |
+| Tests | `test_water_view.gd` `test_pouring_water_makes_droplets_that_survive_beside_it` |
+
 ## Phase 99c: Terraria-style moving lights
 
 | Change | Where |

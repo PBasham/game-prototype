@@ -79,3 +79,20 @@ func test_liquid_at_a_full_tile() -> void:
 	v.request_fill(spot, &"water")
 	assert_true(v.liquid_at(Vector2(spot * World.TILE) + Vector2(4, 4)))
 	assert_false(v.liquid_at(Vector2((spot + Vector2i(0, -3)) * World.TILE) + Vector2(4, 4)))
+
+
+func test_pouring_water_makes_droplets_that_survive_beside_it() -> void:
+	# Half a tile of water in open air pours; WaterFx follows it and drops beside it.
+	v.water[spot] = VoxelLayer.FULL / 2
+	v._repaint_water(spot, 0, VoxelLayer.FULL / 2)
+	assert_true(v._pours(spot), "half a tile in the air pours")
+	assert_true(v.water_fx._pours.has(spot), "WaterFx follows the pour")
+	v.water_fx.drops_per_second = 100000.0
+	v.water_fx.splashes_per_second = 0.0
+	v.water_fx._spawn(0.1)
+	assert_gt(v.water_fx.particle_count(), 0, "droplets spawned")
+	v.water_fx._move(0.01)
+	assert_gt(v.water_fx.particle_count(), 0, "droplets beside the stream aren't killed at once")
+	v.water.erase(spot)
+	v.water_fx._spawn(0.0)
+	assert_false(v.water_fx._pours.has(spot), "a stopped pour is dropped")

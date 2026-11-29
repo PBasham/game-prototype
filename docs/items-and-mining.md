@@ -693,6 +693,14 @@ loads; only its edges (surface, rock beside) take the full encoding
 changed water has `paint_budget_ms` (6) a frame, loaded water `bulk_paint_ms`. F3's
 "water" line shows that time and how many tiles wait.
 
+**Water detail (Phase 100):** the shader adds a faint moving shimmer to resting water
+(`shimmer` 0.05, `shimmer_speed` 1.3) and streaks running down pouring water
+(`flow_streaks` 0.09, `flow_speed` 26). `WaterFx` (src/world/water_fx.gd) drops little
+1px droplets beside pouring water (`drops_per_second` 5 for a full stream) and splashes
+them up where it lands (`splashes_per_second` 10); they fall with `gravity` 420 and end
+on ground or resting water, at most `max_particles` (700). Only a picture: no water is
+made or moved. `VoxelLayer._repaint_water` tells it which tiles pour.
+
 **Flow (Phase 98, Terraria's rules):** each step runs `water_passes` (4) passes over the
 moving water, bottom row first, alternating left to right and right to left. In a pass,
 each tile:

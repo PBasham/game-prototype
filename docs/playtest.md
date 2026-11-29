@@ -358,6 +358,11 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 100: water detail (branch phase-100-water-fx)**
+- [ ] Dig a shaft beside a lake and break through: droplets fall beside the stream and splash up where it lands.
+- [ ] Still water has a faint moving shimmer; falls have streaks running down. Too much or too little: the shader uniforms in `water.gdshader`, rates in `WaterFx`.
+- [ ] FPS steady with a big waterfall on screen (F3).
+
 **Phase 99c: Terraria-style moving lights (branch phase-99c-terraria-lights)**
 - [ ] Mining Spell in a dark cave: the blocks you'd mine glow softly in a square; no circle at the cursor; the floating pickaxe and axe glow faintly.
 - [ ] Held torch, Light Orb, Wisp, Floating Torch: shorter reach, follow exactly, bend round corners, fade a couple of blocks into rock.

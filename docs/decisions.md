@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 100, water detail
+
+- **Patrick:** missed how the old small-pixel water looked like rushing water pouring
+  into caves and trickling as it spread; fine with a compromise. Took Claude's default,
+  option (a).
+- **Decided:** keep Terraria's tile amounts (the sim) and add detail only in the picture:
+  droplets beside pouring water, splashes where it lands, a faint shimmer on still water
+  and streaks down falls. No change to how water moves.
+
 ## 2026-11-29: Phase 99c, Terraria-style moving lights
 
 - **Patrick:** no circle of light at the cursor (only the mining area should glow, like

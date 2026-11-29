@@ -14,6 +14,8 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Falling water throws off droplets and splashes where it lands; still water shimmers
+  faintly.
 - Lights work more like Terraria's: they hug caves, bend round corners and fade a
   couple of blocks into rock. Most lights reach less far, Glowcaps give a faint blue
   tint, the Mining Spell softly lights the blocks it will mine (no light at the cursor),

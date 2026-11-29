@@ -97,6 +97,8 @@ var _in_wstep := false
 var _water_native: RefCounted
 ## Phase 97e: draws the water on the GPU (see WaterView).
 var water_view: WaterView
+## Phase 100: droplets and splashes where water pours (see WaterFx).
+var water_fx: WaterFx
 var _last_paint_us := 0
 ## The flow on each tile's right edge (units a step, + to the right).
 
@@ -178,6 +180,10 @@ func setup(w: World) -> void:
 	var salt_pal := _palettes[code_of(&"salt_water") - 1]
 	water_view.set_look(fresh_pal[8], salt_pal[8], water_alpha)
 	add_child(water_view)
+	water_fx = WaterFx.new()
+	water_fx.name = "WaterFx"
+	water_fx.layer = self
+	add_child(water_fx)
 	_collision = TileMapLayer.new()
 	_collision.name = "VoxelCollision"
 	_collision.visible = false
@@ -570,6 +576,8 @@ func _repaint_water(t: Vector2i, old: int, now: int) -> void:
 	var cap := capacity(t)
 	var emptied := (oa == 0) != (na == 0)
 	var pours := na > 0 and na < cap and _falls(t)
+	if pours and water_fx and _pours(t):
+		water_fx.add_pour(t)
 	# Its own picture: rows drawn, salt rows, or a pouring column's width.
 	if emptied or pours or (oa + 8) / 16 != (na + 8) / 16 or (oa + 9) / 16 != (na + 9) / 16 \
 			or (_salt(old) + 8) / 16 != (_salt(now) + 8) / 16 or (oa == cap) != (na == cap):
@@ -1940,6 +1948,13 @@ func _encode_fringe(t: Vector2i) -> void:
 	var flags := 3 | (4 if salty else 0) | (16 if up else 0) | (32 if dn else 0)
 	water_view.set_tile(t, Color8(flags, fringe_px, 0, 0),
 		Color8(lrows & 255, (lrows >> 8) & 255, rrows & 255, (rrows >> 8) & 255))
+
+
+## The water's base color (fresh or salt), for droplets.
+func water_view_color(salt: bool) -> Color:
+	var c := _palettes[code_of(&"salt_water" if salt else &"water") - 1][8]
+	c.a = water_alpha
+	return c
 
 
 ## The tiles on screen (for the water view).

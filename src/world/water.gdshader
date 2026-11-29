@@ -9,6 +9,32 @@ uniform vec4 fresh_color : source_color = vec4(0.22, 0.46, 0.86, 1.0);
 uniform vec4 salt_color : source_color = vec4(0.22, 0.6, 0.64, 1.0);
 uniform float alpha = 0.72;
 uniform float surface_light = 0.4;
+// Phase 100: a gentle shimmer in 2 pixel cells (the old voxel water's detail), drifting
+// over time, and streaks running down pouring water so it reads as rushing.
+uniform float shimmer = 0.05;
+uniform float shimmer_speed = 1.3;
+uniform float flow_streaks = 0.09;
+uniform float flow_speed = 26.0;
+
+varying vec2 world_px;
+
+void vertex() {
+	world_px = VERTEX;  // WaterView sits at the world's origin: local is world pixels
+}
+
+float cell_hash(vec2 c) {
+	return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+vec3 detail(vec3 col, bool pouring) {
+	vec2 cell = floor(world_px / 2.0);
+	float h = cell_hash(cell);
+	float s = 1.0 + shimmer * sin(TIME * shimmer_speed + h * 6.2831);
+	if (pouring) {
+		s += flow_streaks * sin((world_px.y - TIME * flow_speed) * 0.55 + h * 2.5);
+	}
+	return col * s;
+}
 
 int byte_of(float v) {
 	return int(v * 255.0 + 0.5);
@@ -50,7 +76,7 @@ void fragment() {
 		if (a.x < x0 || a.x >= x1) {
 			discard;
 		}
-		COLOR = vec4(col.rgb, alpha);
+		COLOR = vec4(detail(col.rgb, true), alpha);
 	} else {
 		int rows = byte_of(d2.b) | (byte_of(d2.a) << 8);
 		if (((rows >> a.y) & 1) == 0) {
@@ -66,6 +92,7 @@ void fragment() {
 			int up_cell = ((a.y - 1) / 4) * 4 + a.x / 4;
 			top = ((rows >> (a.y - 1)) & 1) == 0 && ((open >> up_cell) & 1) == 1;
 		}
+		col.rgb = detail(col.rgb, false);
 		if (top) {
 			col.rgb = mix(col.rgb, vec3(1.0), surface_light);
 		}
