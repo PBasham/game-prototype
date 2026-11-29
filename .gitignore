@@ -18,3 +18,5 @@ native/src/*.os
 native/.sconsign.dblite
 addons/voxel_native/bin/*.exp
 addons/voxel_native/bin/*.lib
+
+*.exe
