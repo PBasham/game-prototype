@@ -602,6 +602,15 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 97e: water drawn on the GPU
+
+| Change | Where |
+| --- | --- |
+| Drawing | `src/world/water_view.gd` (`WaterView`: a 32x16 data texture per region, `set_tile`, `flush`, `_draw`), `src/world/water.gdshader` (kinds: 1 resting, 2 pouring, 3 rock edge) |
+| Encoding | `VoxelLayer._encode_water`, `_encode_fringe` (from `_paint_one`); sea and lakes straight in `_import_chunk` |
+| Sand pictures only | `_paint_tile` (water and its old picture code removed: `_paint_water`, `_fringe_rects`, `water_grain`, `water_fringe`) |
+| Tests | `tests/unit/test_water_view.gd` |
+
 ## Phase 97d: calm surfaces
 
 | Change | Where |

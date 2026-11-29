@@ -669,20 +669,24 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
 Water works like Terraria: each tile holds an **amount** (`VoxelLayer.water`, 16 units a
 cell, 256 a full tile; fresh and salt kept apart).
 
-**Drawing (Phase 97b, Terraria style):** a unit is one art pixel of the tile's 16x16.
-Resting water fills whole art rows from the bottom up (through the open cells), so
-neighbors at the same level draw one flat surface; level neighbors a unit apart draw at
-the higher one. A lighter line marks the surface. Pouring water (room below) is a column
-as wide as its amount, reaching over to any water beside it, so a wide fall is one sheet.
-Salt fills the bottom rows in its own color (`data/voxels/salt_water.tres`, blue green).
-`water_grain` (0.25) is how much each cell varies in shade; 0 is a flat color.
-
-**Painting cost (Phase 97c):** tiles with no sand or shape copy their water from small
-pictures (grain, surface line) instead of filling cells one by one, about 12 microseconds
-a tile. Only changes that show are repainted (a lake sloshing a few units repaints
-nothing), and repainting changed water stops after `paint_budget_ms` (6) a frame; the
-rest is painted the next frame. F3's "water" line shows the last frame's paint time and
-how many tiles wait to be painted.
+**Drawing (Phase 97e, like Terraria):** nothing is pre-drawn. Each tile's water is a
+few bytes in a small data texture per region of 16x16 tiles (`WaterView`,
+src/world/water_view.gd), and a shader (src/world/water.gdshader) draws what's on screen
+every frame. A change is two pixels, so the ocean costs no more than a pond and fast
+swimming never leaves undrawn patches. What it draws (a unit is one art pixel of the
+tile's 16x16): resting water fills whole art rows from the bottom up through the open
+cells (neighbors at the same level draw one flat surface; level neighbors a unit apart
+draw at the higher one), with a lighter top line (`surface_light` in the shader).
+Pouring water (room below) is a column as wide as its amount, reaching over to water
+beside it, so a wide fall is one sheet. Salt fills the bottom rows in its color
+(`data/voxels/salt_water.tres`). Rock beside water gets its edge filled `fringe_px` (3)
+deep, over the terrain shader's rounded corners. `water_alpha` (0.72) is its opacity.
+Sand and brick cells are still painted into pictures (they're few) and drawn over the
+water in their tile. Generated sea and lake water goes straight into the data when it
+loads; only its edges (surface, rock beside) take the full encoding
+(`VoxelLayer._encode_water`, `_encode_fringe`). Only changes that show are re-encoded,
+changed water has `paint_budget_ms` (6) a frame, loaded water `bulk_paint_ms`. F3's
+"water" line shows that time and how many tiles wait.
 
 Each step, for every moving tile (bottom row first):
 - **Too full** (sand or a block came in): the extra goes up, then sideways.

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 97e, water drawn like Terraria
+
+- **Patrick:** why pre-draw water at all if Terraria doesn't? Switch to the better way;
+  doesn't care about grain or the extras. And: when a direction change makes an existing
+  system the wrong tool, say so instead of patching it for hours.
+- **Claude:** pre-drawing was left over from voxel water (Phase 52), kept through 97 when
+  it should have been replaced. Now each tile's water is data and a shader draws the
+  screen every frame. Grain dropped; surface line, sheets, salt color and the rock edge
+  kept (cheap in the shader).
+
 ## 2026-11-29: Phase 97d, calm surfaces
 
 - **Patrick (97c):** small pieces on a lake's surface zipped left and right and it ended

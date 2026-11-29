@@ -1,0 +1,64 @@
+extends GutTest
+## Phase 97e: water is drawn on the GPU from per-tile data (WaterView, water.gdshader).
+
+const WORLD_SCENE := preload("res://scenes/world/world.tscn")
+
+var w: World
+var v: VoxelLayer
+var spot: Vector2i
+
+
+func before_each() -> void:
+	Game.world_info = WorldInfo.test_course()
+	Game.character = null
+	w = WORLD_SCENE.instantiate() as World
+	add_child(w)
+	await wait_physics_frames(3)
+	v = w.voxels
+	v.set_physics_process(false)
+	var feet := w.world_to_tile(w.player.global_position)
+	spot = Vector2i(feet.x + 12, feet.y - 30)
+
+
+func after_each() -> void:
+	w.queue_free()
+	await wait_physics_frames(2)
+	Game.world_info = null
+
+
+func _data(t: Vector2i) -> Array[Color]:
+	var r := Vector2i(t.x / WaterView.REGION, t.y / WaterView.REGION)
+	var entry: Array = v.water_view._regions.get(r, [])
+	if entry.is_empty():
+		return [Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
+	var img := entry[0] as Image
+	var lx := t.x - r.x * WaterView.REGION
+	var ly := t.y - r.y * WaterView.REGION
+	return [img.get_pixel(lx, ly), img.get_pixel(lx + WaterView.REGION, ly)]
+
+
+func test_a_full_tile_is_encoded_resting_and_full() -> void:
+	v.request_fill(spot, &"water")
+	v._flush_paint()
+	var d := _data(spot)
+	assert_eq(d[0].r8 & 3, 1, "resting")
+	assert_eq(d[1].b8 | (d[1].a8 << 8), 0xFFFF, "every art row filled")
+	assert_eq(d[1].r8 | (d[1].g8 << 8), 0xFFFF, "every cell open")
+
+
+func test_emptied_water_is_cleared() -> void:
+	v.request_fill(spot, &"water")
+	v._flush_paint()
+	v.take_liquid(Rect2i(spot, Vector2i.ONE), VoxelLayer.CELLS)
+	v._flush_paint()
+	assert_eq(_data(spot)[0].r8 & 3, 0, "nothing drawn")
+
+
+func test_rock_beside_water_gets_a_fringe() -> void:
+	var stone := w.blocks.index_of(&"stone")
+	w.request_set_block(spot + Vector2i(1, 0), stone)
+	v.request_fill(spot, &"water")
+	v._flush_paint()
+	var d := _data(spot + Vector2i(1, 0))
+	assert_eq(d[0].r8 & 3, 3, "rock edge kind")
+	assert_ne(d[1].r8 | (d[1].g8 << 8), 0, "filled beside the water on its left")

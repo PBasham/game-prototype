@@ -1,0 +1,74 @@
+shader_type canvas_item;
+// Phase 97e: water drawn on the GPU every frame from data, the way Terraria draws it
+// (nothing is pre-drawn). WaterView gives each region of 16x16 tiles a 32x16 data
+// texture: the left half one pixel a tile (kind, flags, salt rows, pour columns), the
+// right half the tile's open cells and the art rows its water fills. A tile is 16x16
+// art pixels; see VoxelLayer._water_shape for what the rows mean.
+
+uniform vec4 fresh_color : source_color = vec4(0.22, 0.46, 0.86, 1.0);
+uniform vec4 salt_color : source_color = vec4(0.22, 0.6, 0.64, 1.0);
+uniform float alpha = 0.72;
+uniform float surface_light = 0.4;
+
+int byte_of(float v) {
+	return int(v * 255.0 + 0.5);
+}
+
+void fragment() {
+	vec2 p = UV * vec2(32.0, 16.0);
+	ivec2 tile = ivec2(floor(p));
+	ivec2 a = ivec2(floor(fract(p) * 16.0));
+	vec4 d1 = texelFetch(TEXTURE, tile, 0);
+	vec4 d2 = texelFetch(TEXTURE, tile + ivec2(16, 0), 0);
+	int flags = byte_of(d1.r);
+	int kind = flags & 3;
+	int open = byte_of(d2.r) | (byte_of(d2.g) << 8);
+	int cell = (a.y / 4) * 4 + a.x / 4;
+	if (kind == 0 || (kind != 3 && ((open >> cell) & 1) == 0)) {
+		discard;
+	}
+	bool salty = ((flags >> 2) & 1) == 1;
+	bool top_open = ((flags >> 3) & 1) == 1;
+	vec4 col = salty ? salt_color : fresh_color;
+	if (kind == 3) {
+		// Rock beside water: its edges filled where the water touches, f deep.
+		int f = byte_of(d1.g);
+		int lrows = byte_of(d2.r) | (byte_of(d2.g) << 8);
+		int rrows = byte_of(d2.b) | (byte_of(d2.a) << 8);
+		bool hit = (a.x < f && ((lrows >> a.y) & 1) == 1)
+			|| (a.x >= 16 - f && ((rrows >> a.y) & 1) == 1)
+			|| (a.y < f && ((flags >> 4) & 1) == 1)
+			|| (a.y >= 16 - f && ((flags >> 5) & 1) == 1);
+		if (!hit) {
+			discard;
+		}
+		COLOR = vec4(col.rgb, alpha);
+	} else if (kind == 2) {
+		int span = byte_of(d1.a);
+		int x0 = span / 17;
+		int x1 = span - x0 * 17;
+		if (a.x < x0 || a.x >= x1) {
+			discard;
+		}
+		COLOR = vec4(col.rgb, alpha);
+	} else {
+		int rows = byte_of(d2.b) | (byte_of(d2.a) << 8);
+		if (((rows >> a.y) & 1) == 0) {
+			discard;
+		}
+		int srows = byte_of(d1.g) | (byte_of(d1.b) << 8);
+		col = ((srows >> a.y) & 1) == 1 ? salt_color : fresh_color;
+		// The surface: nothing filled above this row and open air there.
+		bool top;
+		if (a.y == 0) {
+			top = top_open;
+		} else {
+			int up_cell = ((a.y - 1) / 4) * 4 + a.x / 4;
+			top = ((rows >> (a.y - 1)) & 1) == 0 && ((open >> up_cell) & 1) == 1;
+		}
+		if (top) {
+			col.rgb = mix(col.rgb, vec3(1.0), surface_light);
+		}
+		COLOR = vec4(col.rgb, alpha);
+	}
+}
