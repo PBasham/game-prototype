@@ -712,6 +712,16 @@ Since Phase 102b they're drawn on the GPU (src/world/water_drops.gdshader, a Mul
 `max_particles` 8192 reused slots): each droplet's flight is worked out when it's made
 (`WaterFx.emit`: start, speed, and when it meets ground or still water below), so the CPU
 never moves it; one in `drop_push_every` (3) ripples the water where it lands.
+
+**Flowing pixels (Phase 103):** the sim moves water a tile at a time; WaterFx shows it
+moving pixel by pixel. After each water step (GDScript or C++), VoxelLayer hands it how
+many units each changed tile gained or lost (`WaterFx.flow`). Where a tile gained what
+the tile above lost, pixels fall through it; where it gained what a tile beside lost,
+pixels skip over from that side along the water's top. One pixel per
+`flow_units_per_pixel` (10) units moved, at most `flow_per_tile` (6) per move and
+`flow_per_step` (160) per step; moves under `flow_min_units` (8, a lake evening out) make
+none. Speeds: `flow_fall_speed` (40 to 100 px/s down), `flow_side_speed` (25 to 70 px/s).
+Only on screen; only a picture.
 Surfaces ripple (`WaterRipples`, src/world/water_ripples.gd): a height every half tile
 along a surface (flag 64 on a resting tile = the top of its water, uncovered), blended
 pixel by pixel in the shader, spreading like a string and fading (`spread` 400,

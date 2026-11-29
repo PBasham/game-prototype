@@ -20,6 +20,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Flowing water sheds pixels as it pours and spreads, like the old pixel water.
 - Water looks like the old pixel water again: falling water rushes and breaks into
   droplets, and pools slosh when water pours in or you jump in, then settle.
 - Spell shots fly as far as Terraria's: off the screen instead of stopping halfway.

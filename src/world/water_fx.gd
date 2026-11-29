@@ -26,6 +26,18 @@ extends Node2D
 @export var drop_push_every := 3
 ## World pixels a second squared.
 @export var gravity := 420.0
+## Phase 103: pixels that show water flowing from tile to tile (the sim moves water a
+## tile at a time; these show it moving pixel by pixel). One pixel per this many units
+## moved (16 units = one art row of a tile), at most `flow_per_tile` from one move and
+## `flow_per_step` in all each step. Flows smaller than `flow_min_units` (a lake evening
+## itself out) make none.
+@export var flow_units_per_pixel := 10.0
+@export var flow_per_tile := 6
+@export var flow_per_step := 160
+@export var flow_min_units := 8
+## How fast flowing pixels go: falling (px a second, down) and spreading sideways.
+@export var flow_fall_speed := Vector2(40.0, 100.0)
+@export var flow_side_speed := Vector2(25.0, 70.0)
 ## Pouring tiles followed at most (nearest the screen first).
 @export var max_pours := 400
 ## Tiles a droplet is followed down before it's simply let go.
@@ -221,6 +233,54 @@ func _spawn(delta: float) -> void:
 				var dir := -1.0 if randf() < 0.5 else 1.0
 				emit(Vector2(x + randf_range(-half, half), surface - 0.5),
 					Vector2(dir * randf_range(15.0, 55.0), randf_range(-60.0, -15.0)), randf_range(0.25, 0.6), col, false)
+
+
+## Phase 103: the water step's changes (units gained or lost per tile): where a tile
+## gained what the tile above or beside it lost, pixels fly that way.
+func flow(deltas: Dictionary[Vector2i, int]) -> void:
+	if deltas.is_empty() or _mm == null or layer == null or layer.world == null:
+		return
+	var view := layer.view_tiles().grow(2)
+	var budget := flow_per_step
+	var fresh := layer.water_view_color(false)
+	var salt := layer.water_view_color(true)
+	var w := layer.world.data.width
+	for t: Vector2i in deltas:
+		var gain: int = deltas[t]
+		if gain < flow_min_units:
+			continue
+		if view.size.x > 0 and not _in_view(view, t):
+			continue
+		var v: int = layer.water.get(t, 0)
+		var col: Color = salt if VoxelLayer._salt(v) * 2 > VoxelLayer._fresh(v) + VoxelLayer._salt(v) else fresh
+		var x0 := layer.world.near_player_x(float(t.x * World.TILE))
+		var y0 := float(t.y * World.TILE)
+		# From above: falling pixels across the column.
+		var up := Vector2i(t.x, t.y - 1)
+		var lost_up: int = -deltas.get(up, 0)
+		if lost_up >= flow_min_units:
+			var n := mini(ceili(minf(gain, lost_up) / flow_units_per_pixel), flow_per_tile)
+			for i in n:
+				emit(Vector2(x0 + randf() * World.TILE, y0 - randf() * World.TILE),
+					Vector2(randf_range(-4.0, 4.0), randf_range(flow_fall_speed.x, flow_fall_speed.y)), 3.0, col, false)
+			budget -= n
+		# From the sides: pixels skipping over from the higher tile.
+		for d in [-1, 1]:
+			var s := Vector2i(posmod(t.x + d, w), t.y)
+			var lost: int = -deltas.get(s, 0)
+			if lost < flow_min_units:
+				continue
+			var n := mini(ceili(minf(gain, lost) / flow_units_per_pixel), flow_per_tile)
+			var su := layer.water_units(s)
+			# The top of the water it came from (it's lower now; this is close enough).
+			var top := y0 + World.TILE * (1.0 - clampf(float(su + lost) / VoxelLayer.FULL, 0.1, 1.0))
+			var edge := x0 + (0.0 if d < 0 else float(World.TILE))
+			for i in n:
+				emit(Vector2(edge + d * randf() * 2.0, top + randf() * 2.0),
+					Vector2(-d * randf_range(flow_side_speed.x, flow_side_speed.y), randf_range(-40.0, -8.0)), 1.5, col, false)
+			budget -= n
+		if budget <= 0:
+			return
 
 
 func _in_view(view: Rect2i, t: Vector2i) -> bool:

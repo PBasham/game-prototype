@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 103, flowing pixels
+
+- **Patrick:** misses the old water's pixels cascading as it flowed (not its
+  staircasing). Picked option A over a finer sim.
+- **Decided:** the water step's tile-to-tile moves spawn art-pixel droplets moving the
+  same way (down through falls, skipping sideways along the top), drawn on the GPU. A
+  finer sim (option B) stays the fallback if this doesn't feel right.
+
 ## 2026-11-29: Phase 102b, water lag and sway
 
 - **Patrick:** filling a big area lagged (new with 102); the surface swayed for longer than

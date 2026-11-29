@@ -602,6 +602,14 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 103: flowing pixels
+
+| Change | Where |
+| --- | --- |
+| From the water step | `VoxelLayer.water_step` and `_native_water_step` collect per-tile deltas (`_total`) and call `WaterFx.flow` |
+| The pixels | `WaterFx.flow` (falling, skipping sideways), `flow_*` exports; drawn by `emit` (Phase 102b) |
+| Tests | `test_water_view.gd` `test_flowing_water_makes_pixels`, `test_water_steps_feed_flow_pixels` |
+
 ## Phase 102b: water lag, shorter sway
 
 | Change | Where |

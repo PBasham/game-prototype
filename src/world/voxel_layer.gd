@@ -539,6 +539,11 @@ static func _fill_rows(open: int, amount: int) -> int:
 	return rows
 
 
+## Units of water in a packed amount (fresh and salt together).
+static func _total(v: int) -> int:
+	return _fresh(v) + _salt(v)
+
+
 ## Sets a tile's water (units of each), marking what changed.
 func _set_water(t: Vector2i, fresh: int, salt: int) -> void:
 	fresh = maxi(fresh, 0)
@@ -682,8 +687,12 @@ func water_step() -> void:
 			if water_units(t) < UNIT and _alone(t):
 				_set_water(t, 0, 0)  # a lone drop under a cell dries up
 	_in_wstep = false
+	var deltas: Dictionary[Vector2i, int] = {}
 	for t: Vector2i in _wchanged:
+		deltas[t] = _total(water.get(t, 0)) - _total(_wchanged[t])
 		_water_touched(t, _wchanged[t])
+	if water_fx:
+		water_fx.flow(deltas)
 
 
 ## The active tiles of `set` near the player, bottom row first.
@@ -1406,10 +1415,16 @@ func _native_water_step() -> void:
 	var out: Dictionary = _water_native.call("step", water, tiles, _wactive, at, _tick)
 	var changed: Array = out["changed"]
 	var old: PackedInt64Array = out.get("old", PackedInt64Array())
+	var deltas: Dictionary[Vector2i, int] = {}
 	for i in changed.size():  # woken in C++; repainted here where it shows
 		var t: Vector2i = changed[i]
 		_dirty[_chunk_of(t)] = true
-		_repaint_water(t, old[i] if i < old.size() else -1, water.get(t, 0))
+		var o: int = old[i] if i < old.size() else -1
+		if o >= 0:
+			deltas[t] = _total(water.get(t, 0)) - _total(o)
+		_repaint_water(t, o, water.get(t, 0))
+	if water_fx:
+		water_fx.flow(deltas)
 
 
 ## Starts the step's pass over (a load, tests).

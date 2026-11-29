@@ -157,3 +157,27 @@ func test_ripples_stay_on_the_water() -> void:
 	assert_eq(r.height_at(wall_x, tiles[0].y), 0.0, "nothing beyond the pool's wall")
 	r.disturb(Vector2(spot * World.TILE) + Vector2(4, -40 * World.TILE), 60.0)
 	assert_lte(r.active_count(), 2 * WaterRipples.COLS, "no ripples in the air")
+
+
+func test_flowing_water_makes_pixels() -> void:
+	# Phase 103: water moving from tile to tile shows as flying pixels.
+	var fx := v.water_fx
+	var before := fx.particle_count()
+	var below := spot + Vector2i(0, 1)
+	var beside := spot + Vector2i(1, 0)
+	v.water[below] = 64
+	v.water[beside] = 64
+	var deltas: Dictionary[Vector2i, int] = {spot: -128, below: 64, beside: 64}
+	fx.flow(deltas)
+	assert_gt(fx.particle_count(), before, "pixels for the fall and the spread")
+	var calm: Dictionary[Vector2i, int] = {spot: -2, beside: 2}
+	var n := fx.particle_count()
+	fx.flow(calm)
+	assert_eq(fx.particle_count(), n, "a lake evening out by a couple of units makes none")
+
+
+func test_water_steps_feed_flow_pixels() -> void:
+	v.request_fill(spot, &"water")
+	v.set_physics_process(true)
+	await wait_physics_frames(10)
+	assert_gt(v.water_fx.particle_count(), 0, "falling water made pixels")
