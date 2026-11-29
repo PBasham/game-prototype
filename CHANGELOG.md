@@ -20,6 +20,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Water flows and falls slower and more naturally (it shot across and dropped too fast).
 - Flowing water sheds pixels as it pours and spreads, like the old pixel water.
 - Water looks like the old pixel water again: falling water rushes and breaks into
   droplets, and pools slosh when water pours in or you jump in, then settle.

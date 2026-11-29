@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 104b, slower water, test world cheats
+
+- **Patrick:** the waterfall rig shot water sideways and dropped it far too fast; the test
+  world didn't start with god mode, mana and the rest as promised. Asked for both fixes.
+- **Decided:** water speed default `waterspeed 1 2` (was 4 3): falls about 30 tiles a
+  second, floods spread up to 60. The Water Test World turns on god, infinite mana,
+  peaceful and unlimited reach. Next: wiring (Phase 105), then re-evaluating the water
+  (raw amounts drawn by the GPU, like Terraria, to fix flood lag and the stripes).
+
 ## 2026-11-29: Phase 104, Water Test World
 
 - **Patrick:** wants a debug button for a world made for testing water instead of making

@@ -602,6 +602,13 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 104b: test world cheats, slower water
+
+| Change | Where |
+| --- | --- |
+| Cheats on in the Water Test World | `World._water_test_perks` |
+| Water speed default | `VoxelLayer.water_passes` 1, `water_reach` 2 |
+
 ## Phase 104: Water Test World (dev)
 
 | Change | Where |

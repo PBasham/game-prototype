@@ -732,14 +732,15 @@ churning), droplets falling back in (`drop_push` 2.5), you crossing the surface
 [strength]` pushes it at the cursor. A crest can rise into the tile above, except across
 a 16-tile region's edge.
 
-**Flow (Phase 98, Terraria's rules):** each step runs `water_passes` (4) passes over the
+**Flow (Phase 98, Terraria's rules):** each step runs `water_passes` (1 since Phase 104b;
+it was 4, which shot waterfalls sideways and dropped them far too fast) passes over the
 moving water, bottom row first, alternating left to right and right to left. In a pass,
 each tile:
 - **Too full** (sand or a block came in): the extra goes up, then sideways.
 - **Falls:** as much as the tile below has room for, salt first.
 - **Never up:** a room dug up into rock from under water stays dry.
 - **Evens out sideways, Terraria's way:** if it can't fall, it and the open tiles beside
-  it, up to `water_reach` (3) each side, all take the average at once (a tile that can't
+  it, up to `water_reach` (2 since Phase 104b, was 3) each side, all take the average at once (a tile that can't
   hold it keeps what fits; leftover units stay with the tiles that had the most). Tiles
   within a unit of each other count as level. So a flood front moves up to
   `water_reach` tiles a pass (`water_passes` x `water_reach` x 30 a second), and

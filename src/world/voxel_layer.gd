@@ -36,8 +36,8 @@ const FULL := 256
 ## Phase 98, Terraria's flow: passes over the moving water each step. Each pass a tile
 ## falls, then evens out with up to `water_reach` tiles each side, so a flood front moves
 ## up to that many tiles a pass. More passes = faster floods and flatter water.
-@export_range(1, 8) var water_passes := 4
-@export_range(1, 3) var water_reach := 3
+@export_range(1, 8) var water_passes := 1
+@export_range(1, 3) var water_reach := 2
 ## Resting water in a row is evened out exactly up to this many tiles at once (Phase 97b).
 @export var settle_max_run := 512
 ## Turn tiles full of resting sand back into sand blocks (cheaper for huge piles, but

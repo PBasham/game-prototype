@@ -187,6 +187,7 @@ func _ready() -> void:
 		tags.world = self
 		tags.labels = (generator as WaterTestGenerator).labels
 		add_child(tags)
+		_water_test_perks.call_deferred()
 	if not info.temporary and not info.path.is_empty():
 		data.saved = WorldSave.load_chunks(info.path, blocks, walls, objects)
 		_load_mark("read the save's chunks")
@@ -587,6 +588,19 @@ func save() -> Error:
 	else:
 		EventBus.debug_message.emit("World saved")
 	return err
+
+
+## Phase 104b: the Water Test World starts with the dev cheats on: no damage, infinite
+## mana, no enemies, unlimited reach (each still toggles from the console).
+func _water_test_perks() -> void:
+	if player:
+		player.invincible = true
+		player.infinite_mana = true
+		player.mana = player.max_mana
+	if spawner:
+		spawner.peaceful = true
+	if item_user:
+		item_user.infinite_reach = true
 
 
 ## Debug (F6): rebuilds the generator from data/worldgen/forest.tres as saved on disk and

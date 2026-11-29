@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 104b: slower water, test world cheats (branch phase-104b-test-world-perks)**
+- [ ] Water Test World: you start with no damage, infinite mana, no enemies, unlimited reach.
+- [ ] Waterfall rig: the jet arcs and falls instead of shooting across. Try `waterspeed 1 1` and `2 2` too if it's off.
+
 **Phase 104: Water Test World (branch phase-104-water-test-world)**
 - [ ] Main menu (debug build): Water Test World. Eight labeled rigs; glass plugs.
 - [ ] Mine each plug and watch: sideways flood, down through caves, waterfall, terraces, salt under fresh, ocean caves, the big flood (F3 for FPS).

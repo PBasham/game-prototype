@@ -584,7 +584,8 @@ A dev-only world for testing water (`WaterTestGenerator`, `water_test_generator.
 kind `water_test`, TINY size 1024 x 512, never saved). Start it from the main menu's
 **Water Test World** button (debug builds), console `watertest [seed]` (same seed, same
 world; none = random) or `-- --world=water_test --size=tiny`. The seed shows in F3's
-world line. You arrive with the dev character.
+world line. You arrive with the dev character and the dev cheats on (Phase 104b: no damage,
+infinite mana, no enemies, unlimited reach; `World._water_test_perks`).
 
 Flat ground at row 200 (`ground`), and eight rigs left to right, each with a label over
 it (`WaterTestLabels`) and sealed by **glass plugs**: mine a plug to start a rig, or
