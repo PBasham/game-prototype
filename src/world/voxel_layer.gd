@@ -318,8 +318,11 @@ func solid_at(p: Vector2) -> bool:
 func liquid_at(p: Vector2) -> bool:
 	var c := Vector2i(floori(p.x / CELL_PX), floori(p.y / CELL_PX))
 	var t := _tile_of(c)
-	if not water.has(t):
+	var v: int = water.get(t, 0)
+	if v == 0:
 		return false
+	if _fresh(v) + _salt(v) >= FULL:
+		return true  # a full tile: the common case, and called a lot (sea plants, swimming)
 	var s := _water_shape(t)
 	var ax := floori(p.x * 2.0) - floori(p.x / TILE) * TILE * 2  # art pixel in the tile
 	var ay := floori(p.y * 2.0) - floori(p.y / TILE) * TILE * 2
@@ -495,9 +498,14 @@ func _water_shape(t: Vector2i) -> PackedInt32Array:
 	return PackedInt32Array([1, _fill_rows(open, a), _fill_rows(open, _salt(v)), 0, 16])
 
 
-## True when a tile's water is pouring down (not full, room below).
+## True when a tile's water is drawn pouring down: not full, and at least two cells of
+## room below (Phase 97f: a nearly full tile below doesn't turn a few drops above it into
+## a tall column that flickers on a lake's surface).
 func _pours(t: Vector2i) -> bool:
-	return water.has(t) and _falls(t) and water_units(t) < capacity(t)
+	if not water.has(t) or water_units(t) >= capacity(t):
+		return false
+	var below := Vector2i(t.x, t.y + 1)
+	return below.y < world.data.height and capacity(below) - water_units(below) >= 2 * UNIT
 
 
 ## The art rows `amount` fills from the bottom through a tile's open cells (whole rows: a

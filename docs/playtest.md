@@ -358,6 +358,11 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 97f: kelp FPS, surface flicker (branch phase-97f-water-fixes)**
+- [ ] Standing among kelp on the sea floor: FPS stays up.
+- [ ] Lake surfaces: no tall flickering columns.
+- [ ] F3 FPS line also shows physics time.
+
 **Phase 97e: water drawn like Terraria (branch phase-97e-water-gpu)**
 - [ ] Fly fast into, across and down through the ocean: water is always there, no dark patches, no lag from it.
 - [ ] Lakes, waterfalls, buckets look as before (flat rows, sheets, surface line), minus the grain.

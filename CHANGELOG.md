@@ -29,6 +29,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- Low FPS among kelp on the sea floor, and flickering bits on lake surfaces.
 - Lag when swimming into the ocean or when a big lake evens out; water no longer pops
   in late when you move fast.
 - Ponds and lakes near places you changed could be missing after reloading a world

@@ -80,7 +80,8 @@ func _process(delta: float) -> void:
 
 func _build_text() -> String:
 	var lines := PackedStringArray()
-	lines.append("FPS %d  (%.1f ms)" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+	lines.append("FPS %d  (%.1f ms, physics %.1f ms)" % [Engine.get_frames_per_second(),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 	lines.append("draw calls %d  nodes %d" % [
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT),

@@ -2,6 +2,18 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 97f, kelp FPS and surface flicker; plan for 98 and 99
+
+- **Patrick (97e):** 16 to 30 FPS among kelp; lake surfaces still jitter; lights lag
+  behind their items. Asked for real research into Terraria and Starbound water, and
+  agreed to switch to Terraria's flow (98) and a two-layer lighting rework (99).
+- **Claude:** kelp asks "underwater?" every frame and 97b made that slow (full tiles
+  answer at once now). A few drops on a nearly full tile were drawn as tall falling
+  columns (pouring now needs two cells of room below). Research: Terraria falls first,
+  then averages over up to 3 tiles each side, no momentum, tiny amounts vanish, settled
+  tiles drop off a capped update list; Starbound adds pressure and endless ocean
+  backgrounds.
+
 ## 2026-11-29: Phase 97e, water drawn like Terraria
 
 - **Patrick:** why pre-draw water at all if Terraria doesn't? Switch to the better way;

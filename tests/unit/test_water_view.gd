@@ -62,3 +62,20 @@ func test_rock_beside_water_gets_a_fringe() -> void:
 	var d := _data(spot + Vector2i(1, 0))
 	assert_eq(d[0].r8 & 3, 3, "rock edge kind")
 	assert_ne(d[1].r8 | (d[1].g8 << 8), 0, "filled beside the water on its left")
+
+
+## A few units above a nearly full tile rest on it; they aren't drawn as a tall falling
+## column (Phase 97f: those flickered on lake surfaces).
+func test_drops_on_a_nearly_full_tile_dont_draw_as_a_column() -> void:
+	var stone := w.blocks.index_of(&"stone")
+	w.request_set_block(spot + Vector2i(0, 1), stone)
+	v._set_water(spot, VoxelLayer.FULL - 6, 0)
+	v._set_water(spot + Vector2i(0, -1), 10, 0)
+	v._flush_paint()
+	assert_ne(_data(spot + Vector2i(0, -1))[0].r8 & 3, 2, "not a pouring column")
+
+
+func test_liquid_at_a_full_tile() -> void:
+	v.request_fill(spot, &"water")
+	assert_true(v.liquid_at(Vector2(spot * World.TILE) + Vector2(4, 4)))
+	assert_false(v.liquid_at(Vector2((spot + Vector2i(0, -3)) * World.TILE) + Vector2(4, 4)))
