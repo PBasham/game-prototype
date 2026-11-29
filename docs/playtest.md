@@ -358,6 +358,16 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 97b: level water, new look (branch phase-97b-water-level)**
+- [ ] Lakes and pools end dead flat, even very wide ones; no slant after big digging.
+- [ ] A long tunnel off a lake or the ocean fills right to its ceiling (no notches along the top).
+- [ ] A bucket on flat ground: one even thin layer, no dashes.
+- [ ] Waterfalls: a thin stream from a small leak, a solid sheet from a wide one (no checkerboard or dots).
+- [ ] No lighter squares inside pools or along their floors.
+- [ ] The ocean (and salt water) is a lighter blue green; salt poured into a pond shows as a band at the bottom.
+- [ ] Make a new world, dig near a pond and the ocean, save, quit, reload: the pond and the ocean are still full.
+- [ ] Too grainy or too flat? `water_grain` on VoxelLayer (0 to 1).
+
 **Phase 97: water rework (branch phase-97-water-rework)**
 - [ ] Dig a long tunnel off the bottom of a lake: the water rushes in as a body, then settles flat.
 - [ ] A bucket of water on flat ground spreads into a thin layer; a few drops gather into a puddle, not specks everywhere.

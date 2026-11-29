@@ -602,6 +602,17 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 97b: level water, Terraria-style drawing
+
+| Change | Where |
+| --- | --- |
+| Evening out | `VoxelLayer._settle_runs`, `_rests`, `settle_max_run`; C++ `WaterStep::settle_runs`, `rests` |
+| Thin water | `_edge_flow` (no spreading onto dry ground thinner than a cell), C++ `edge_flow` |
+| Drawing | `_water_shape` (kind, rows, salt rows, x0, x1), `_fill_rows`, `_pours`, `_surface_row`, `_water_cells`, `_paint_water`, `water_grain`; `liquid_at` uses the shape; the fringe beside resting water stops at its surface |
+| Chunk water marks | `WorldSave.META_CHUNK_WATER`, `World._chunk_water_to_dict` (save) and `_ready` (load); `WorldData._take_saved` queues saved chunks with marks for the water layer |
+| Salt color | `data/voxels/salt_water.tres` |
+| Tests | `test_native_water.gd` (`test_a_wide_lake_ends_flat`, `test_a_long_tunnel_fills_to_the_ceiling`), `test_chunk_water_marks.gd` |
+
 ## Phase 97: water as an amount per tile
 
 | Change | Where |

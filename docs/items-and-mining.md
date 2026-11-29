@@ -667,9 +667,15 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
 ## Water (Phase 97)
 
 Water works like Terraria: each tile holds an **amount** (`VoxelLayer.water`, 16 units a
-cell, 256 a full tile; fresh and salt kept apart), drawn as 4x4 cells like before: the
-amount rounded to cells, filled from the bottom row up, the middle columns first, with a
-lighter surface row. Water pouring off an edge is drawn as a thin stream.
+cell, 256 a full tile; fresh and salt kept apart).
+
+**Drawing (Phase 97b, Terraria style):** a unit is one art pixel of the tile's 16x16.
+Resting water fills whole art rows from the bottom up (through the open cells), so
+neighbors at the same level draw one flat surface; level neighbors a unit apart draw at
+the higher one. A lighter line marks the surface. Pouring water (room below) is a column
+as wide as its amount, reaching over to any water beside it, so a wide fall is one sheet.
+Salt fills the bottom rows in its own color (`data/voxels/salt_water.tres`, blue green).
+`water_grain` (0.25) is how much each cell varies in shade; 0 is a flat color.
 
 Each step, for every moving tile (bottom row first):
 - **Too full** (sand or a block came in): the extra goes up, then sideways.
@@ -678,16 +684,23 @@ Each step, for every moving tile (bottom row first):
 - **Sideways, as a body (the pipe model):** each edge between two tiles keeps a flow
   that grows by `water_push` (0.6) times the difference in water each step and keeps
   `water_momentum` (0.9) of itself. All flows are worked out from the same amounts, then
-  moved, so water rushes into a tunnel together, sloshes a little and settles flat
-  (tiles within `water_level_units` (2) count as level). Lower `water_momentum` for less
-  slosh, raise `water_push` for faster floods (0.9 max).
-- **Thin water** (under a cell) doesn't spread on flat ground; it runs into a bigger
-  neighbor, so leftover drops gather into puddles. A lone drop dries up when it settles.
+  moved, so water rushes into a tunnel together, sloshes a little and settles. Lower
+  `water_momentum` for less slosh, raise `water_push` for faster floods (0.9 max).
+- **Evening out (Phase 97b):** a row of resting water side by side (whole open tiles, not
+  falling, not flowing) is evened out exactly, up to `settle_max_run` (512) tiles at
+  once, so tiny differences between neighbors (`water_level_units` 2 count as level for
+  the flow) can't add up into a slope across a wide lake or along a tunnel.
+- **Thin water** doesn't spread onto dry flat ground thinner than a cell (it does off an
+  edge), so a bucket on flat ground becomes an even layer and then stops. Drops under a
+  cell run into a bigger neighbor; a lone drop dries up when it settles.
 - **Salt under fresh:** salt water sinks through fresh (`salt_sink_units` 16 a step
   swap places), so a bit of sea water poured into a pond sits at the bottom instead of
   turning the pond salty. Fresh water is never turned into salt or salt into fresh.
 - **The sea is endless:** tiles where the generator put sea water refill to full
-  (`ocean_endless`, on). Lakes and ponds are finite.
+  (`ocean_endless`, on). Lakes and ponds are finite. Saves keep the generator's water
+  marks of changed chunks (meta `chunk_water`, Phase 97b), so the sea stays endless and
+  ponds whose water was never loaded come back after a reload. Worlds saved before 97b
+  have no marks for their changed chunks: ponds there may be missing.
 - **Sleep:** a tile that hasn't moved for `water_sleep_steps` (20) stops being stepped
   until something next to it changes. A level lake costs nothing.
 - **Counting:** `count_in(tile, &"water")` is the fresh amount rounded to cells, so

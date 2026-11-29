@@ -124,6 +124,8 @@ func _take_saved(c: Vector2i) -> bool:
 		return false
 	saved.erase(c)
 	_chunks[c] = chunk
+	if not chunk.water.is_empty():
+		fresh_water.append(chunk)  # Phase 97b: its ponds and sea come back if never imported
 	return true
 
 

@@ -60,6 +60,7 @@ private:
 	double budget_ms = 5.0;
 	double push = 0.6;
 	double momentum = 0.9;
+	int settle_max_run = 512;
 
 	Callable kind_fn;
 	std::unordered_map<int64_t, int> kinds;
@@ -92,6 +93,9 @@ private:
 	void edge_flow(const Vector2i &a, const Vector2i &b, std::vector<std::pair<Vector2i, double>> &edges,
 			std::unordered_set<int64_t> &in_edges);
 	void flow_sideways(const std::vector<Vector2i> &done, std::unordered_set<int64_t> &moving);
+	double flow_of(const Vector2i &t) const;
+	bool rests(const Vector2i &t);
+	void settle_runs(const std::vector<Vector2i> &done, std::unordered_set<int64_t> &moving);
 	static bool in_shape(int s, double x, double y);
 };
 

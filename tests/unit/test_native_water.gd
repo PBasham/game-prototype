@@ -92,7 +92,7 @@ func test_water_levels_flat() -> void:
 				h += v.water_units(floor_tile + Vector2i(x, -y))
 			lo = mini(lo, h)
 			hi = maxi(hi, h)
-		assert_lte(hi - lo, VoxelLayer.UNIT, "flat to a cell (native %s): %d..%d" % [native, lo, hi])
+		assert_lte(hi - lo, 1, "flat to a unit (native %s): %d..%d" % [native, lo, hi])
 
 
 ## The Terraria case: a tunnel dug sideways from under water fills all the way in; a room
@@ -189,7 +189,7 @@ func test_every_tile_gets_a_turn_on_a_tiny_budget() -> void:
 		assert_lt(v.water_units(drop), VoxelLayer.FULL, "the top tile moved (native %s)" % native)
 
 
-## Water on a ledge pours off the edge and lands below; a lone drop left behind dries up.
+## Water on a ledge pours off the edge and lands below; a small puddle may stay behind.
 func test_water_falls_off_a_ledge() -> void:
 	for native in _backends():
 		_reset(native)
@@ -199,9 +199,8 @@ func test_water_falls_off_a_ledge() -> void:
 		v.request_fill(floor_tile + Vector2i(0, -7), &"water")
 		v.request_fill(floor_tile + Vector2i(1, -7), &"water")
 		_steps(200)
-		assert_eq(_units(0, 9, 7, 14), 0, "nothing left on the ledge (native %s)" % native)
-		assert_gte(_units(0, 9, 1, 5), 2 * VoxelLayer.FULL - VoxelLayer.UNIT,
-			"it landed below; a lone drop may dry up (native %s)" % native)
+		assert_lte(_units(0, 9, 7, 14), 4 * VoxelLayer.UNIT, "at most a small puddle left on the ledge (native %s)" % native)
+		assert_eq(_units(0, 9, 1, 14), 2 * VoxelLayer.FULL, "nothing lost (native %s)" % native)
 
 
 ## Saves from before Phase 97 kept water as cells: they load as amounts.
@@ -238,3 +237,50 @@ func test_both_steps_agree() -> void:
 			diff += 1
 	assert_eq(diff, 0, "tiles that differ")
 	assert_eq(results[0].size(), results[1].size(), "same wet tiles")
+
+
+## A wide basin: water poured at one end spreads and ends dead flat (small differences
+## between neighbors mustn't add up into a slope, Phase 97b).
+func test_a_wide_lake_ends_flat() -> void:
+	for native in _backends():
+		_reset(native)
+		for x in range(-1, 81):
+			w.request_set_block(floor_tile + Vector2i(x, 0), stone)
+		for y in range(1, 6):
+			w.request_set_block(floor_tile + Vector2i(-1, -y), stone)
+			w.request_set_block(floor_tile + Vector2i(80, -y), stone)
+		for y in range(1, 4):
+			for x in 10:
+				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		_steps(900)
+		var lo := 1 << 30
+		var hi := 0
+		for x in 80:
+			var u := v.water_units(floor_tile + Vector2i(x, -1))
+			lo = mini(lo, u)
+			hi = maxi(hi, u)
+		assert_eq(_units(0, 79, 1, 4), 30 * VoxelLayer.FULL, "nothing lost (native %s)" % native)
+		assert_lte(hi - lo, 1, "flat across 80 tiles (native %s): %d..%d" % [native, lo, hi])
+
+
+## A long tunnel off a lake fills right up to its ceiling (no slope along it).
+func test_a_long_tunnel_fills_to_the_ceiling() -> void:
+	for native in _backends():
+		_reset(native)
+		for x in range(-1, 52):
+			w.request_set_block(floor_tile + Vector2i(x, 0), stone)
+		for y in range(1, 13):
+			w.request_set_block(floor_tile + Vector2i(-1, -y), stone)
+			w.request_set_block(floor_tile + Vector2i(10, -y), stone)
+		for x in range(10, 52):
+			w.request_set_block(floor_tile + Vector2i(x, -2), stone)
+		w.request_set_block(floor_tile + Vector2i(51, -1), stone)
+		for y in range(1, 11):
+			for x in 10:
+				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		_steps(5)
+		w.request_set_block(floor_tile + Vector2i(10, -1), WorldData.AIR)
+		_steps(900)
+		for x in range(10, 51):
+			assert_gte(v.water_units(floor_tile + Vector2i(x, -1)), VoxelLayer.FULL - 2,
+				"the tunnel is full at x %d (native %s)" % [x, native])

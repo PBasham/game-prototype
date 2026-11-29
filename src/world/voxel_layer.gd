@@ -40,6 +40,8 @@ const FULL := 256
 ## water rushes into a tunnel as a body, sloshes a little and settles flat.
 @export_range(0.0, 0.9) var water_push := 0.6
 @export_range(0.0, 1.0) var water_momentum := 0.9
+## Resting water in a row is evened out exactly up to this many tiles at once (Phase 97b).
+@export var settle_max_run := 512
 ## Turn tiles full of resting sand back into sand blocks (cheaper for huge piles, but
 ## the terrain shader rounds their edges inside a loose pile, so it's off for now).
 @export var solidify_piles := false
@@ -55,6 +57,8 @@ const FULL := 256
 @export var water_fringe := 3
 ## Water cells' opacity.
 @export_range(0.0, 1.0) var water_alpha := 0.72
+## How much each cell of water varies in shade (0 flat color, 1 the old cell look).
+@export_range(0.0, 1.0) var water_grain := 0.25
 ## Generated water nothing has touched (a pristine chunk) is dropped from memory this far
 ## from the player (tiles, either axis) and put back from the generator within
 ## water_load_tiles. It isn't saved either: the generator makes it again.
@@ -299,13 +303,20 @@ func solid_at(p: Vector2) -> bool:
 	return m != null and m.is_solid()
 
 
-## True when water is at this world point (inside the cells its tile's water fills).
+## True when water is at this world point (where its tile's water is drawn).
 func liquid_at(p: Vector2) -> bool:
 	var c := Vector2i(floori(p.x / CELL_PX), floori(p.y / CELL_PX))
 	var t := _tile_of(c)
 	if not water.has(t):
 		return false
-	return (_water_layout(t)[0] >> ((c.y & 3) * N + (c.x & 3))) & 1 == 1
+	var s := _water_shape(t)
+	var ax := floori(p.x * 2.0) - floori(p.x / TILE) * TILE * 2  # art pixel in the tile
+	var ay := floori(p.y * 2.0) - floori(p.y / TILE) * TILE * 2
+	if (open_mask(t) >> ((ay / 4) * N + ax / 4)) & 1 == 0:
+		return false
+	if s[0] == 2:
+		return ax >= s[3] and ax < s[4]
+	return (s[1] >> ay) & 1 == 1
 
 
 ## Cells of water of a kind (`water` or `salt_water`) in a box of tiles.
@@ -444,44 +455,87 @@ func water_units(t: Vector2i) -> int:
 	return _fresh(v) + _salt(v)
 
 
-## Which cells a tile's water fills, [water mask, salt mask]: its amount rounded to cells,
-## from the bottom row up, the middle columns first. Water pouring through (room below)
-## is drawn as a thin stream down the middle instead. Salt takes the lowest cells.
-const _COLS := [1, 2, 0, 3]
-
-
-func _water_layout(t: Vector2i) -> Array[int]:
+## How a tile's water is drawn (Phase 97b, Terraria style), in the tile's 16x16 art pixels
+## (a unit is an art pixel): [kind, rows, salt rows, x0, x1]. Kind 1, resting: the art rows
+## it fills (bit = row, 0 the top), whole rows from the bottom up through the open cells,
+## so neighbors at the same level draw one flat surface. Kind 2, pouring (room below): a
+## column x0..x1 the whole height, as wide as there is water, reaching over to any water
+## beside it (a wide fall is a sheet). Salt rows: the bottom rows its salt fills. Kind 0: none.
+func _water_shape(t: Vector2i) -> PackedInt32Array:
 	var v: int = water.get(t, 0)
-	var n := roundi((_fresh(v) + _salt(v)) / float(UNIT))
-	if n <= 0:
-		n = 1 if _fresh(v) + _salt(v) > 0 else 0
-	var ns := mini(roundi(_salt(v) / float(UNIT)), n)
+	var a := _fresh(v) + _salt(v)
+	if a <= 0:
+		return PackedInt32Array([0, 0, 0, 0, 0])
 	var open := open_mask(t)
-	var order: Array[int] = []
-	var below := Vector2i(t.x, t.y + 1)
-	var falling := n < _bits(open) and below.y < world.data.height \
-		and water_units(below) < capacity(below)
-	if falling:
-		for lx: int in _COLS:
-			for ly in range(N - 1, -1, -1):
-				order.append(ly * N + lx)
-	else:
-		for ly in range(N - 1, -1, -1):
-			for lx: int in _COLS:
-				order.append(ly * N + lx)
-	var mask := 0
-	var salt := 0
-	var k := 0
-	for i in order:
-		if k >= n:
-			break
-		if (open >> i) & 1 == 0:
+	if _pours(t):
+		var w := clampi(roundi(a / 16.0), 2, 16)
+		var x0 := (16 - w) / 2
+		var x1 := x0 + w
+		if water.has(Vector2i(world.data.wrap_x(t.x - 1), t.y)):
+			x0 = 0  # water beside it: one sheet
+		if water.has(Vector2i(world.data.wrap_x(t.x + 1), t.y)):
+			x1 = 16
+		return PackedInt32Array([2, 0xFFFF, 0xFFFF if _salt(v) * 2 > a else 0, x0, x1])
+	# Level neighbors differ by a unit at most (settled rows): draw them at the higher one,
+	# so a unit's difference never shows as a step in the surface.
+	for n: Vector2i in [Vector2i(world.data.wrap_x(t.x - 1), t.y), Vector2i(world.data.wrap_x(t.x + 1), t.y)]:
+		var na := water_units(n)
+		if na == a + 1 and not _pours(n):
+			a = na
+	return PackedInt32Array([1, _fill_rows(open, a), _fill_rows(open, _salt(v)), 0, 16])
+
+
+## True when art row `row` of resting water is its surface in cell column `lx`: filled,
+## nothing filled above it, and open air there.
+func _surface_row(t: Vector2i, s: PackedInt32Array, up: PackedInt32Array, open: int, lx: int, row: int) -> bool:
+	if (s[1] >> row) & 1 == 0:
+		return false
+	if row > 0:
+		if (s[1] >> (row - 1)) & 1 == 1:
+			return false
+		return (open >> (((row - 1) / 4) * N + lx)) & 1 == 1
+	if (up[0] == 1 and (up[1] >> 15) & 1 == 1) or up[0] == 2:
+		return false
+	return not _terrain_blocks(Vector2i(t.x * N + lx, t.y * N - 1))
+
+
+## True when a tile's water is pouring down (not full, room below).
+func _pours(t: Vector2i) -> bool:
+	return water.has(t) and _falls(t) and water_units(t) < capacity(t)
+
+
+## The art rows `amount` fills from the bottom through a tile's open cells (whole rows: a
+## row is filled when at least half its open pixels' worth is left).
+static func _fill_rows(open: int, amount: int) -> int:
+	var rows := 0
+	var left := amount
+	for row in range(15, -1, -1):
+		var cells := (open >> ((row / 4) * N)) & 15
+		var px := 4 * _bits(cells)
+		if px == 0:
 			continue
-		mask |= 1 << i
-		if k < ns:
-			salt |= 1 << i
-		k += 1
-	return [mask, salt]
+		if left * 2 < px:
+			break
+		rows |= 1 << row
+		left -= px
+	return rows
+
+
+## Which cells a tile's water touches (bit = ly * 4 + lx), for edges and the fringe.
+func _water_cells(t: Vector2i) -> int:
+	var s := _water_shape(t)
+	var mask := 0
+	for i in CELLS:
+		var lx := i % N
+		var ly := i / N
+		var hit := false
+		if s[0] == 2:
+			hit = lx * 4 + 4 > s[3] and lx * 4 < s[4]
+		elif s[0] == 1:
+			hit = (s[1] >> (ly * 4)) & 15 != 0
+		if hit:
+			mask |= 1 << i
+	return mask & open_mask(t)
 
 
 ## Sets a tile's water (units of each), marking what changed.
@@ -508,6 +562,8 @@ func _water_touched(t: Vector2i) -> void:
 	_paint[t] = true
 	_paint[Vector2i(t.x, t.y + 1)] = true
 	_paint[Vector2i(t.x, t.y - 1)] = true
+	_paint[Vector2i(world.data.wrap_x(t.x - 1), t.y)] = true  # a fall joins its neighbors
+	_paint[Vector2i(world.data.wrap_x(t.x + 1), t.y)] = true
 
 
 func _wake_water(t: Vector2i) -> void:
@@ -725,7 +781,82 @@ func _flow_sideways(done: Array[Vector2i]) -> Dictionary:
 			_add_water(dst, move - ms, ms)
 			moving[a] = true
 			moving[b] = true
+	_settle_runs(done, moving)
 	return moving
+
+
+## A row of resting water tiles side by side (none of them flowing) is evened out exactly,
+## so small differences can't add up into a slope across a wide lake or a long tunnel.
+func _settle_runs(done: Array[Vector2i], moving: Dictionary) -> void:
+	var seen: Dictionary[Vector2i, bool] = {}
+	for t in done:
+		if seen.has(t) or not _rests(t):
+			continue
+		var run: Array[Vector2i] = [t]
+		seen[t] = true
+		var x := t.x
+		while run.size() < settle_max_run:
+			var n := Vector2i(world.data.wrap_x(x - 1), t.y)
+			if seen.has(n) or not _rests(n) or absi(water_units(n) - water_units(Vector2i(world.data.wrap_x(n.x + 1), t.y))) > UNIT:
+				break
+			run.push_front(n)
+			seen[n] = true
+			x -= 1
+		x = t.x
+		while run.size() < settle_max_run:
+			var n := Vector2i(world.data.wrap_x(x + 1), t.y)
+			if seen.has(n) or not _rests(n) or absi(water_units(n) - water_units(Vector2i(world.data.wrap_x(n.x - 1), t.y))) > UNIT:
+				break
+			run.push_back(n)
+			seen[n] = true
+			x += 1
+		if run.size() < 2:
+			continue
+		var lo := 1 << 30
+		var hi := 0
+		var total := 0
+		var salt := 0
+		for n in run:
+			var u := water_units(n)
+			lo = mini(lo, u)
+			hi = maxi(hi, u)
+			total += u
+			salt += _salt(water[n])
+		if hi - lo <= 1:
+			continue
+		var count := run.size()
+		var base := total / count
+		var extra := total % count
+		var targets: Array[int] = []
+		var salts: Array[int] = []
+		var salt_left := salt
+		for i in count:
+			var tu := base + (1 if i < extra else 0)
+			targets.append(tu)
+			var si := (tu * salt) / total
+			salts.append(si)
+			salt_left -= si
+		for i in count:
+			if salt_left <= 0:
+				break
+			if salts[i] < targets[i]:
+				salts[i] += 1
+				salt_left -= 1
+		for i in count:
+			var n := run[i]
+			_hflow.erase(n)
+			var v: int = water[n]
+			if _salt(v) != salts[i] or _fresh(v) != targets[i] - salts[i]:
+				_set_water(n, targets[i] - salts[i], salts[i])
+				moving[n] = true
+
+
+## True for water at rest for evening out: in a whole open tile, not falling, and not
+## flowing on either edge.
+func _rests(t: Vector2i) -> bool:
+	if not water.has(t) or capacity(t) != FULL or _falls(t):
+		return false
+	return absf(_hflow.get(t, 0.0)) < 4.0 and absf(_hflow.get(Vector2i(world.data.wrap_x(t.x - 1), t.y), 0.0)) < 4.0
 
 
 ## True if no water touches `t` from the sides.
@@ -749,8 +880,8 @@ func _edge_flow(a: Vector2i, b: Vector2i, edges: Dictionary[Vector2i, float]) ->
 	if na == 0 and nb == 0:
 		_hflow.erase(a)
 		return
-	# Thin water (under a cell) doesn't spread out on flat ground, only off an edge.
-	if (na > nb and na < UNIT and not _falls(b)) or (nb > na and nb < UNIT and not _falls(a)):
+	# Thin water doesn't spread onto dry flat ground thinner than a cell (only off an edge).
+	if (nb == 0 and na < 2 * UNIT and not _falls(b)) or (na == 0 and nb < 2 * UNIT and not _falls(a)):
 		_hflow.erase(a)
 		return
 	var fl: float = _hflow.get(a, 0.0) * water_momentum + water_push * (na - nb)
@@ -1169,7 +1300,7 @@ func _native_water_step() -> void:
 		"width_tiles": world.data.width, "height_tiles": world.data.height, "unit": UNIT,
 		"sleep_steps": water_sleep_steps, "level_units": water_level_units, "ocean_endless": ocean_endless,
 		"salt_sink_units": salt_sink_units, "sim_radius_tiles": sim_radius_tiles, "step_budget_ms": step_budget_ms,
-		"push": water_push, "momentum": water_momentum,
+		"push": water_push, "momentum": water_momentum, "settle_max_run": settle_max_run,
 	})
 	var at := Vector2i(0, -(1 << 30))
 	if world.player:
@@ -1180,6 +1311,8 @@ func _native_water_step() -> void:
 		_paint[t] = true
 		_paint[Vector2i(t.x, t.y + 1)] = true
 		_paint[Vector2i(t.x, t.y - 1)] = true
+		_paint[Vector2i(world.data.wrap_x(t.x - 1), t.y)] = true
+		_paint[Vector2i(world.data.wrap_x(t.x + 1), t.y)] = true
 
 
 ## Starts the step's pass over (a load, tests).
@@ -1724,7 +1857,8 @@ func _fringe_rects(t: Vector2i) -> Array:
 		var n := Vector2i(world.data.wrap_x(t.x + d.x), t.y + d.y)
 		if not water.has(n):
 			continue
-		var lay := _water_layout(n)
+		var lay := _water_cells(n)
+		var nshape := _water_shape(n)
 		var salty := _salt(water[n]) * 2 > _fresh(water[n]) + _salt(water[n])
 		var col := _palettes[code_of(&"salt_water" if salty else &"water") - 1][8]
 		col.a = water_alpha
@@ -1750,8 +1884,15 @@ func _fringe_rects(t: Vector2i) -> Array:
 					their = k
 					ours = Vector2i(t.x * N + k, t.y * N + N - 1)
 					r = Rect2i(k * cp, size - f, cp, f)
-			if (lay[0] >> their) & 1 == 0 or not _terrain_blocks(ours):
+			if (lay >> their) & 1 == 0 or not _terrain_blocks(ours):
 				continue
+			if (d == Vector2i.LEFT or d == Vector2i.RIGHT) and nshape[0] == 1:
+				# Beside resting water only as high as its surface (no bumps at the shore).
+				var rows: int = (nshape[1] >> (k * 4)) & 15
+				var top := 0
+				while top < 4 and (rows >> top) & 1 == 0:
+					top += 1
+				r = Rect2i(r.position.x, k * cp + top, r.size.x, cp - top)
 			out.append([r, col])
 	return out
 
@@ -1810,38 +1951,54 @@ func _paint_tile(img: Image, t: Vector2i, at: Vector2i) -> void:
 				img.set_pixel(o.x + px, o.y + py, Color(c.r * cell_shade, c.g * cell_shade, c.b * cell_shade, c.a))
 
 
-## Paints a tile's water as cells (Phase 97): the cells its amount fills, salt at the
-## bottom, a lighter top row where open air is above, each cell its own shade like the
-## cell water was. True when it painted the whole tile (deep water: one fill).
+## Paints a tile's water (Phase 97b): flat rows from the bottom, salt at the bottom in its
+## own color, a lighter line on top where open air is above, and a faint grain per cell.
+## True when it painted the whole tile.
 func _paint_water(img: Image, t: Vector2i, at: Vector2i, alone: bool) -> bool:
-	var size := TILE * 2
-	var cp := CELL_PX * 2
-	var v: int = water[t]
 	var fresh_i := code_of(&"water") - 1
 	var salt_i := code_of(&"salt_water") - 1
-	var lay := _water_layout(t)
+	var s := _water_shape(t)
 	var open := open_mask(t)
-	# Deep water (full, more full water above): one fill, no surface.
-	if alone and lay[0] == 0xFFFF and open == 0xFFFF and water_units(Vector2i(t.x, t.y - 1)) >= FULL:
-		var col := _palettes[salt_i if _salt(v) * 2 > _fresh(v) + _salt(v) else fresh_i][8]
-		col.a = water_alpha
-		img.fill_rect(Rect2i(at, Vector2i(size, size)), col)
-		return true
-	var above_lay := _water_layout(Vector2i(t.x, t.y - 1))[0] if water.has(Vector2i(t.x, t.y - 1)) else 0
+	var above := Vector2i(t.x, t.y - 1)
+	var up := _water_shape(above) if water.has(above) else PackedInt32Array([0, 0, 0, 0, 0])
 	for i in CELLS:
-		if (lay[0] >> i) & 1 == 0:
+		if (open >> i) & 1 == 0:
 			continue
 		var lx := i % N
 		var ly := i / N
+		# This cell's filled art rows and columns.
+		var rows := (s[1] >> (ly * 4)) & 15
+		var px0 := lx * 4
+		var px1 := lx * 4 + 4
+		if s[0] == 2:
+			px0 = maxi(px0, s[3])
+			px1 = mini(px1, s[4])
+		if rows == 0 or px1 <= px0:
+			continue
+		var salty := (s[2] >> (ly * 4)) & 15
 		var shade := ((t.x * N + lx) * 7 + (t.y * N + ly) * 13) & 15
-		var col := _palettes[salt_i if (lay[1] >> i) & 1 == 1 else fresh_i][shade]
-		col.a = water_alpha
-		var up_water := (lay[0] >> (i - N)) & 1 == 1 if ly > 0 else (above_lay >> (12 + lx)) & 1 == 1
-		var up_open := (open >> (i - N)) & 1 == 1 if ly > 0 else not _terrain_blocks(Vector2i(t.x * N + lx, t.y * N - 1))
-		if not up_water and up_open:
-			col = col.lightened(0.35)  # the surface
-		img.fill_rect(Rect2i(at + Vector2i(lx * cp, ly * cp), Vector2i(cp, cp)), col)
-	return false
+		# Rows of the same color are filled as one rect.
+		var start := -1
+		var run_col := Color()
+		for k in 5:
+			var col := Color(0, 0, 0, 0)
+			var row := ly * 4 + k
+			if k < 4 and (rows >> k) & 1 == 1:
+				var pal := _palettes[salt_i if (salty >> k) & 1 == 1 else fresh_i]
+				col = pal[8].lerp(pal[shade], water_grain)
+				col.a = water_alpha
+				if s[0] == 1:
+					if _surface_row(t, s, up, open, lx, row):
+						col = col.lightened(0.4)
+					elif row > 0 and _surface_row(t, s, up, open, lx, row - 1):
+						col = col.lightened(0.15)  # just under the surface line
+			if start >= 0 and col != run_col:
+				img.fill_rect(Rect2i(at + Vector2i(px0, ly * 4 + start), Vector2i(px1 - px0, k - start)), run_col)
+				start = -1
+			if start < 0 and col.a > 0.0:
+				start = k
+				run_col = col
+	return alone and s[0] == 1 and s[1] == 0xFFFF and open == 0xFFFF
 
 
 func _draw() -> void:

@@ -6,7 +6,7 @@
 script = ExtResource("1_vox")
 code = 4
 behavior = 1
-color = Color(0.18, 0.46, 0.7, 1)
+color = Color(0.22, 0.6, 0.64, 1)
 id = &"salt_water"
 display_name = "Salt Water"
 description = "The sea. Too salty to drink: boil it for fresh water and salt."

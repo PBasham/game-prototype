@@ -46,6 +46,9 @@ const META_KILLS := "kills"
 ## only chunks with any shape.
 const META_SHAPES := "shapes"
 const META_VOXELS := "voxels"
+## Phase 97b: the generator's water marks of saved chunks (ChunkData.water: 1 fresh, 2 sea),
+## so a changed chunk still knows where its sea and ponds were: {"x,y": PackedByteArray}.
+const META_CHUNK_WATER := "chunk_water"
 const META_LIQUIDS := "liquids"
 ## Rain (Weather.to_dict): {"raining": bool, "left": seconds}.
 const META_WEATHER := "weather"

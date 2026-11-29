@@ -20,12 +20,17 @@ the version also goes in `project.godot` (`application/config/version`).
 - The ocean never runs out: caves dug beside it flood and it stays full. Lakes and ponds
   are still finite.
 - Salt water poured into fresh water sinks to the bottom instead of turning it salty.
+- Water looks smoother, like Terraria: flat surfaces, even thin layers, and waterfalls
+  that fall as one sheet. Lakes and long tunnels end perfectly level.
+- Salt water (the ocean) is a lighter blue green.
 - Water is much faster to simulate: big floods (bombs by a lake, buckets into caves)
   stay smooth.
 - Tunnels dug beside water fill all the way, edges are flat, and a room dug up into
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- Ponds and lakes near places you changed could be missing after reloading a world
+  (worlds made from now on).
 - Worlds load much faster when you left off near the ocean (or anywhere far from the
   spawn), and faster after a lot of play.
 - Water in view appears right away when you load a world instead of filling in.

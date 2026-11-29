@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 97b, level water, Terraria-style drawing
+
+- **Patrick (97 review):** fills fast enough, but surfaces stair-step and slant, long
+  tunnels never fill to the top, bucket water is dashed, waterfalls are a checkerboard,
+  lighter squares in pools; ponds missing in an old world; salt water should be lighter
+  and blue green. Asked why water doesn't always level out like Terraria.
+- **Claude:** kept the pipe flow (the rush into tunnels) and added exact evening out of
+  resting rows, so small differences can't add up. Drawing switched to Terraria's way
+  (flat rows, a unit an art pixel, sheets for falls); cells only add a faint grain. The
+  lighter squares were whole tiles drawn in one color beside cells drawn in shades. The
+  missing ponds: changed chunks were saved without the generator's water marks, so
+  their water never came back (and their sea wasn't endless after a reload); marks are
+  saved now. Old worlds stay as they are (Patrick: fine).
+
 ## 2026-11-29: Phase 97, water as an amount per tile
 
 - **Patrick:** Terraria's amount per tile, the voxel look, sand stays cells, the ocean

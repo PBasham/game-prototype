@@ -191,6 +191,13 @@ func _ready() -> void:
 			var bytes: Variant = saved_shapes[key]
 			if data.saved.has(sc) and bytes is PackedByteArray and (bytes as PackedByteArray).size() == ChunkData.AREA:
 				data.saved[sc].shapes = bytes
+		var saved_water := WorldSave.read_extra(info.path, WorldSave.META_CHUNK_WATER)
+		for key: String in saved_water:
+			var wp := key.split(",")
+			var wc := Vector2i(int(wp[0]), int(wp[1]))
+			var marks: Variant = saved_water[key]
+			if data.saved.has(wc) and marks is PackedByteArray and (marks as PackedByteArray).size() == ChunkData.AREA:
+				data.saved[wc].water = marks
 
 	clock = WorldClock.new()
 	clock.name = "Clock"
@@ -565,7 +572,7 @@ func save() -> Error:
 			WorldSave.META_FLIPPED: _flipped_to_dict(), WorldSave.META_CHEST_NAMES: _names_to_dict(),
 			WorldSave.META_BAGS: {"list": bags_to_list()}, WorldSave.META_TIME: clock.to_dict(),
 			WorldSave.META_SPAWNS: _spawns_to_dict(), WorldSave.META_KILLS: _kills_to_dict(),
-			WorldSave.META_POSITIONS: _spots_to_dict(), WorldSave.META_SHAPES: _shapes_to_dict(modified), WorldSave.META_VOXELS: voxels.to_dict(), WorldSave.META_LIQUIDS: _liquids_to_dict(),
+			WorldSave.META_POSITIONS: _spots_to_dict(), WorldSave.META_SHAPES: _shapes_to_dict(modified), WorldSave.META_CHUNK_WATER: _chunk_water_to_dict(modified), WorldSave.META_VOXELS: voxels.to_dict(), WorldSave.META_LIQUIDS: _liquids_to_dict(),
 			WorldSave.META_SEA_PLANTS: sea_flora.to_dict(), WorldSave.META_WEATHER: weather.to_dict(),
 			WorldSave.META_MAP: world_map.to_dict() if world_map else {}}, objects)
 	PerfStats.add("world save (main)", Time.get_ticks_usec() - t)
@@ -1400,6 +1407,14 @@ func _shapes_to_dict(chunks: Array[ChunkData]) -> Dictionary:
 	for c in chunks:
 		if c.shapes.size() == ChunkData.AREA and c.shapes.count(0) < ChunkData.AREA:
 			out["%d,%d" % [c.coord.x, c.coord.y]] = c.shapes
+	return out
+
+
+func _chunk_water_to_dict(chunks: Array[ChunkData]) -> Dictionary:
+	var out := {}
+	for c in chunks:
+		if c.water.size() == ChunkData.AREA:
+			out["%d,%d" % [c.coord.x, c.coord.y]] = c.water
 	return out
 
 

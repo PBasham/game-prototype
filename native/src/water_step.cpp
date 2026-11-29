@@ -33,6 +33,7 @@ void WaterStep::configure(const Dictionary &s) {
 	budget_ms = double(s.get("step_budget_ms", 5.0));
 	push = double(s.get("push", 0.6));
 	momentum = double(s.get("momentum", 0.9));
+	settle_max_run = int(s.get("settle_max_run", 512));
 }
 
 void WaterStep::set_kind_provider(const Callable &fn) { kind_fn = fn; }
@@ -310,7 +311,7 @@ void WaterStep::edge_flow(const Vector2i &a, const Vector2i &b, std::vector<std:
 		hflow.erase(ka);
 		return;
 	}
-	if ((na > nb && na < unit && !falls(b)) || (nb > na && nb < unit && !falls(a))) {
+	if ((nb == 0 && na < 2 * unit && !falls(b)) || (na == 0 && nb < 2 * unit && !falls(a))) {
 		hflow.erase(ka);
 		return;
 	}
@@ -379,6 +380,107 @@ void WaterStep::flow_sideways(const std::vector<Vector2i> &done, std::unordered_
 			add_water(dst, mv - ms, ms);
 			moving.insert(key(a));
 			moving.insert(key(b));
+		}
+	}
+	settle_runs(done, moving);
+}
+
+double WaterStep::flow_of(const Vector2i &t) const {
+	auto it = hflow.find(key(t));
+	return it == hflow.end() ? 0.0 : it->second;
+}
+
+// VoxelLayer._rests.
+bool WaterStep::rests(const Vector2i &t) {
+	if (!has_water(t) || capacity(t) != 16 * unit || falls(t)) {
+		return false;
+	}
+	return std::abs(flow_of(t)) < 4.0 && std::abs(flow_of(Vector2i(wrap_x(t.x - 1), t.y))) < 4.0;
+}
+
+// VoxelLayer._settle_runs: a row of resting water is evened out exactly.
+void WaterStep::settle_runs(const std::vector<Vector2i> &done, std::unordered_set<int64_t> &moving) {
+	std::unordered_set<int64_t> seen;
+	std::vector<Vector2i> left_part;
+	std::vector<Vector2i> run;
+	for (const Vector2i &t : done) {
+		if (seen.count(key(t)) || !rests(t)) {
+			continue;
+		}
+		seen.insert(key(t));
+		left_part.clear();
+		run.clear();
+		int size = 1;
+		int x = t.x;
+		while (size < settle_max_run) {
+			Vector2i n(wrap_x(x - 1), t.y);
+			if (seen.count(key(n)) || !rests(n) || std::abs(units(n) - units(Vector2i(wrap_x(n.x + 1), t.y))) > unit) {
+				break;
+			}
+			left_part.push_back(n);
+			seen.insert(key(n));
+			size++;
+			x--;
+		}
+		for (auto it = left_part.rbegin(); it != left_part.rend(); ++it) {
+			run.push_back(*it);
+		}
+		run.push_back(t);
+		x = t.x;
+		while (size < settle_max_run) {
+			Vector2i n(wrap_x(x + 1), t.y);
+			if (seen.count(key(n)) || !rests(n) || std::abs(units(n) - units(Vector2i(wrap_x(n.x - 1), t.y))) > unit) {
+				break;
+			}
+			run.push_back(n);
+			seen.insert(key(n));
+			size++;
+			x++;
+		}
+		int count = int(run.size());
+		if (count < 2) {
+			continue;
+		}
+		int lo = 1 << 30;
+		int hi = 0;
+		int64_t total = 0;
+		int64_t salt = 0;
+		for (const Vector2i &n : run) {
+			int u = units(n);
+			lo = std::min(lo, u);
+			hi = std::max(hi, u);
+			total += u;
+			salt += at(n).s;
+		}
+		if (hi - lo <= 1) {
+			continue;
+		}
+		int64_t base = total / count;
+		int64_t extra = total % count;
+		std::vector<int> targets(count);
+		std::vector<int> salts(count);
+		int64_t salt_left = salt;
+		for (int i = 0; i < count; i++) {
+			int64_t tu = base + (i < extra ? 1 : 0);
+			targets[i] = int(tu);
+			int64_t si = (tu * salt) / total;
+			salts[i] = int(si);
+			salt_left -= si;
+		}
+		for (int i = 0; i < count && salt_left > 0; i++) {
+			if (salts[i] < targets[i]) {
+				salts[i]++;
+				salt_left--;
+			}
+		}
+		for (int i = 0; i < count; i++) {
+			const Vector2i &n = run[i];
+			hflow.erase(key(n));
+			W &w = at(n);
+			if (w.s != salts[i] || w.f != targets[i] - salts[i]) {
+				set_water(n, targets[i] - salts[i], salts[i]);
+				moving.insert(key(n));
+			}
 		}
 	}
 }
