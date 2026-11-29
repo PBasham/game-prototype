@@ -577,3 +577,36 @@ The Phase 1 movement course (steps, 4 and 10 tall walls, pit, platforms, 90-deep
 for fall damage, rope shaft, wood house) is its own generator, `CourseGenerator`
 (`course_generator.gd`). It's only reachable from the main menu's **Test Course** button
 (debug builds) or `-- --world=course` on the command line, and it's never saved.
+
+## The Water Test World (Phase 104)
+
+A dev-only world for testing water (`WaterTestGenerator`, `water_test_generator.gd`;
+kind `water_test`, TINY size 1024 x 512, never saved). Start it from the main menu's
+**Water Test World** button (debug builds), console `watertest [seed]` (same seed, same
+world; none = random) or `-- --world=water_test --size=tiny`. The seed shows in F3's
+world line. You arrive with the dev character.
+
+Flat ground at row 200 (`ground`), and eight rigs left to right, each with a label over
+it (`WaterTestLabels`) and sealed by **glass plugs**: mine a plug to start a rig, or
+console `plugs` to open them all. The seed varies each rig's sizes (`_rng`).
+
+1. **Lake over a tunnel:** a lake (26 to 40 wide, 10 to 16 deep) walled off from a long
+   tunnel (40 to 60, stepping down partway): water floods sideways.
+2. **Lake over caves:** a plug in the lake floor over three chambers joined by shafts:
+   water floods down.
+3. **Waterfall:** a deep reservoir with a plug window near its bottom into a pit 35 to
+   45 tiles deeper: a jet that falls and splashes.
+4. **Terraces:** a full reservoir (plugged) at the top of 5 to 7 stepped basins, each
+   spilling into the next.
+5. **Wide pool:** 60 to 80 wide, full: jump and wade for ripples.
+6. **Salt meets fresh:** endless sea water and a half-full fresh basin, a plug wall
+   between.
+7. **Ocean edge:** an endless sea 40 to 48 deep (deeper than a chunk, to catch seams),
+   sand beaches, flooded caves under it and a plugged dry cave beside it.
+8. **Flood tank:** a big full tank whose whole floor is plug, over an empty cavern: a
+   flood, for performance.
+
+Rigs are rectangles with an op (`shapes`: air, plug, stone, sand, hard sand, fresh water,
+endless sea water); later ones win. The rigs have no back walls, so daylight reaches
+them (`light_floor_at` is the first solid tile).
+

@@ -358,6 +358,12 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 104: Water Test World (branch phase-104-water-test-world)**
+- [ ] Main menu (debug build): Water Test World. Eight labeled rigs; glass plugs.
+- [ ] Mine each plug and watch: sideways flood, down through caves, waterfall, terraces, salt under fresh, ocean caves, the big flood (F3 for FPS).
+- [ ] Console `plugs` opens them all; `watertest 42` twice gives the same layout, `watertest` a new one.
+- [ ] The ocean rig: any lines across the water at the same depth (the chunk seam bug)?
+
 **Phase 103: flowing pixels (branch phase-103-flow-pixels)**
 - [ ] Break into a cave from a lake, drop a lot of water (`water 10 6`) over a ledge: pixels cascade down with the falls and skip along the front as it spreads.
 - [ ] A calm lake makes no pixels; a draining one does.

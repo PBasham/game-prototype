@@ -58,6 +58,10 @@ handy console commands.
     keep them (see [survival.md](survival.md)).
 - **Test Course** (debug builds only): the Phase 1 movement course with a throwaway dev
   character. Never saved.
+- **Water Test World** (debug builds only, Phase 104): water test rigs side by side,
+  sealed by glass plugs; mine a plug (or console `plugs`) to start one. Each load varies
+  the rigs a little; console `watertest <seed>` rebuilds a layout. Never saved. See
+  [world-generation.md](world-generation.md).
 - **Doll Viewer** (debug builds only): every arm mode side by side, drawn vs
   code-posed, with recolor and hair buttons.
 - **Quit.**

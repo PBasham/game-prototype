@@ -91,6 +91,7 @@ func _show_main() -> void:
 	if OS.is_debug_build():
 		box.add_child(UiKit.label("dev", 8, UiKit.DIM))
 		box.add_child(UiKit.button("Test Course", func() -> void: Game.start_world(WorldInfo.test_course(), DevCli.character())))
+		box.add_child(UiKit.button("Water Test World", func() -> void: Game.start_world(WorldInfo.water_test(), DevCli.character())))
 		box.add_child(UiKit.button("Doll Viewer", func() -> void: get_tree().change_scene_to_file(DOLL_VIEWER)))
 	box.add_child(UiKit.button("Quit", func() -> void: get_tree().quit()))
 	(box.get_child(2) as Button).grab_focus.call_deferred()

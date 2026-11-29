@@ -669,6 +669,21 @@ func _register() -> void:
 		world.item_user.free_place = not world.item_user.free_place
 		_print("Free placing %s." % ("on" if world.item_user.free_place else "off")))
 	_add("water", "water <w> <h>", "Fill the empty tiles in a box at the cursor with water (a full tile each).", _water)
+	_add("watertest", "watertest [seed]", "Start the Water Test World (Phase 104; same seed = same rigs, none = random).", func(a: PackedStringArray) -> void:
+		var s := int(a[0]) if a.size() > 0 and a[0].is_valid_int() else -1
+		Game.start_world(WorldInfo.water_test(s), DevCli.character()))
+	_add("plugs", "plugs", "Water Test World: mine every glass plug, starting all the rigs.", func(_a: PackedStringArray) -> void:
+		var gen := world.generator as WaterTestGenerator
+		if gen == null:
+			_print("Only in the Water Test World.")
+			return
+		var n := 0
+		for r: Rect2i in gen.plug_rects():
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					if world.request_set_block(Vector2i(x, y), WorldData.AIR):
+						n += 1
+		_print("Opened %d plug tiles." % n))
 	_add("ripple", "ripple [strength]", "Push the water surface at the cursor (Phase 102 ripples; default 40).", func(a: PackedStringArray) -> void:
 		var k := float(a[0]) if a.size() > 0 and a[0].is_valid_float() else 40.0
 		world.voxels.water_ripples.disturb(world.item_user.cursor(), k, 6.0)

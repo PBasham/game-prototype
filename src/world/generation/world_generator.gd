@@ -7,8 +7,9 @@ extends RefCounted
 ## World creates one with WorldGenerator.create(kind, ...). Kinds:
 ##   &"forest"  the real world (ForestGenerator, tuned by data/worldgen/forest.tres)
 ##   &"course"  dev-only movement test course (CourseGenerator)
+##   &"water_test"  dev-only water test rigs (WaterTestGenerator, Phase 104)
 
-const KINDS: Array[StringName] = [&"forest", &"course"]
+const KINDS: Array[StringName] = [&"forest", &"course", &"water_test"]
 
 var width: int
 var height: int
@@ -24,6 +25,8 @@ static func create(kind: StringName, tiles: TileTypes, walls: TileTypes, world_w
 	match kind:
 		&"course":
 			return CourseGenerator.new(tiles, walls, world_width, world_height, world_seed)
+		&"water_test":
+			return WaterTestGenerator.new(tiles, walls, world_width, world_height, world_seed)
 		_:
 			return ForestGenerator.new(tiles, walls, world_width, world_height, world_seed)
 

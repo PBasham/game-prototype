@@ -181,6 +181,12 @@ func _ready() -> void:
 	data = WorldData.new(size.x, size.y)
 	generator = WorldGenerator.create(info.kind, blocks, walls, size.x, size.y, info.seed)
 	data.generator = generator.generate_chunk
+	if generator is WaterTestGenerator:
+		var tags := WaterTestLabels.new()
+		tags.name = "WaterTestLabels"
+		tags.world = self
+		tags.labels = (generator as WaterTestGenerator).labels
+		add_child(tags)
 	if not info.temporary and not info.path.is_empty():
 		data.saved = WorldSave.load_chunks(info.path, blocks, walls, objects)
 		_load_mark("read the save's chunks")

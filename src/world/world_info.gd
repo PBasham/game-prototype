@@ -48,6 +48,15 @@ static func test_course() -> WorldInfo:
 	return info
 
 
+## Phase 104: the dev-only water test world (rigs sealed by plugs). Never saved; the
+## seed varies the rigs a little (random when -1).
+static func water_test(world_seed: int = -1) -> WorldInfo:
+	var info := WorldInfo.create("Water Test", WorldData.Size.TINY, world_seed if world_seed >= 0 else randi() & 0x7fffffff)
+	info.kind = &"water_test"
+	info.temporary = true
+	return info
+
+
 ## A seed from text: numbers are used as is, anything else is hashed, empty is random.
 static func seed_from_text(text: String) -> int:
 	text = text.strip_edges()

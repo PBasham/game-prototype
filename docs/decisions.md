@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 104, Water Test World
+
+- **Patrick:** wants a debug button for a world made for testing water instead of making
+  new worlds each time, slightly randomized, with flooding inward, downward and so on.
+- **Decided (Claude's brief, Patrick said go):** a tiny, never-saved world of eight rigs
+  sealed by glass plugs (mine one, or console `plugs`), sizes varied by the seed, the
+  seed shown in F3 and `watertest <seed>` to rebuild it; normal chunk loading so seam
+  bugs show.
+
 ## 2026-11-29: Phase 103, flowing pixels
 
 - **Patrick:** misses the old water's pixels cascading as it flowed (not its

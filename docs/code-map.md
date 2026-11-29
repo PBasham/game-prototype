@@ -602,6 +602,16 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 104: Water Test World (dev)
+
+| Change | Where |
+| --- | --- |
+| Generator | `src/world/generation/water_test_generator.gd` (`WaterTestGenerator`: rigs as `shapes`, `labels`, `plug_rects`); kind `water_test` in `WorldGenerator.create` |
+| Start it | `WorldInfo.water_test(seed)`; main menu dev button; console `watertest [seed]` |
+| Labels | `src/world/water_test_labels.gd`, added by `World._ready` |
+| Plugs | console `plugs` |
+| Tests | `tests/unit/test_water_test_world.gd` |
+
 ## Phase 103: flowing pixels
 
 | Change | Where |
