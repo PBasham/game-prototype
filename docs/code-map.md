@@ -602,6 +602,13 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 97d: calm surfaces
+
+| Change | Where |
+| --- | --- |
+| No drop merging; thin water without momentum; thin water spreads over water | `VoxelLayer._flow`, `_edge_flow`, `_on_water`; C++ `flow`, `edge_flow`, `on_water` |
+| Test | `test_native_water.gd` `test_a_little_water_on_a_pool_settles` |
+
 ## Phase 97c: water painting speed
 
 | Change | Where |

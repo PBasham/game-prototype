@@ -697,9 +697,11 @@ Each step, for every moving tile (bottom row first):
   falling, not flowing) is evened out exactly, up to `settle_max_run` (512) tiles at
   once, so tiny differences between neighbors (`water_level_units` 2 count as level for
   the flow) can't add up into a slope across a wide lake or along a tunnel.
-- **Thin water** doesn't spread onto dry flat ground thinner than a cell (it does off an
-  edge), so a bucket on flat ground becomes an even layer and then stops. Drops under a
-  cell run into a bigger neighbor; a lone drop dries up when it settles.
+- **Thin water** doesn't spread onto dry ground thinner than a cell (it does off an edge,
+  and over water, where it joins the surface), so a bucket on flat ground becomes an even
+  layer and then stops. Thin water (both sides under two cells) has no momentum: it seeps
+  instead of sloshing (Phase 97d: bits on a lake's surface zipped back and forth). A lone
+  drop under a cell dries up when it settles.
 - **Salt under fresh:** salt water sinks through fresh (`salt_sink_units` 16 a step
   swap places), so a bit of sea water poured into a pond sits at the bottom instead of
   turning the pond salty. Fresh water is never turned into salt or salt into fresh.

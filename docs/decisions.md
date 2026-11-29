@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 97d, calm surfaces
+
+- **Patrick (97c):** small pieces on a lake's surface zipped left and right and it ended
+  slightly uneven.
+- **Claude:** two rules fought: thin drops ran into a bigger neighbor while the flow
+  evened them back out, and thin water kept momentum. Removed the drop rule, thin water
+  has no momentum, and thin water may spread over a water surface (not dry ground).
+
 ## 2026-11-29: Phase 97c, water painting speed
 
 - **Patrick (97b):** loves the look and the sway, but entering the ocean lags (with

@@ -186,6 +186,11 @@ bool WaterStep::falls(const Vector2i &t) {
 	return below.y < height_tiles && capacity(below) > units(below);
 }
 
+bool WaterStep::on_water(const Vector2i &t) {
+	Vector2i below(t.x, t.y + 1);
+	return below.y < height_tiles && units(below) > 0 && units(below) >= capacity(below);
+}
+
 bool WaterStep::alone(const Vector2i &t) {
 	return !has_water(Vector2i(wrap_x(t.x - 1), t.y)) && !has_water(Vector2i(wrap_x(t.x + 1), t.y));
 }
@@ -277,21 +282,6 @@ bool WaterStep::flow(const Vector2i &t, bool flip) {
 			}
 		}
 	}
-	if (f + s > 0 && f + s < unit && !falls(t)) {
-		for (const Vector2i &n : sides) {
-			int nu = units(n);
-			if (nu > 0 && (nu > f + s || (nu == f + s && n.x == wrap_x(t.x - 1)))) {
-				int room = capacity(n) - nu;
-				if (room >= f + s) {
-					add_water(n, f, s);
-					f = 0;
-					s = 0;
-					changed = true;
-					break;
-				}
-			}
-		}
-	}
 	if (changed) {
 		set_water(t, f, s);
 	}
@@ -312,12 +302,13 @@ void WaterStep::edge_flow(const Vector2i &a, const Vector2i &b, std::vector<std:
 		hflow.erase(ka);
 		return;
 	}
-	if ((nb == 0 && na < 2 * unit && !falls(b)) || (na == 0 && nb < 2 * unit && !falls(a))) {
+	if ((nb == 0 && na < 2 * unit && !falls(b) && !on_water(b)) || (na == 0 && nb < 2 * unit && !falls(a) && !on_water(a))) {
 		hflow.erase(ka);
 		return;
 	}
 	auto it = hflow.find(ka);
-	double fl = (it == hflow.end() ? 0.0 : it->second) * momentum + push * double(na - nb);
+	double mom = std::max(na, nb) >= 2 * unit ? momentum : 0.0;
+	double fl = (it == hflow.end() ? 0.0 : it->second) * mom + push * double(na - nb);
 	if (std::abs(na - nb) <= level_units && std::abs(fl) < 4.0) {
 		hflow.erase(ka);
 		return;

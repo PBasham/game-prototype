@@ -284,3 +284,19 @@ func test_a_long_tunnel_fills_to_the_ceiling() -> void:
 		for x in range(10, 51):
 			assert_gte(v.water_units(floor_tile + Vector2i(x, -1)), VoxelLayer.FULL - 2,
 				"the tunnel is full at x %d (native %s)" % [x, native])
+
+
+## A few units on top of a still pool spread out over it and stop: nothing zips back and
+## forth on the surface and no bumps stay on it (Phase 97d).
+func test_a_little_water_on_a_pool_settles() -> void:
+	for native in _backends():
+		_reset(native)
+		_tank(3)
+		_steps(60)
+		v._set_water(floor_tile + Vector2i(4, -4), 20, 0)
+		v._wake_water(floor_tile + Vector2i(4, -4))
+		_steps(400)
+		assert_eq(v._wactive.size(), 0, "everything at rest (native %s)" % native)
+		for x in 10:
+			assert_lt(v.water_units(floor_tile + Vector2i(x, -4)), 8, "no bump at x %d (native %s)" % [x, native])
+		assert_eq(_units(0, 9, 1, 14), 3 * 10 * VoxelLayer.FULL + 20, "nothing lost (native %s)" % native)

@@ -835,19 +835,6 @@ func _flow(t: Vector2i, flip: bool) -> bool:
 				s -= swap
 				f += swap
 				changed = true
-	# A thin film (under a cell) on the ground runs into a bigger neighbor, so leftover
-	# drops gather into puddles instead of lying everywhere.
-	if f + s > 0 and f + s < UNIT and not _falls(t):
-		for n: Vector2i in sides:
-			var nu := water_units(n)
-			if nu > 0 and (nu > f + s or (nu == f + s and n.x == world.data.wrap_x(t.x - 1))):
-				var room := capacity(n) - nu
-				if room >= f + s:
-					_add_water(n, f, s)
-					f = 0
-					s = 0
-					changed = true
-					break
 	if changed:
 		_set_water(t, f, s)
 	return changed
@@ -985,6 +972,12 @@ func _alone(t: Vector2i) -> bool:
 	return not water.has(Vector2i(world.data.wrap_x(t.x - 1), t.y)) and not water.has(Vector2i(world.data.wrap_x(t.x + 1), t.y))
 
 
+## True if the tile under `t` is full of water (so water in `t` lies on a water surface).
+func _on_water(t: Vector2i) -> bool:
+	var below := Vector2i(t.x, t.y + 1)
+	return below.y < world.data.height and water_units(below) > 0 and water_units(below) >= capacity(below)
+
+
 ## True if water in `t` would fall (the tile under it has room).
 func _falls(t: Vector2i) -> bool:
 	var below := Vector2i(t.x, t.y + 1)
@@ -1001,11 +994,15 @@ func _edge_flow(a: Vector2i, b: Vector2i, edges: Dictionary[Vector2i, float]) ->
 	if na == 0 and nb == 0:
 		_hflow.erase(a)
 		return
-	# Thin water doesn't spread onto dry flat ground thinner than a cell (only off an edge).
-	if (nb == 0 and na < 2 * UNIT and not _falls(b)) or (na == 0 and nb < 2 * UNIT and not _falls(a)):
+	# Thin water doesn't spread onto dry ground thinner than a cell (it does off an edge,
+	# and over water, where it just joins the surface).
+	if (nb == 0 and na < 2 * UNIT and not _falls(b) and not _on_water(b)) \
+			or (na == 0 and nb < 2 * UNIT and not _falls(a) and not _on_water(a)):
 		_hflow.erase(a)
 		return
-	var fl: float = _hflow.get(a, 0.0) * water_momentum + water_push * (na - nb)
+	# Thin water has no momentum (Phase 97d): it seeps instead of sloshing back and forth.
+	var mom := water_momentum if maxi(na, nb) >= 2 * UNIT else 0.0
+	var fl: float = _hflow.get(a, 0.0) * mom + water_push * (na - nb)
 	if absi(na - nb) <= water_level_units and absf(fl) < 4.0:  # level enough: it rests
 		_hflow.erase(a)
 		return

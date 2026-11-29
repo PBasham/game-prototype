@@ -90,6 +90,7 @@ private:
 	void add_water(const Vector2i &t, int f, int s);
 	bool falls(const Vector2i &t);
 	bool alone(const Vector2i &t);
+	bool on_water(const Vector2i &t);
 	void build_pass(Dictionary &active, const Vector2i &center, int64_t tick);
 	bool flow(const Vector2i &t, bool flip);
 	void edge_flow(const Vector2i &a, const Vector2i &b, std::vector<std::pair<Vector2i, double>> &edges,
