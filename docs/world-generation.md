@@ -428,9 +428,10 @@ Under the ocean, down to the world's floor:
 | `seagrass_chance` | 0.45 | Seagrass on other underwater floor (ocean and ponds) |
 | `dune_grass_chance` | 0.3 | Dune grass on dry beach sand |
 
-`SeaFlora` exports: `kelp_sway_px` 2.5, `kelp_sway_speed` 1.3, `grass_sway_px` 0.6,
-`underwater_tint` (plants in water are drawn bluer), and for mining kelp (Phase 66,
-survival.md) `kelp_tiles_per_item` 3, `kelp_regrow_days` 1.
+`SeaFlora` exports: `kelp_sway_px` 2.5, `kelp_sway_speed` 1.3, `grass_sway_px` 0.6, and
+for mining kelp (Phase 66,
+survival.md) `kelp_tiles_per_item` 3, `kelp_regrow_days` 1. The plants are drawn behind
+the water (`VoxelLayer.Z - 1`, Phase 99b), so the water tints them like anything else in it.
 
 ### Ponds (Phase 55)
 

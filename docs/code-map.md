@@ -602,6 +602,12 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 99b: sea plants behind the water
+
+| Change | Where |
+| --- | --- |
+| Layer | `World._ready`: `sea_flora.z_index = VoxelLayer.Z - 1`; `SeaFlora` tint (`underwater_tint`, `_tint`) removed |
+
 ## Phase 99: lighting in two layers
 
 | Change | Where |

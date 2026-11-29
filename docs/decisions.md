@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 99b, sea plants behind the water; design calls go to Patrick
+
+- **Patrick:** asked why sea plants were drawn in front of the water with a fake tint;
+  wants them behind the water, and wants to be asked about design decisions like that
+  from now on (and them logged).
+- **Claude:** Phase 56 put them on top (no reason recorded; likely crispness against the
+  old mottled voxel water). Moved behind the water (Z 2); the tint and its per-frame
+  underwater check are gone. CLAUDE.md now says to ask about look and feel choices.
+
 ## 2026-11-29: Phase 99, lighting in two layers
 
 - **Patrick:** lights (cursor glow, familiars, torches, wisps) lag behind their items and

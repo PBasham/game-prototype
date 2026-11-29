@@ -14,6 +14,10 @@ tunables change: Patrick tweaks things by hand from these docs.
 
 - Before building any gameplay system, send Patrick a short design brief (the choices
   that matter, with defaults) and wait for his input.
+- Ask Patrick about design decisions, including look and feel (what draws over what,
+  colors, tints, how something reads on screen), instead of deciding them silently;
+  record what he picks in docs/decisions.md. When he asks a question, answer it before
+  building anything.
 - One phase per branch (`phase-NN-name`); the handoff lists what to playtest. Fixes from
   reviewing a phase are that phase's number plus a letter (`phase-85b-name`, then 85c);
   new work keeps counting up.

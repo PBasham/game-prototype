@@ -3,8 +3,8 @@ extends Node2D
 ## Plants of the sea and its shore (Phase 56): seagrass and swaying kelp on the sea and
 ## pond floors, dune grass on dry beach sand. Where they are comes from the world
 ## generator (WorldGenerator.sea_plant_at), and a plant shows while its ground is still
-## there with room above it (dig the sand out and it's gone). Drawn over the water,
-## tinted `underwater_tint` where they stand in it. Kelp can be mined (Phase 66): it drops
+## there with room above it (dig the sand out and it's gone). Drawn behind the water
+## (Phase 99b), so the water itself tints what's under it. Kelp can be mined (Phase 66): it drops
 ## Kelp and grows back after kelp_regrow_days.
 
 const TILE := World.TILE
@@ -13,8 +13,6 @@ const TILE := World.TILE
 @export var kelp_sway_px := 2.5
 @export var kelp_sway_speed := 1.3
 @export var grass_sway_px := 0.6
-## Plants under water are drawn this color (the water over them).
-@export var underwater_tint := Color(0.55, 0.78, 0.95, 0.9)
 ## Mining kelp: one Kelp for every kelp_tiles_per_item tiles of it (at least 1), and it
 ## grows back after this many in-game days.
 @export var kelp_tiles_per_item := 3
@@ -133,7 +131,7 @@ func _draw() -> void:
 		var phase := t * kelp_sway_speed + x * 0.7
 		match p.x:
 			1:
-				_draw_tuft(_seagrass[p.y % _seagrass.size()], base, Vector2(TILE, TILE), sin(phase) * grass_sway_px, _tint(base + Vector2(4, -4)))
+				_draw_tuft(_seagrass[p.y % _seagrass.size()], base, Vector2(TILE, TILE), sin(phase) * grass_sway_px)
 			3:
 				_draw_tuft(_dune[p.y % _dune.size()], base, Vector2(TILE, TILE * 1.5), sin(phase * 0.6) * grass_sway_px)
 			2:
@@ -146,8 +144,7 @@ func _draw() -> void:
 					var k := float(i + 1) / float(p.y)
 					var sway := sin(phase - i * 0.35) * kelp_sway_px * k
 					var tex := _kelp_top if i == p.y - 1 else _kelp
-					draw_texture_rect(tex, Rect2(Vector2(base.x + sway, ty * TILE), Vector2(TILE, TILE)), false,
-						_tint(Vector2(base.x + 4.0, ty * TILE + 4.0)))
+					draw_texture_rect(tex, Rect2(Vector2(base.x + sway, ty * TILE), Vector2(TILE, TILE)), false)
 
 
 func _draw_tuft(tex: Texture2D, base: Vector2, size: Vector2, sway: float, tint := Color.WHITE) -> void:
@@ -157,7 +154,3 @@ func _draw_tuft(tex: Texture2D, base: Vector2, size: Vector2, sway: float, tint 
 		Rect2(Vector2.ZERO, Vector2(tex.get_width(), tex.get_height() * 0.5)), tint)
 	draw_texture_rect_region(tex, Rect2(base + Vector2(0.0, -half), Vector2(size.x, half)),
 		Rect2(Vector2(0.0, tex.get_height() * 0.5), Vector2(tex.get_width(), tex.get_height() * 0.5)), tint)
-
-
-func _tint(p: Vector2) -> Color:
-	return underwater_tint if world.voxels.liquid_at(Vector2(world.near_player_x(p.x), p.y)) else Color.WHITE

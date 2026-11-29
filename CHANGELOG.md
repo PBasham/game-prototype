@@ -14,6 +14,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Sea plants are drawn behind the water, so they look underwater the same way you do.
 - Water now flows by Terraria's rules: it rushes into tunnels and goes flat right away,
   with no jitter on lake surfaces.
 - Water reworked (like Terraria): each tile holds an amount of water, drawn in the same

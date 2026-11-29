@@ -358,6 +358,9 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 99b: sea plants behind the water (branch phase-99b-plants-behind-water)**
+- [ ] Seagrass and kelp look underwater the same way you do; kelp above the surface looks normal.
+
 **Phase 99: lighting in two layers (branch phase-99-lighting)**
 - [ ] Hold a torch, cast Light Orb and Wisps, aim the Mining Spell: each light moves exactly with its item, no lag.
 - [ ] Light from a held torch is dimmed by walls between it and the room beyond.

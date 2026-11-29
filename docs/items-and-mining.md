@@ -634,8 +634,8 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
   only takes the missing grains (they become the block). Sand Bricks work the same way
   (16 a tile, a bitten tile takes only the missing bricks). Other cells in the way: other solid
   cells are lost, water is pushed into the tile above.
-- **Drawn over you:** the voxel layer (and the sea plants) sit at `VoxelLayer.Z` 3, over
-  the player, enemies and drops, so whatever is in the water is seen through it.
+- **Drawn over you:** the voxel layer sits at `VoxelLayer.Z` 3, over the player,
+  enemies, drops and the sea plants (Z 2), so whatever is in the water is seen through it.
 - **Building against loose sand:** a tile of sand cells (or a bitten brick) counts as
   something to place against, and a part-full tile can be topped up.
 - **Collision:** solid cells have 2x2 px collision (a hidden TileMapLayer), so you walk

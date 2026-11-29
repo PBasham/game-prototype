@@ -227,7 +227,7 @@ func _ready() -> void:
 	voxels.setup(self)
 	sea_flora = SeaFlora.new()
 	sea_flora.name = "SeaFlora"
-	sea_flora.z_index = VoxelLayer.Z  # drawn right after the water (tinted under it)
+	sea_flora.z_index = VoxelLayer.Z - 1  # behind the water: it tints them (Phase 99b)
 	add_child(sea_flora)
 	sea_flora.setup(self)
 	object_layer = ObjectLayer.new()
