@@ -136,11 +136,11 @@ func test_light_sky_is_lit_and_deep_rock_is_ambient() -> void:
 		job.solid[i] = 1 if table[i] == TileDef.Collision.SOLID else 0
 	job.run()
 	var w := ChunkData.SIZE
-	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 3]  # red channel (sky is white)
+	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 4 + 3]  # sky light (A)
 	assert_eq(at.call(5, 5), 255, "sky")
 	assert_lt(at.call(5, ChunkData.SIZE + 3), 255, "3 tiles into rock is dimmer")
 	assert_gt(at.call(5, ChunkData.SIZE + 3), at.call(5, ChunkData.SIZE * 2 - 1), "fades with depth")
-	assert_eq(at.call(5, ChunkData.SIZE * 2 - 1), int(job.ambient * 255.0 + 0.5), "deep rock is ambient")
+	assert_eq(at.call(5, ChunkData.SIZE * 2 - 1), 0, "deep rock is dark (the shader adds ambient)")
 
 
 func test_dug_out_air_underground_isnt_sky() -> void:
@@ -169,7 +169,7 @@ func test_dug_out_air_underground_isnt_sky() -> void:
 		job.solid[i] = 1 if table[i] == TileDef.Collision.SOLID else 0
 	job.run()
 	var w := ChunkData.SIZE
-	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 3]
+	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 4 + 3]
 	assert_eq(at.call(5, 5), 255, "sky above the ground")
 	assert_lt(at.call(6, ChunkData.SIZE + 21), 30, "a dug pocket 20 tiles down is dark")
 
@@ -205,7 +205,7 @@ func test_daylight_dies_out_down_a_shaft() -> void:
 		job.solid[i] = 1 if table[i] == TileDef.Collision.SOLID else 0
 	job.run()
 	var w := ChunkData.SIZE
-	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 3]
+	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 4 + 3]
 	assert_gt(at.call(15, ChunkData.SIZE + 3), 150, "the top of the shaft is lit")
 	assert_lt(at.call(15, ChunkData.SIZE + 30), 20, "30 tiles down it's dark")
 	assert_lt(at.call(15, ChunkData.SIZE * 3 + 20), 3, "deep down: black")
@@ -245,15 +245,79 @@ func test_torches_light_a_dark_cave_warm() -> void:
 	job.emitters[torch * 4 + 3] = 11.0  # a short reach, so the rock beyond is dark
 	job.run()
 	var px := func(x: int, y: int) -> Color:
-		var i := (y * ChunkData.SIZE + x) * 3
+		var i := (y * ChunkData.SIZE + x) * 4
 		return Color8(job.bytes[i], job.bytes[i + 1], job.bytes[i + 2])
 	var near: Color = px.call(17, 16)
 	var far: Color = px.call(5, 5)
-	var ambient := job.ambient
+	var ambient := 0.0
 	assert_gt(near.r, 0.75, "bright next to the torch")
 	assert_gt(near.r, near.b + 0.1, "warm (more red than blue)")
 	assert_lt(far.r, near.r, "dimmer in the far corner")
 	assert_almost_eq(px.call(16, 16 + 14).r, ambient, 0.02, "past its radius through rock: dark")
+
+
+## Phase 99: the C++ LightStep gives the same map as the GDScript LightJob.
+func test_native_light_matches_gdscript() -> void:
+	if not ClassDB.class_exists(&"LightStep"):
+		pass_test("no C++ step")
+		return
+	var stone := blocks.index_of(&"stone")
+	var dirt_wall := TileTypes.new(&"walls").index_of(&"dirt_wall")
+	var sky := PackedInt32Array()
+	sky.resize(ChunkData.AREA)
+	var rock := PackedInt32Array()
+	rock.resize(ChunkData.AREA)
+	rock.fill(stone)
+	for y in range(4, 28):
+		for x in range(4, 20):
+			rock[y * ChunkData.SIZE + x] = WorldData.AIR
+	for y in ChunkData.SIZE:
+		rock[y * ChunkData.SIZE + 24] = WorldData.AIR  # a shaft
+	var no_walls := PackedInt32Array()
+	no_walls.resize(ChunkData.AREA)
+	var walled := PackedInt32Array()
+	walled.resize(ChunkData.AREA)
+	walled.fill(dirt_wall)
+	var objs := PackedInt32Array()
+	objs.resize(ChunkData.AREA)
+	var objects := TileTypes.new(&"objects")
+	var torch := objects.index_of(&"torch")
+	objs[16 * ChunkData.SIZE + 10] = torch
+	var empty := PackedInt32Array()
+	empty.resize(ChunkData.AREA)
+	var make := func(native: bool) -> LightJob:
+		var job := LightJob.new()
+		job.use_native = native
+		job.rect = Rect2i(0, 0, ChunkData.SIZE * 2, ChunkData.SIZE * 2)
+		job.blocks = [sky, sky, rock, rock]
+		job.walls = [no_walls, no_walls, walled, no_walls]
+		job.objects = [empty, empty, objs, empty]
+		job.sky_floor.resize(ChunkData.SIZE * 2)
+		job.sky_floor.fill(ChunkData.SIZE)
+		job.sky_scale.resize(ChunkData.SIZE * 2)
+		job.sky_scale.fill(0.8)
+		job.walled_sky = 0.4
+		job.cave_air_decay = 0.86
+		var table := blocks.collision_table()
+		job.solid.resize(table.size())
+		for i in table.size():
+			job.solid[i] = 1 if table[i] == TileDef.Collision.SOLID else 0
+		var def := objects.def(torch) as ObjectDef
+		job.emitters.resize(objects.size() * 4)
+		job.emitters[torch * 4] = def.light_color.r
+		job.emitters[torch * 4 + 1] = def.light_color.g
+		job.emitters[torch * 4 + 2] = def.light_color.b
+		job.emitters[torch * 4 + 3] = 11.0
+		job.run()
+		return job
+	var a: LightJob = make.call(true)
+	var b: LightJob = make.call(false)
+	assert_eq(a.bytes.size(), b.bytes.size())
+	assert_eq(a.solid_bytes, b.solid_bytes, "same blocks")
+	var worst := 0
+	for i in a.bytes.size():
+		worst = maxi(worst, absi(a.bytes[i] - b.bytes[i]))
+	assert_lte(worst, 1, "same light, give or take rounding")
 
 
 func test_closed_doors_block_torch_light() -> void:
@@ -301,7 +365,7 @@ func test_closed_doors_block_torch_light() -> void:
 			job.object_solid[door] = 1
 			job.object_h[door] = 8
 		job.run()
-		return job.bytes[(22 * ChunkData.SIZE + 18) * 3]  # 2 tiles outside the door
+		return job.bytes[(22 * ChunkData.SIZE + 18) * 4]  # 2 tiles outside the door (red)
 	var open_light: int = run.call(false)
 	var shut_light: int = run.call(true)
 	assert_gt(open_light, shut_light + 40, "the open doorway lets light out")

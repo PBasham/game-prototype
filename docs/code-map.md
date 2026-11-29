@@ -602,6 +602,16 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 99: lighting in two layers
+
+| Change | Where |
+| --- | --- |
+| Static map in C++ | `native/src/light_step.{h,cpp}` (`LightStep.run`), called from `LightJob.run` (GDScript kept as the reference, `use_native`); output RGBA8 (RGB torches, A sky) plus `solid_bytes` |
+| Shader | `src/world/light_map.gdshader`: sky color, ambient, up to 32 moving lights (`light_pos`, `light_col`, `light_count`), `solid_tex` |
+| Per frame | `LightMap._update_shader` (nearest 32 of `World.dynamic_lights()`) |
+| No more relights for moving lights | removed `mark_dirty` from `held_light.gd`, `phantom_tool.gd`, `light_orb.gd`, `enemy.gd`, `forage_layer.gd`; sky changes no longer recompute |
+| Tests | `test_world_jobs.gd` `test_native_light_matches_gdscript`; `test_spells.gd` light orb reaches the shader |
+
 ## Phase 98: Terraria's water flow
 
 | Change | Where |

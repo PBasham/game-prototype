@@ -14,8 +14,13 @@ extends RefCounted
 ## block light like blocks. Nothing lit = black (plus `ambient`).
 ## Light sources (torches: tile objects with a light_radius) add colored light that
 ## fades the same way, scaled so it's down to about a tenth at its radius through air;
-## blocks eat it `source_solid_factor` times faster. The result is RGB: white sky light
-## plus the sources' colors.
+## blocks eat it `source_solid_factor` times faster.
+##
+## Phase 99: the result is RGBA8: RGB the torches' colored light, A the sky light (before
+## the sky's color, which the light shader applies, so day and night need no recompute).
+## Moving lights aren't here: the light shader draws them every frame (LightMap). `solid`
+## (one byte a tile) tells the shader where blocks dim them. The C++ LightStep
+## (native/src/light_step.cpp) does the same work much faster; this is the reference.
 
 const SIZE := ChunkData.SIZE
 
@@ -32,15 +37,10 @@ var emitters := PackedFloat32Array()
 var source_solid_factor := 6.0
 var walled_sky := 0.0
 var source_curve := 1.0
-## Moving lights: [position in tiles from the rect's corner (Vector2), radius, color].
-var extra: Array[Array] = []
 ## 1 where a block id is solid (index = block id).
 var solid := PackedByteArray()
 ## Wall ids that don't count as walls for sunlight (Glass Wall).
 var clear_walls := PackedByteArray()
-var ambient := 0.0
-## Sky light color and brightness (WorldClock.sun_light()): multiplies sunlight.
-var sky := Color.WHITE
 var air_decay := 0.965
 ## Sunlight through air more than cave_air_below tiles under sky_floor.
 var cave_air_decay := 0.965
@@ -60,14 +60,25 @@ var object_solid := PackedByteArray()
 var object_h := PackedByteArray()
 
 # --- outputs ---
-## rect.size.x * rect.size.y * 3 bytes, FORMAT_RGB8.
+## rect.size.x * rect.size.y * 4 bytes, FORMAT_RGBA8 (RGB torches, A sky).
 var bytes := PackedByteArray()
+## One byte a tile: 255 where a block (or closed door) stops light.
+var solid_bytes := PackedByteArray()
+## Use the C++ LightStep when it's there (tests turn it off to compare).
+var use_native := true
 var usec := 0
 var task := -1
 
 
 func run() -> void:
 	var t := Time.get_ticks_usec()
+	if use_native and ClassDB.class_exists(&"LightStep"):
+		var step: RefCounted = ClassDB.instantiate(&"LightStep")
+		var out: Dictionary = step.call("run", _inputs())
+		bytes = out["bytes"]
+		solid_bytes = out["solid"]
+		usec = Time.get_ticks_usec() - t
+		return
 	var w := rect.size.x
 	var h := rect.size.y
 	var cols := w / SIZE
@@ -159,15 +170,28 @@ func run() -> void:
 
 	var colored := _sources(w, h, cols, solid_at)
 
-	bytes.resize(w * h * 3)
+	bytes.resize(w * h * 4)
+	solid_bytes.resize(w * h)
 	for i in w * h:
 		for ch in 3:
-			var l: float = light[i] * sky[ch]
+			var l := 0.0
 			if not colored.is_empty():
-				l += (colored[ch] as PackedFloat32Array)[i]
-			l = clampf(l, 0.0, 1.0)
-			bytes[i * 3 + ch] = int((ambient + (1.0 - ambient) * l) * 255.0 + 0.5)
+				l = (colored[ch] as PackedFloat32Array)[i]
+			bytes[i * 4 + ch] = int(clampf(l, 0.0, 1.0) * 255.0 + 0.5)
+		bytes[i * 4 + 3] = int(clampf(light[i], 0.0, 1.0) * 255.0 + 0.5)
+		solid_bytes[i] = 255 if solid_at[i] == 1 else 0
 	usec = Time.get_ticks_usec() - t
+
+
+## Everything the C++ LightStep needs, as a Dictionary.
+func _inputs() -> Dictionary:
+	return {
+		"rect": rect, "blocks": blocks, "walls": walls, "objects": objects, "emitters": emitters,
+		"source_solid_factor": source_solid_factor, "walled_sky": walled_sky, "source_curve": source_curve,
+		"solid": solid, "clear_walls": clear_walls, "air_decay": air_decay, "cave_air_decay": cave_air_decay,
+		"cave_air_below": cave_air_below, "solid_decay": solid_decay, "indoors_factor": indoors_factor,
+		"sky_floor": sky_floor, "sky_scale": sky_scale, "object_solid": object_solid, "object_h": object_h,
+	}
 
 
 ## How much sunlight survives moving from tile `from` into tile `to`.
@@ -196,25 +220,6 @@ func _sources(w: int, h: int, cols: int, solid_at: PackedByteArray) -> Array:
 				if not groups.has(key):
 					groups[key] = []
 				groups[key].append([base + Vector2i(li % SIZE, li / SIZE), 1.0])
-	for l: Array in extra:
-		# A moving light between tiles: shared over the four nearest, so it glides.
-		var at: Vector2 = l[0] - Vector2(0.5, 0.5)
-		var t0 := Vector2i(floori(at.x), floori(at.y))
-		var f := at - Vector2(t0)
-		var c: Color = l[2]
-		var key := Vector4(c.r, c.g, c.b, float(l[1]))
-		if not groups.has(key):
-			groups[key] = []
-		for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-			var t := t0 + d
-			if t.x < 0 or t.y < 0 or t.x >= w or t.y >= h:
-				continue
-			var wx := f.x if d.x == 1 else 1.0 - f.x
-			var wy := f.y if d.y == 1 else 1.0 - f.y
-			# Brightest at the nearest tile; the others a little dimmer by distance.
-			var weight := pow(wx * wy, 0.35) if wx * wy > 0.0 else 0.0
-			if weight > 0.01:
-				groups[key].append([t, weight])
 	if groups.is_empty():
 		return []
 	# (Packed arrays are values: fill local ones, then hand them out.)

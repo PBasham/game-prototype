@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 99, lighting in two layers
+
+- **Patrick:** lights (cursor glow, familiars, torches, wisps) lag behind their items and
+  look like a separate layer; the light should stay with the item. Agreed to the two
+  layer rework.
+- **Claude:** the whole loaded area's light was recomputed in GDScript (about 280 ms)
+  whenever anything glowing moved, so lights showed where they were a moment ago and a
+  CPU core never rested. Now the sky and torch map is C++ (about 3 ms) and only redone
+  when blocks change; moving lights and day and night are added by the shader every
+  frame. Moving lights are round now (straight-line distance) instead of diamond shaped.
+
 ## 2026-11-29: Phase 98, Terraria's water flow
 
 - **Patrick:** switch to Terraria's way (after the research in 97f).

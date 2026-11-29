@@ -463,11 +463,12 @@ Right click places the wall, as with dirt and stone. Brick art: placeholders fro
 
 ## Moving lights
 
-Moving lights (Light Orb, Wisps, a Forest Spirit) sit between tiles: their light is
-shared over the nearest four (`LightJob._sources`), they ask for a relight every
-quarter tile, and each new light map fades in over the last one
-(`LightMap.fade_seconds`, 0.14 s; `src/world/light_map.gdshader`), so they glide instead
-of jumping a tile at a time.
+Moving lights (held torches, the Light Orb, Wisps, a Forest Spirit, the mining tool's
+glow, glowing forageables: everything in the "light_sources" group) are drawn by the
+light shader every frame at their exact position (Phase 99), so they stick to what
+carries them. Blocks between a light and a spot dim it `source_solid_factor` times
+faster than air (sampled along the line in the light map's block mask). At most 32 are
+drawn, the nearest to you. Moving never recomputes the light map.
 
 ## Mining
 

@@ -100,8 +100,9 @@ Each loaded chunk has four parts (`src/world/chunk_renderer.gd`):
 
 **Lighting** (`light_map.gd`): a tile-level light map over the loaded area. Open sky
 (no block, no wall) is lit; light fades per tile through air and more through blocks.
-Drawn as a smoothed multiply overlay with an ambient floor. Recomputed when chunks load
-or a block changes.
+Drawn as a smoothed multiply overlay with an ambient floor. Recomputed (C++ LightStep)
+when chunks load or a block changes; the sky's color and moving lights are added by its
+shader every frame (Phase 99).
 
 ## Background work (threads)
 
@@ -112,7 +113,7 @@ Nothing heavy runs per tile on the main thread while playing. Three jobs run on
 | --- | --- | --- |
 | Generate (`WorldData.request_chunk`) | fills a new `ChunkData` | inserts it (`collect_generated`) |
 | Build (`ChunkBuildJob`) | terrain texture bytes, collision/prop cells, decor spots | creates nodes, `set_cell`s (max `chunks_per_frame`) |
-| Light (`LightJob`) | the whole light spread | uploads one texture |
+| Light (`LightJob`, C++ `LightStep`) | the sky and torch light spread | uploads the map and its block mask |
 
 Rules that keep this safe and host-authoritative:
 

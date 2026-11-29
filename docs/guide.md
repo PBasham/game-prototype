@@ -226,8 +226,13 @@ player (3 tall vs our 8), so ours are those to the power 3/8.
 Open sky (no block and no wall, above the natural ground) is the light source. Air you
 dig out underground isn't sky, even without a back wall: before this fix, every block
 mined out of wall-less rock shone like daylight. The spread runs on a background
-thread (`LightJob`), so editing tiles never stalls the game; light catches up a fraction
-of a second later.
+thread (`LightJob`, in C++ as `LightStep` since Phase 99: a few milliseconds), and only
+when blocks, walls or objects change, so editing tiles never stalls the game.
+
+**Two layers (Phase 99):** the map holds the sky light (before the sky's color) and the
+torches' colored light. The shader (`src/world/light_map.gdshader`) adds, every frame,
+the sky's color (day and night need no recompute) and the moving lights at their exact
+positions (see "Moving lights" in docs/items-and-mining.md), so they never lag behind.
 
 **Light sources** are tile objects with a `light_radius` (`data/objects/*.tres`, group
 Light), moving lights (the Light Orb and Wisp spells) and glowing forageables (the

@@ -358,6 +358,12 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 99: lighting in two layers (branch phase-99-lighting)**
+- [ ] Hold a torch, cast Light Orb and Wisps, aim the Mining Spell: each light moves exactly with its item, no lag.
+- [ ] Light from a held torch is dimmed by walls between it and the room beyond.
+- [ ] F3: "light rebuild" runs only when blocks change and takes a few ms; FPS steadier, especially on the sea floor.
+- [ ] Day to night still fades smoothly; placed torches look as before.
+
 **Phase 98: Terraria's water flow (branch phase-98-terraria-water)**
 - [ ] Break into a lake: water rushes in and the surface goes flat right away, no jitter or sway.
 - [ ] Long tunnels off a lake or the ocean fill fast and all the way.

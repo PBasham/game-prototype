@@ -147,22 +147,6 @@ func test_trees_need_level_ground_under_the_trunk() -> void:
 	assert_gt(checked, 20)
 
 
-func test_moving_light_between_tiles_lights_both() -> void:
-	var job := LightJob.new()
-	var lit := func(at: Vector2) -> Array:
-		job.extra = [[at, 6.0, Color.WHITE]]
-		var solid := PackedByteArray()
-		solid.resize(20 * 20)
-		job.objects = []
-		var res := job._sources(20, 20, 1, solid)
-		var r: PackedFloat32Array = res[0]
-		return [r[10 * 20 + 10], r[10 * 20 + 11]]
-	var left: Array = lit.call(Vector2(10.5, 10.5))
-	var mid: Array = lit.call(Vector2(11.0, 10.5))
-	assert_gt(float(left[0]), float(left[1]), "on a tile: that tile is brightest")
-	assert_almost_eq(float(mid[0]), float(mid[1]), 0.001, "half way: shared")
-
-
 func test_one_of_each_accessory() -> void:
 	var c := CharacterData.new()
 	var pendant := ItemData.find(&"forest_spirit_pendant")

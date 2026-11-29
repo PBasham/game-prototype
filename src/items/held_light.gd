@@ -7,7 +7,6 @@ extends Node2D
 var radius := 0.0
 var color := Color.WHITE
 var _point := Vector2.ZERO
-var _lit_at := Vector2i(-99999, -99999)
 
 
 func light_point() -> Vector2:
@@ -29,10 +28,3 @@ func set_light(world: World, world_pos: Vector2, r: float, c: Color) -> void:
 			add_to_group(&"light_sources")
 		else:
 			remove_from_group(&"light_sources")
-		_lit_at = Vector2i(-99999, -99999)
-		world.lights.mark_dirty()
-	if on:
-		var t := Vector2i((_point * 4.0).floor())
-		if t != _lit_at:
-			_lit_at = t
-			world.lights.mark_dirty()

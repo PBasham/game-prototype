@@ -454,8 +454,6 @@ func _remove(g: Vector2i, dirty: bool = true) -> void:
 		return
 	if f.node:
 		f.node.queue_free()
-		if f.def.light_radius > 0.0 and world.lights:
-			world.lights.mark_dirty()
 	_items.erase(g)
 	var wc := _chunk_of(g)
 	(_by_chunk[wc] as Array).erase(g)
@@ -483,8 +481,6 @@ func _make_node(g: Vector2i, f: Forage, shown_chunk: Vector2i) -> void:
 	node.add_child(s)
 	add_child(node)
 	f.node = node
-	if f.def.light_radius > 0.0 and world.lights:
-		world.lights.mark_dirty()
 
 
 func _chunk_of(g: Vector2i) -> Vector2i:

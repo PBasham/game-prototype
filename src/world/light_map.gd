@@ -8,8 +8,13 @@ extends Sprite2D
 ## light are black. Terraria's numbers are 0.91 and 0.56 per tile, but its tiles are
 ## bigger next to the player (3 tall vs our 8), so ours are those to the power 3/8. Recomputed (on a worker thread, see LightJob) when
 ## chunks load or a block changes.
-## Light sources (tile objects with a light_radius, like torches, and moving ones like
-## the Light Orb, World.dynamic_lights) add colored light, so the overlay is RGB.
+## Light sources (tile objects with a light_radius, like torches) add colored light.
+##
+## Phase 99: the map (sky light and torches) is recomputed only when blocks, walls or
+## objects change, in C++ (LightStep). The sky's color (day and night) and moving lights
+## (World.dynamic_lights: held lights, wisps, glowing enemies, light orbs, the mining
+## tool's glow) are added by the shader every frame at their exact positions, so they
+## stick to what carries them and moving never recomputes the map.
 
 ## Brightness everything gets even with no light (0 = unlit caves are black).
 @export_range(0.0, 1.0) var ambient := 0.0
@@ -36,8 +41,10 @@ extends Sprite2D
 ## Torches and other lights: their brightness is raised to this power, so they stay
 ## bright further out before fading (1 = plain falloff, lower = brighter rooms).
 @export_range(0.2, 1.0) var source_curve := 0.6
-## Recompute when the sky light (day and night) changes by more than this.
+## Redraw the stand-in light around the map when the sky changes by more than this.
 @export var sky_change := 0.012
+## Most moving lights drawn (the nearest to the player); must match MAX_LIGHTS in the shader.
+const MAX_LIGHTS := 32
 ## Open air (no block, no wall) is sky only down to this many tiles below the natural
 ## ground (the generator's surface): a hole dug deeper gets light only as it spreads in
 ## from above, instead of every dug-out tile shining like open sky.
@@ -57,6 +64,7 @@ var _dirty := true
 var _cooldown := 0.0
 var _job: LightJob
 var _texture: ImageTexture
+var _solid: ImageTexture
 ## Share of daylight the Dark Forest's canopy keeps out (0.5 = half as bright).
 @export_range(0.0, 1.0) var dark_forest_shade := 0.5
 var _last_sky := Color.WHITE
@@ -110,11 +118,51 @@ func _process(delta: float) -> void:
 		_job = null
 	var sky := _sky()
 	if absf(sky.r - _last_sky.r) + absf(sky.g - _last_sky.g) + absf(sky.b - _last_sky.b) > sky_change:
-		_dirty = true
+		_last_sky = sky
+		_outside.queue_redraw()
+	_update_shader(sky)
 	if world and world.renderer and world.renderer.loaded_tile_rect() != _shown_rect:
 		_dirty = true  # more of the world came into view: light it soon
 	if _dirty and _job == null and _cooldown <= 0.0:
 		rebuild()
+
+
+## Each frame: the sky's color and the moving lights, for the shader.
+func _update_shader(sky: Color) -> void:
+	var mat := material as ShaderMaterial
+	if mat == null or world == null or _shown_rect.size.x <= 0:
+		return
+	mat.set_shader_parameter(&"sky", Vector3(sky.r, sky.g, sky.b))
+	mat.set_shader_parameter(&"ambient", ambient)
+	mat.set_shader_parameter(&"source_curve", source_curve)
+	mat.set_shader_parameter(&"source_solid_factor", source_solid_factor)
+	var lights := world.dynamic_lights()
+	var w := float(world.data.width)
+	var origin := Vector2(_shown_rect.position)
+	var size := Vector2(_shown_rect.size)
+	var center := origin + size * 0.5
+	if world.player:
+		center = world.player.global_position / World.TILE
+	# Nearest first, at most MAX_LIGHTS; positions from the map's corner (world wraps).
+	var list: Array[Array] = []
+	for l in lights:
+		var at: Vector2 = l[0]
+		at.x = center.x + fposmod(at.x - center.x + w * 0.5, w) - w * 0.5
+		list.append([at.distance_squared_to(center), at - origin, float(l[1]), l[2] as Color])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var pos := PackedVector4Array()
+	var col := PackedVector4Array()
+	pos.resize(MAX_LIGHTS)
+	col.resize(MAX_LIGHTS)
+	var n := mini(list.size(), MAX_LIGHTS)
+	for i in n:
+		var rel: Vector2 = list[i][1]
+		var c: Color = list[i][3]
+		pos[i] = Vector4(rel.x, rel.y, list[i][2], 1.0)
+		col[i] = Vector4(c.r, c.g, c.b, 1.0)
+	mat.set_shader_parameter(&"light_count", n)
+	mat.set_shader_parameter(&"light_pos", pos)
+	mat.set_shader_parameter(&"light_col", col)
 
 
 ## Starts a recompute on a worker thread; the result shows a few frames later.
@@ -176,9 +224,7 @@ func _make_job() -> LightJob:
 	for x in rect.size.x:
 		job.sky_floor[x] = _surface(rect.position.x + x) + sky_depth_tiles - rect.position.y
 		job.sky_scale[x] = _sky_scale(rect.position.x + x)
-	job.ambient = ambient
 	_last_sky = _sky()
-	job.sky = _last_sky
 	job.air_decay = air_decay
 	job.cave_air_decay = cave_air_decay
 	job.cave_air_below = cave_air_below_tiles
@@ -194,8 +240,6 @@ func _make_job() -> LightJob:
 	job.source_solid_factor = source_solid_factor
 	job.walled_sky = walled_sky
 	job.source_curve = source_curve
-	for l in world.dynamic_lights():
-		job.extra.append([Vector2(l[0]) - Vector2(rect.position), l[1], l[2]])
 	job.emitters.resize(world.objects.size() * 4)
 	for id in range(1, world.objects.size()):
 		var def := world.objects.def(id) as ObjectDef
@@ -263,7 +307,12 @@ func _apply(job: LightJob) -> void:
 	var t := Time.get_ticks_usec()
 	var w := job.rect.size.x
 	var h := job.rect.size.y
-	var image := Image.create_from_data(w, h, false, Image.FORMAT_RGB8, job.bytes)
+	var image := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, job.bytes)
+	var solid_img := Image.create_from_data(w, h, false, Image.FORMAT_L8, job.solid_bytes)
+	if _solid == null or _solid.get_size() != Vector2(w, h):
+		_solid = ImageTexture.create_from_image(solid_img)
+	else:
+		_solid.update(solid_img)
 	var mat := material as ShaderMaterial
 	if _image != null and fade_seconds > 0.0 and mat:
 		# Fade from what was shown (lined up by where the old map's corner was).
@@ -283,6 +332,9 @@ func _apply(job: LightJob) -> void:
 		texture = _texture
 	else:
 		_texture.update(image)
+	if mat:
+		mat.set_shader_parameter(&"solid_tex", _solid)
+		mat.set_shader_parameter(&"cur_size", Vector2(w, h))
 	position = Vector2(job.rect.position * World.TILE)
 	_shown_rect = job.rect
 	_outside.queue_redraw()

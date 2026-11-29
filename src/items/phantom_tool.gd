@@ -89,7 +89,6 @@ var tiles: Array[Vector2i] = []
 @export var light_color := Color(0.55, 0.8, 1.0)
 var radius := 0.0
 var color := Color.WHITE
-var _lit_at := Vector2i(-99999, -99999)
 
 ## Tunables a spell can change (SpellData.phantom_tuning); the rest keep these values.
 const TUNABLES: Array[StringName] = [&"size_mult", &"wind_up", &"appear", &"strike_from",
@@ -257,13 +256,6 @@ func update_light(world: World) -> void:
 			add_to_group(&"light_sources")
 		else:
 			remove_from_group(&"light_sources")
-		_lit_at = Vector2i(-99999, -99999)
-		world.lights.mark_dirty()
-	if on:
-		var t := Vector2i((light_point() * 4.0).floor())
-		if t != _lit_at:
-			_lit_at = t
-			world.lights.mark_dirty()
 
 
 func _draw_box() -> void:

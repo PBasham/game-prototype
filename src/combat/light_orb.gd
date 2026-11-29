@@ -25,7 +25,6 @@ var steer_button: StringName = &"use_primary"
 var torch := false
 ## Which spell made it (Wisps of one spell count toward its light_max).
 var spell_id: StringName = &""
-var _last_tile := Vector2i(1 << 30, 0)
 
 
 func _ready() -> void:
@@ -60,16 +59,11 @@ func _process(delta: float) -> void:
 		return
 	time_left -= delta
 	if time_left <= 0.0:
-		world.lights.mark_dirty()
 		queue_free()
 		return
 	if steering and not Input.is_action_pressed(steer_button):
 		steering = false  # let go: it stays here
 	global_position = global_position.lerp(_target(), minf((follow * 2.0 if placed else follow) * delta, 1.0))
-	var t := Vector2i((light_point() * 4.0).floor())  # every quarter tile: it glides
-	if t != _last_tile:
-		_last_tile = t
-		world.lights.mark_dirty()
 	queue_redraw()
 
 
