@@ -237,10 +237,22 @@ positions (see "Moving lights" in docs/items-and-mining.md), so they never lag b
 **Light sources** are tile objects with a `light_radius` (`data/objects/*.tres`, group
 Light), moving lights (the Light Orb and Wisp spells) and glowing forageables (the
 Glowcap). A source starts at full brightness and fades the same way, scaled so it's
-down to about a tenth at its radius, tinted by its `light_color`. Radii: torch 32,
-furnace 16, campfire 48, Light Orb 36, Wisp 26, Glowcap 14. Sources with the same
-color and radius spread in one pass, so many torches cost about the same as one.
-Sunlight is white; the two add up.
+down to about a tenth at its radius, tinted by its `light_color`. Radii (Phase 99c, all
+lowered): placed torch 24, furnace 12, campfire 32, Firefly Lamp 16; held torch 16,
+held Firefly Lamp 12, Glow Potion 12, Light Orb 22, Floating Torch 16, Wisp 14,
+Glowcap 5. Sources with the same color and radius spread in one pass, so many torches
+cost about the same as one. Sunlight is white; the two add up.
+
+**Moving lights work like Terraria's (Phase 99c):** each frame every moving light seeds
+its tile (or tiles) with its strength and spreads tile by tile over the screen, fading
+through air and `source_solid_factor` (6) times faster through blocks, so it hugs caves,
+bends round corners and dies a couple of blocks into rock instead of shining through
+it. Strength (`light_strength` on a forageable, glowing nodes; 1 = a torch's) sets how
+bright it is, and so how far it shows: the Glowcap's 0.3 is a faint blue tint. One
+knob dims or brightens all of them: `LightMap.light_strength` (1). The Mining Spell
+lights the blocks it will mine (a soft square: `PhantomTool.area_light_radius` 1.5,
+`area_light_strength` 0.45) and the floating tool glows faintly (`tool_light_radius` 2,
+`tool_light_strength` 0.35); there is no light at the cursor itself.
 
 **Campfire** (hand: 5 Wood + 3 Stone, 4x3 tiles, needs a floor): the biggest light,
 warm, and the **Cozy** buff while you're within its `aura_radius` (12 tiles): health

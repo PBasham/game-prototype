@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 99c, Terraria-style moving lights
+
+- **Patrick:** no circle of light at the cursor (only the mining area should glow, like
+  Starbound); a faint glow on the floating pickaxe and axe; most lights reach too far;
+  the Glowcap should tint blue, not light up rock below it; look up how Terraria does
+  it. Confirmed light should fade a couple of blocks into rock, not stop dead. Took all
+  of Claude's defaults.
+- **Claude:** Terraria spreads every light tile by tile with a strength (brightness and
+  reach in one). Moving lights now do the same each frame in C++ (Phase 99's round
+  shader lights shone through rock: a bug). Mining area: soft square; tool glow 2
+  tiles; Glowcap strength 0.3, deeper blue; radii lowered (held torch 24 to 16, Light
+  Orb 36 to 22, Wisp 26 to 14, placed torch 32 to 24, campfire 48 to 32, others too).
+
 ## 2026-11-29: Phase 98b, water speed is Patrick's to pick
 
 - **Patrick:** water now throws itself into a shaft at mock speed; he misses the

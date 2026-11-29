@@ -149,7 +149,7 @@ func _items() -> Array[ItemData]:
 	rope.place_area_max = 1
 	out.append(rope)
 	var torch := _small(&"torch", "Torch", "Light. Goes on a block (below or beside) or a back wall. Lights your way while you hold it.")
-	torch.held_light_radius = 24.0
+	torch.held_light_radius = 16.0
 	torch.held.type = &"torch"  # held out in front (data/item_types/torch.tres)
 	torch.kind = ItemData.Kind.BLOCK
 	torch.places_object = &"torch"
@@ -159,7 +159,7 @@ func _items() -> Array[ItemData]:
 	# Fireflies (Phase 62): caught in the Dark Forest with a Bug Net, made into lamps.
 	out.append(_small(&"firefly", "Firefly", "Caught in the Dark Forest with a Bug Net. Three in a glass bottle make a Firefly Lamp."))
 	var flamp := _small(&"firefly_lamp", "Firefly Lamp", "A jar of fireflies: a soft green light. Goes on a block (below or beside), a back wall or a tree trunk, like a torch. Lights your way while you hold it.")
-	flamp.held_light_radius = 20.0
+	flamp.held_light_radius = 12.0
 	flamp.held_light_color = Color(0.8, 1.0, 0.55)
 	flamp.held.type = &"torch"
 	flamp.kind = ItemData.Kind.BLOCK
@@ -347,7 +347,7 @@ func _items() -> Array[ItemData]:
 	glow.buff_name = "Glowing"
 	glow.buff_description = "You give off a soft light."
 	glow.buff_seconds = 240.0
-	glow.buff_light_radius = 18.0
+	glow.buff_light_radius = 12.0
 	glow.max_stack = 30
 	_detailed(glow, &"glow")
 	out.append(glow)
@@ -722,7 +722,7 @@ func _spells() -> Array[ItemData]:
 
 	var orb := _spell(&"light_orb", "Light Orb", "A glowing orb follows you and lights the way for 3 minutes. Cast again to refresh it.")
 	orb.cast = SpellData.Cast.LIGHT
-	orb.light_radius = 36.0
+	orb.light_radius = 22.0
 	orb.light_color = Color(1.0, 0.92, 0.75)
 	orb.duration = 180.0
 	orb.mana_cost = 10.0
@@ -735,7 +735,7 @@ func _spells() -> Array[ItemData]:
 	var ftorch := _spell(&"floating_torch", "Floating Torch", "A little torch floats beside you and follows you around, lighting the way for 5 minutes. Cast again to refresh it.")
 	ftorch.cast = SpellData.Cast.LIGHT
 	ftorch.light_torch = true
-	ftorch.light_radius = 26.0
+	ftorch.light_radius = 16.0
 	ftorch.light_color = Color(1.0, 0.82, 0.55)
 	ftorch.duration = 300.0
 	ftorch.mana_cost = 8.0
@@ -748,7 +748,7 @@ func _spells() -> Array[ItemData]:
 	wisp.cast = SpellData.Cast.LIGHT
 	wisp.light_placed = true
 	wisp.light_max = 3
-	wisp.light_radius = 26.0
+	wisp.light_radius = 14.0
 	wisp.light_color = Color(0.75, 0.9, 1.0)
 	wisp.duration = 300.0
 	wisp.mana_cost = 12.0
@@ -1101,9 +1101,9 @@ func _objects() -> Array[ObjectDef]:
 		o.frames = load("res://assets/objects/%s.png" % f[0]) as Texture2D
 		o.detail = 2 if o.station != &"" else 1  # stations have detailed (2x) art
 		out.append(o)
-	out[2].light_radius = 16.0  # the furnace glows
+	out[2].light_radius = 12.0  # the furnace glows
 	# The campfire: a big warm light, and Cozy (faster health refill) nearby.
-	out[7].light_radius = 48.0
+	out[7].light_radius = 32.0
 	out[7].light_color = Color(1.0, 0.68, 0.38)
 	out[7].aura_radius = 12.0
 	out[7].aura_health_regen = 1.5
@@ -1385,8 +1385,9 @@ func _forage() -> Array[ForageData]:
 		f.surface_ground_weight = row[3]
 		f.cave_weight = row[4]
 		if f.id == &"glowcap":
-			f.light_radius = 14.0
-			f.light_color = Color(0.45, 0.95, 1.0)
+			f.light_radius = 5.0
+			f.light_strength = 0.3  # a faint blue tint (Phase 99c)
+			f.light_color = Color(0.25, 0.55, 1.0)
 		out.append(f)
 	return out
 

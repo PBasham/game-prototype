@@ -140,10 +140,11 @@ func test_light_orb_follows_and_lights() -> void:
 	await wait_physics_frames(1)
 	assert_eq(w.dynamic_lights().size(), 1, "casting again replaces it")
 	assert_false(is_instance_valid(orb) and not orb.is_queued_for_deletion(), "the old one is gone")
-	# Phase 99: moving lights go to the light shader every frame, at their exact spot.
+	# Phase 99c: moving lights are spread every frame and handed to the light shader.
 	await wait_frames(3)
 	var mat := w.lights.material as ShaderMaterial
-	assert_gte(int(mat.get_shader_parameter(&"light_count")), 1, "the shader draws it")
+	var size: Variant = mat.get_shader_parameter(&"dyn_size")
+	assert_true(size is Vector2 and (size as Vector2).x > 0.0, "the shader gets the moving light")
 
 
 func test_mend_heals_while_on() -> void:

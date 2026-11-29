@@ -5,6 +5,7 @@ extends Node2D
 
 var radius := 8.0
 var color := Color(0.5, 1.0, 0.95)
+var light_strength := 1.0
 
 
 func _ready() -> void:

@@ -358,6 +358,12 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 99c: Terraria-style moving lights (branch phase-99c-terraria-lights)**
+- [ ] Mining Spell in a dark cave: the blocks you'd mine glow softly in a square; no circle at the cursor; the floating pickaxe and axe glow faintly.
+- [ ] Held torch, Light Orb, Wisp, Floating Torch: shorter reach, follow exactly, bend round corners, fade a couple of blocks into rock.
+- [ ] Glowcaps: a faint blue tint, no circle through the rock under them.
+- [ ] Too dim or too bright overall: `LightMap.light_strength` (moving lights), or the radii in the .tres files.
+
 **Phase 98b: water speed, sea pop-in (branch phase-98b-water-speed)**
 - [ ] Console `waterspeed 1 1`, `waterspeed 1 2`, `waterspeed 2 2`, `waterspeed 4 3` (now): dig the same tunnel off a lake each time; tell Claude which feels right.
 - [ ] Fly across the ocean at top speed: no patches without water.

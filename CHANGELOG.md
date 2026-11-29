@@ -14,6 +14,10 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Lights work more like Terraria's: they hug caves, bend round corners and fade a
+  couple of blocks into rock. Most lights reach less far, Glowcaps give a faint blue
+  tint, the Mining Spell softly lights the blocks it will mine (no light at the cursor),
+  and the floating pickaxe and axe glow faintly.
 - Sea plants are drawn behind the water, so they look underwater the same way you do.
 - Water now flows by Terraria's rules: it rushes into tunnels and goes flat right away,
   with no jitter on lake surfaces.

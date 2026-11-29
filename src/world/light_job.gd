@@ -278,3 +278,127 @@ func _sweep(v: PackedFloat32Array, mult: PackedFloat32Array, w: int, h: int) -> 
 				if y < h - 1:
 					best = maxf(best, v[i + w] * m)
 				v[i] = best
+
+
+## Moving lights, spread over a window of the map (the GDScript reference for
+## LightStep.dynamic, Phase 99c; see it for the inputs). Returns RGB8 bytes.
+static func spread_dynamic(inputs: Dictionary) -> PackedByteArray:
+	var win: Rect2i = inputs["window"]
+	var map: Vector2i = inputs["map_size"]
+	var solid: PackedByteArray = inputs["solid"]
+	var factor: float = inputs["source_solid_factor"]
+	var curve: float = inputs["source_curve"]
+	var w := win.size.x
+	var h := win.size.y
+	var out := PackedByteArray()
+	if w <= 0 or h <= 0:
+		return out
+	var acc := PackedFloat32Array()
+	acc.resize(w * h * 3)
+	var have_solid := solid.size() == map.x * map.y
+	for l: Array in inputs["lights"]:
+		if l.size() < 4:
+			continue
+		var pos: Vector2 = l[0]
+		var radius := maxf(float(l[1]), 1.0)
+		var c: Color = l[2]
+		var strength := float(l[3])
+		var seeds: Array = l[4] if l.size() > 4 else []
+		if strength <= 0.0:
+			continue
+		var air := pow(0.1, 1.0 / radius)
+		var solid_m := pow(air, factor)
+		var reach := int(ceil(radius * maxf(log(strength / 0.01) / log(10.0), 0.0))) + 1
+		var cx := floori(pos.x) - win.position.x
+		var cy := floori(pos.y) - win.position.y
+		var x0 := cx - reach
+		var x1 := cx + reach
+		var y0 := cy - reach
+		var y1 := cy + reach
+		for st: Vector2i in seeds:
+			x0 = mini(x0, st.x - win.position.x - reach)
+			x1 = maxi(x1, st.x - win.position.x + reach)
+			y0 = mini(y0, st.y - win.position.y - reach)
+			y1 = maxi(y1, st.y - win.position.y + reach)
+		x0 = maxi(x0, 0)
+		y0 = maxi(y0, 0)
+		x1 = mini(x1, w - 1)
+		y1 = mini(y1, h - 1)
+		if x0 > x1 or y0 > y1:
+			continue
+		var bw := x1 - x0 + 1
+		var bh := y1 - y0 + 1
+		var v := PackedFloat32Array()
+		v.resize(bw * bh)
+		var mult := PackedFloat32Array()
+		mult.resize(bw * bh)
+		for y in bh:
+			for x in bw:
+				var mx := win.position.x + x0 + x
+				var my := win.position.y + y0 + y
+				var is_solid := mx < 0 or my < 0 or mx >= map.x or my >= map.y or not have_solid or solid[my * map.x + mx] != 0
+				mult[y * bw + x] = solid_m if is_solid else air
+		if not seeds.is_empty():
+			for st: Vector2i in seeds:
+				var bx := st.x - win.position.x - x0
+				var by := st.y - win.position.y - y0
+				if bx >= 0 and by >= 0 and bx < bw and by < bh:
+					v[by * bw + bx] = maxf(v[by * bw + bx], strength)
+		else:
+			var ax := pos.x - 0.5 - win.position.x
+			var ay := pos.y - 0.5 - win.position.y
+			var tx := floori(ax)
+			var ty := floori(ay)
+			var fx := ax - tx
+			var fy := ay - ty
+			for dy in 2:
+				for dx in 2:
+					var wx := fx if dx == 1 else 1.0 - fx
+					var wy := fy if dy == 1 else 1.0 - fy
+					var weight := pow(wx * wy, 0.35) if wx * wy > 0.0 else 0.0
+					if weight > 0.01:
+						var bx := tx + dx - x0
+						var by := ty + dy - y0
+						if bx >= 0 and by >= 0 and bx < bw and by < bh:
+							v[by * bw + bx] = maxf(v[by * bw + bx], weight * strength)
+		_sweep_static(v, mult, bw, bh)
+		for y in bh:
+			for x in bw:
+				var bright := v[y * bw + x]
+				if bright <= 0.01:
+					continue
+				bright = pow(minf(bright, 1.0), curve) * maxf(bright, 1.0)
+				var i := ((y0 + y) * w + x0 + x) * 3
+				acc[i] += bright * c.r
+				acc[i + 1] += bright * c.g
+				acc[i + 2] += bright * c.b
+	out.resize(w * h * 3)
+	for i in w * h * 3:
+		out[i] = int(clampf(acc[i], 0.0, 1.0) * 255.0 + 0.5)
+	return out
+
+
+static func _sweep_static(v: PackedFloat32Array, mult: PackedFloat32Array, w: int, h: int) -> void:
+	for _round in 2:
+		for y in h:
+			var row := y * w
+			for x in w:
+				var i := row + x
+				var m := mult[i]
+				var best := v[i]
+				if x > 0:
+					best = maxf(best, v[i - 1] * m)
+				if y > 0:
+					best = maxf(best, v[i - w] * m)
+				v[i] = best
+		for y in range(h - 1, -1, -1):
+			var row := y * w
+			for x in range(w - 1, -1, -1):
+				var i := row + x
+				var m := mult[i]
+				var best := v[i]
+				if x < w - 1:
+					best = maxf(best, v[i + 1] * m)
+				if y < h - 1:
+					best = maxf(best, v[i + w] * m)
+				v[i] = best

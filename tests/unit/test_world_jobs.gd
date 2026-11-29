@@ -409,3 +409,32 @@ func test_build_job_finds_floors_for_loose_pickups() -> void:
 	assert_false(kinds.has(Vector2i(0, 10)), "first grass top is decor, not a floor")
 	assert_false(kinds.has(Vector2i(0, 11)), "covered tiles are not floors")
 	assert_eq(job.decor.size() / 4, S - 1, "every grass column but the dirt one is decor")
+
+
+## Phase 99c: moving lights spread tile by tile; blocks dim them fast but not to nothing
+## right away, and the C++ step matches the GDScript one.
+func test_moving_lights_spread_and_fade_into_blocks() -> void:
+	var map := Vector2i(40, 20)
+	var solid := PackedByteArray()
+	solid.resize(map.x * map.y)
+	for y in map.y:
+		for x in range(24, 40):
+			solid[y * map.x + x] = 255  # rock from x 24 on
+	var inputs := {"window": Rect2i(0, 0, 40, 20), "map_size": map, "solid": solid,
+		"lights": [[Vector2(20.5, 10.5), 8.0, Color.WHITE, 1.0, []], [Vector2(5, 5), 3.0, Color(0.2, 0.5, 1.0), 0.3, [Vector2i(4, 4), Vector2i(5, 4)]]],
+		"source_solid_factor": 6.0, "source_curve": 0.6}
+	var gd := LightJob.spread_dynamic(inputs)
+	var at := func(b: PackedByteArray, x: int, y: int) -> int: return b[(y * 40 + x) * 3]
+	assert_gt(at.call(gd, 20, 10), 240, "bright at the light")
+	assert_gt(at.call(gd, 23, 10), at.call(gd, 26, 10), "dimmer once inside the rock")
+	assert_gt(at.call(gd, 25, 10), 10, "the first block still glows a little (not stopped dead)")
+	assert_lt(at.call(gd, 32, 10), 5, "deep in the rock: dark")
+	var tint: int = gd[(4 * 40 + 4) * 3 + 2]
+	assert_between(tint, 40, 160, "a faint glow tints its spot")
+	assert_lt(int(gd[(4 * 40 + 4) * 3]), 40, "mostly its color, little white")
+	if ClassDB.class_exists(&"LightStep"):
+		var native: PackedByteArray = (ClassDB.instantiate(&"LightStep") as RefCounted).call("dynamic", inputs)
+		var worst := 0
+		for i in gd.size():
+			worst = maxi(worst, absi(gd[i] - native[i]))
+		assert_lte(worst, 1, "C++ matches GDScript")

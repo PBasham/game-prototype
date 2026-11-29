@@ -50,7 +50,7 @@ func test_brighter_and_kindled() -> void:
 	c.empower[&"floating_torch"] = {&"torch_brighter": 3, &"torch_kindled": 2}
 	c.apply_empower()
 	var s := _torch()
-	assert_almost_eq(s.light_radius, 41.0, 0.01, "+5 a rank")
+	assert_almost_eq(s.light_radius, 31.0, 0.01, "+5 a rank (16 base)")
 	assert_almost_eq(s.duration, 600.0, 0.1, "10 minutes at rank 2")
 	assert_eq(s.light_endless, 0)
 	c.empower[&"floating_torch"][&"torch_kindled"] = 3

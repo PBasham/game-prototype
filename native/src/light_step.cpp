@@ -6,6 +6,9 @@
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/rect2i.hpp>
+#include <godot_cpp/variant/color.hpp>
+#include <godot_cpp/variant/vector2.hpp>
+#include <godot_cpp/variant/vector2i.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +18,7 @@ namespace godot {
 
 void LightStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("run", "inputs"), &LightStep::run);
+	ClassDB::bind_method(D_METHOD("dynamic", "inputs"), &LightStep::dynamic);
 }
 
 namespace {
@@ -285,6 +289,129 @@ Dictionary LightStep::run(const Dictionary &in) {
 	Dictionary out;
 	out["bytes"] = bytes;
 	out["solid"] = solid_out;
+	return out;
+}
+
+PackedByteArray LightStep::dynamic(const Dictionary &in) {
+	Rect2i win = in["window"];
+	Vector2i map = in["map_size"];
+	PackedByteArray solid = in["solid"];
+	Array lights = in["lights"];
+	double factor = in["source_solid_factor"];
+	double curve = in["source_curve"];
+	int w = win.size.x;
+	int h = win.size.y;
+	PackedByteArray out;
+	if (w <= 0 || h <= 0) {
+		return out;
+	}
+	out.resize(w * h * 3);
+	std::vector<float> acc(w * h * 3, 0.0f);
+	const uint8_t *ps = solid.ptr();
+	bool have_solid = solid.size() == map.x * map.y;
+	auto solid_at = [&](int wx, int wy) -> bool {
+		int mx = win.position.x + wx;
+		int my = win.position.y + wy;
+		if (mx < 0 || my < 0 || mx >= map.x || my >= map.y || !have_solid) {
+			return true;
+		}
+		return ps[my * map.x + mx] != 0;
+	};
+	std::vector<float> v, mult;
+	for (int64_t li = 0; li < lights.size(); li++) {
+		Array l = lights[li];
+		if (l.size() < 4) {
+			continue;
+		}
+		Vector2 pos = l[0];
+		double radius = std::max(double(l[1]), 1.0);
+		Color c = l[2];
+		double strength = l[3];
+		Array seeds = l.size() > 4 ? Array(l[4]) : Array();
+		if (strength <= 0.0) {
+			continue;
+		}
+		double air = std::pow(0.1, 1.0 / radius);
+		double solid_m = std::pow(air, factor);
+		// How far it can reach before it's under 1% (air), and the box it can light.
+		int reach = int(std::ceil(radius * std::max(std::log10(strength / 0.01), 0.0))) + 1;
+		int cx = int(std::floor(pos.x)) - win.position.x;
+		int cy = int(std::floor(pos.y)) - win.position.y;
+		int x0 = cx - reach, x1 = cx + reach, y0 = cy - reach, y1 = cy + reach;
+		for (int64_t s = 0; s < seeds.size(); s++) {
+			Vector2i st = seeds[s];
+			x0 = std::min(x0, st.x - win.position.x - reach);
+			x1 = std::max(x1, st.x - win.position.x + reach);
+			y0 = std::min(y0, st.y - win.position.y - reach);
+			y1 = std::max(y1, st.y - win.position.y + reach);
+		}
+		x0 = std::max(x0, 0);
+		y0 = std::max(y0, 0);
+		x1 = std::min(x1, w - 1);
+		y1 = std::min(y1, h - 1);
+		if (x0 > x1 || y0 > y1) {
+			continue;
+		}
+		int bw = x1 - x0 + 1;
+		int bh = y1 - y0 + 1;
+		v.assign(bw * bh, 0.0f);
+		mult.resize(bw * bh);
+		for (int y = 0; y < bh; y++) {
+			for (int x = 0; x < bw; x++) {
+				mult[y * bw + x] = float(solid_at(x0 + x, y0 + y) ? solid_m : air);
+			}
+		}
+		auto seed = [&](int wx, int wy, double value) {
+			int bx = wx - x0;
+			int by = wy - y0;
+			if (bx >= 0 && by >= 0 && bx < bw && by < bh) {
+				float &cell = v[by * bw + bx];
+				cell = std::max(cell, float(value));
+			}
+		};
+		if (seeds.size() > 0) {
+			for (int64_t s = 0; s < seeds.size(); s++) {
+				Vector2i st = seeds[s];
+				seed(st.x - win.position.x, st.y - win.position.y, strength);
+			}
+		} else {
+			// Between tiles: shared over the four nearest, so it glides.
+			double ax = pos.x - 0.5 - win.position.x;
+			double ay = pos.y - 0.5 - win.position.y;
+			int tx = int(std::floor(ax));
+			int ty = int(std::floor(ay));
+			double fx = ax - tx;
+			double fy = ay - ty;
+			for (int dy = 0; dy <= 1; dy++) {
+				for (int dx = 0; dx <= 1; dx++) {
+					double wx = dx == 1 ? fx : 1.0 - fx;
+					double wy = dy == 1 ? fy : 1.0 - fy;
+					double weight = wx * wy > 0.0 ? std::pow(wx * wy, 0.35) : 0.0;
+					if (weight > 0.01) {
+						seed(tx + dx, ty + dy, weight * strength);
+					}
+				}
+			}
+		}
+		sweep(v, mult, bw, bh);
+		for (int y = 0; y < bh; y++) {
+			for (int x = 0; x < bw; x++) {
+				double bright = v[y * bw + x];
+				if (bright <= 0.01) {
+					continue;
+				}
+				bright = std::pow(std::min(bright, 1.0), curve) * std::max(bright, 1.0);
+				int i = ((y0 + y) * w + x0 + x) * 3;
+				acc[i] = float(acc[i] + bright * c.r);
+				acc[i + 1] = float(acc[i + 1] + bright * c.g);
+				acc[i + 2] = float(acc[i + 2] + bright * c.b);
+			}
+		}
+	}
+	uint8_t *po = out.ptrw();
+	for (int i = 0; i < w * h * 3; i++) {
+		po[i] = uint8_t(int(std::clamp(double(acc[i]), 0.0, 1.0) * 255.0 + 0.5));
+	}
 	return out;
 }
 

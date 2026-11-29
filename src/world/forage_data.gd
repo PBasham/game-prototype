@@ -11,6 +11,8 @@ extends GameData
 @export var texture: Texture2D
 ## Gives off light where it lies (0 = none): the Glowcap.
 @export var light_radius := 0.0
+## How bright its light is (1 = a torch's; low = a faint tint of its color, Phase 99c).
+@export_range(0.0, 1.5) var light_strength := 1.0
 @export var light_color := Color(0.5, 1.0, 0.95)
 
 @export_group("Where it lies")

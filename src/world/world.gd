@@ -1014,15 +1014,27 @@ func aura_near(pos: Vector2) -> ObjectDef:
 ## Moving light sources (Light Orb, a Forest Spirit): [position in tiles (Vector2, the
 ## middle of a tile is +0.5), radius, color] for the light map. Between tiles, its light
 ## is shared over the nearest four, so it glides.
+## Every moving light: [position (tiles), radius (tiles), color, strength (1 = full, low =
+## a faint tint), seeds (tiles it lights from, empty = its position)]. A node gives
+## light_entries() for several, or light_tile / light_point, radius, color and an
+## optional light_strength (Phase 99c).
 func dynamic_lights() -> Array[Array]:
 	var out: Array[Array] = []
 	for n in get_tree().get_nodes_in_group(&"light_sources"):
-		if n.is_queued_for_deletion() or not n.has_method(&"light_tile"):
+		if n.is_queued_for_deletion():
+			continue
+		if n.has_method(&"light_entries"):
+			for e: Array in n.call(&"light_entries"):
+				out.append(e)
+			continue
+		if not n.has_method(&"light_tile"):
 			continue
 		var at := Vector2(n.call(&"light_tile")) + Vector2(0.5, 0.5)
 		if n.has_method(&"light_point"):
 			at = n.call(&"light_point")
-		out.append([at, float(n.get(&"radius")), n.get(&"color") as Color])
+		var strength: Variant = n.get(&"light_strength")
+		out.append([at, float(n.get(&"radius")), n.get(&"color") as Color,
+			float(strength) if strength != null else 1.0, []])
 	return out
 
 

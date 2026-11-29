@@ -463,12 +463,14 @@ Right click places the wall, as with dirt and stone. Brick art: placeholders fro
 
 ## Moving lights
 
-Moving lights (held torches, the Light Orb, Wisps, a Forest Spirit, the mining tool's
-glow, glowing forageables: everything in the "light_sources" group) are drawn by the
-light shader every frame at their exact position (Phase 99), so they stick to what
-carries them. Blocks between a light and a spot dim it `source_solid_factor` times
-faster than air (sampled along the line in the light map's block mask). At most 32 are
-drawn, the nearest to you. Moving never recomputes the light map.
+Moving lights (held torches, the Light Orb, Wisps, a Forest Spirit, the mining tool,
+glowing forageables: everything in the "light_sources" group) are spread every frame
+over the tiles on screen, Terraria's way (Phase 99c, `LightStep.dynamic` in C++,
+`LightJob.spread_dynamic` as the reference), so they stick to what carries them, bend
+round corners and fade a couple of blocks into rock. A node gives `light_entries()`
+(several lights, each [position, radius, color, strength, seed tiles]) or the usual
+`light_tile`/`light_point`, `radius`, `color` and optional `light_strength`. Moving
+never recomputes the light map. Details and the defaults: docs/guide.md, Lighting.
 
 ## Mining
 

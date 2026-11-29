@@ -470,6 +470,7 @@ func _make_node(g: Vector2i, f: Forage, shown_chunk: Vector2i) -> void:
 		var glow := ForageGlow.new()
 		glow.radius = f.def.light_radius
 		glow.color = f.def.light_color
+		glow.light_strength = f.def.light_strength
 		node = glow
 	else:
 		node = Node2D.new()

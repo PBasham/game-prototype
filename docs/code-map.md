@@ -602,6 +602,17 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 99c: Terraria-style moving lights
+
+| Change | Where |
+| --- | --- |
+| Spread every frame | `LightStep.dynamic` (C++), `LightJob.spread_dynamic` (GDScript); `LightMap._update_shader` (window = view + `view_margin_tiles`, `light_strength` knob, `dyn_tex` in the shader) |
+| Light entries | `World.dynamic_lights` ([pos, radius, color, strength, seeds]; `light_entries()` for several) |
+| Mining tool | `PhantomTool.light_entries` (area seeds, tool glow), `area_light_*`, `tool_light_*` |
+| Glowcap tint | `ForageData.light_strength`, `ForageGlow.light_strength`, `data/forage/glowcap.tres` |
+| Lower radii | items, spells, objects `.tres` and `tools/make_items.gd` |
+| Tests | `test_world_jobs.gd` `test_moving_lights_spread_and_fade_into_blocks`, `test_gathering_spells.gd` |
+
 ## Phase 98b: water speed command, sea water streams in sooner
 
 | Change | Where |

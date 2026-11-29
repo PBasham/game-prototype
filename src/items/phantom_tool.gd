@@ -83,12 +83,17 @@ var box_ok := true
 ## around it, like Starbound's matter manipulator. Empty: just the box (trees).
 var tiles: Array[Vector2i] = []
 
-## While aiming it's a real light (the light map's "light_sources"), so the blocks
-## under the cursor show up in the dark: radius in tiles, and its color.
-@export var light_radius := 3.0
+## Its light (Phase 99c, like Starbound's matter manipulator): the blocks it will mine
+## glow softly (a square, not a circle at the cursor), and the floating tool gives off a
+## faint glow of a couple of blocks. Radius in tiles (a tenth left there), strength (1 =
+## a torch's).
 @export var light_color := Color(0.55, 0.8, 1.0)
-var radius := 0.0
+@export var area_light_radius := 1.5
+@export_range(0.0, 1.5) var area_light_strength := 0.45
+@export var tool_light_radius := 2.0
+@export_range(0.0, 1.5) var tool_light_strength := 0.35
 var color := Color.WHITE
+var _area_on := false
 
 ## Tunables a spell can change (SpellData.phantom_tuning); the rest keep these values.
 const TUNABLES: Array[StringName] = [&"size_mult", &"wind_up", &"appear", &"strike_from",
@@ -236,20 +241,31 @@ func _draw_tools() -> void:
 
 # --- the target box -----------------------------------------------------------------
 
-## The light it casts while you aim (World.dynamic_lights reads these).
-func light_point() -> Vector2:
-	return box.get_center() / World.TILE
+## Its lights for World.dynamic_lights: the mining area (each block it will mine, or the
+## box) and the tool itself.
+func light_entries() -> Array:
+	var out: Array = []
+	if _area_on and area_light_strength > 0.0:
+		var seeds: Array = []
+		if tiles.is_empty():
+			var r := Rect2i(Vector2i((box.position / World.TILE).floor()), Vector2i((box.size / World.TILE).ceil()))
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					seeds.append(Vector2i(x, y))
+		else:
+			for t: Vector2i in tiles:
+				seeds.append(t)
+		out.append([box.get_center() / World.TILE, area_light_radius, color, area_light_strength, seeds])
+	if texture != null and tool_light_strength > 0.0 and _float_pos != Vector2.INF:
+		var at := (_last_grip if swinging else _float_pos) / World.TILE
+		out.append([at, tool_light_radius, color, tool_light_strength, []])
+	return out
 
 
-func light_tile() -> Vector2i:
-	return Vector2i((box.get_center() / World.TILE).floor())
-
-
-## Called by ItemUser after it sets the box: joins or leaves the light sources and
-## relights when the aim moves (every quarter tile).
-func update_light(world: World) -> void:
-	var on := box_shown and box_ok and visible
-	radius = light_radius
+## Called by ItemUser after it sets the box: joins or leaves the light sources.
+func update_light(_world: World) -> void:
+	_area_on = box_shown and box_ok and visible
+	var on := visible and (_area_on or texture != null)
 	color = light_color.lerp(tint, 0.35)
 	if on != is_in_group(&"light_sources"):
 		if on:
