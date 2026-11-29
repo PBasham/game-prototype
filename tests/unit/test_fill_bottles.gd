@@ -48,8 +48,13 @@ func _hold(id: StringName, count: int) -> void:
 	w.player.select_slot(0)
 
 
+## Cells of water in the tank, from the total amount (per-tile rounding would drift as it spreads).
 func _tank_water() -> int:
-	return v.liquid_in(Rect2i(floor_tile + Vector2i(0, -14), Vector2i(10, 14)))
+	var units := 0
+	for y in range(1, 15):
+		for x in 10:
+			units += v.water_units(floor_tile + Vector2i(x, -y))
+	return roundi(units / float(VoxelLayer.UNIT))
 
 
 func test_every_empty_bottle_fills_into_its_water() -> void:

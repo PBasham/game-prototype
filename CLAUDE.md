@@ -86,10 +86,10 @@ tunables change: Patrick tweaks things by hand from these docs.
 
 ## Native code
 
-- The water and sand step is C++ (`native/src/`, Phase 94); built libraries live in
-  `addons/voxel_native/bin/` and are committed. After changing `native/src/`, rebuild
+- The sand step (`VoxelStep`, Phase 94) and the water step (`WaterStep`, Phase 97) are
+  C++ (`native/src/`); built libraries live in `addons/voxel_native/bin/` and are committed. After changing `native/src/`, rebuild
   Windows debug and release (mingw) and Linux debug: commands in docs/code-map.md
-  ("Native code"). Keep `VoxelLayer`'s GDScript step working until Patrick says delete it.
+  ("Native code"). Keep `VoxelLayer`'s GDScript steps working (and matching: `test_both_steps_agree`) until Patrick says delete them.
 
 ## Verify before committing
 

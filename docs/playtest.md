@@ -358,6 +358,16 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 97: water rework (branch phase-97-water-rework)**
+- [ ] Dig a long tunnel off the bottom of a lake: the water rushes in as a body, then settles flat.
+- [ ] A bucket of water on flat ground spreads into a thin layer; a few drops gather into a puddle, not specks everywhere.
+- [ ] Dig a room up into rock from under water: it stays dry.
+- [ ] Dig caves next to the ocean: they flood and the ocean stays full (it never runs out). A lake drained into a cave goes down.
+- [ ] Pour salt water (Siphon or bucket) into a fresh pond: it sinks to the bottom; the top is still fresh (fill a bottle from the top).
+- [ ] Load a world beside water: it's there on the first frame, no filling in.
+- [ ] F3 "water" line: active tiles and step time stay low once water settles. `voxnative off` runs the GDScript step to compare.
+- [ ] Old worlds: their lakes and the water you moved are still there.
+
 **Phase 85d: load times (branch phase-85d-load-times)**
 - [ ] Load your Testing world where you left off at the ocean: much faster than before.
 - [ ] F3 has a "load" line (after the first second); console `loadtimes` lists each part. Send it to Claude if a load feels slow.

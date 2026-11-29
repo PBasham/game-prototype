@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 97, water as an amount per tile
+
+- **Patrick:** Terraria's amount per tile, the voxel look, sand stays cells, the ocean
+  endless, lakes and ponds finite; big water should rush into a tunnel together but
+  still trickle; salt must never take over fresh water (a piece of salt turning a pond
+  salty is an exploit): it sits under it.
+- **Claude:** sideways flow is the pipe model (flow with momentum, worked out from the
+  same amounts each step) because plain averaging crept down a tunnel one tile at a
+  time (21 units 20 tiles in after 2 s; now about 130). Thin water gathers into puddles
+  and a lone drop dries up, so no invisible films. Salt and fresh are kept as separate
+  amounts in each tile; salt sinks, nothing converts. The sea refills only on tiles the
+  generator made sea. The GDScript step stays as the reference; the C++ one matches it
+  exactly (tested).
+
 ## 2026-11-29: Phase 85d, load times; water rework next
 
 - **Patrick (85c review):** loading near the ocean is much slower; big caves beside the

@@ -602,6 +602,19 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 97: water as an amount per tile
+
+| Change | Where |
+| --- | --- |
+| Amounts | `VoxelLayer.water` (tile: fresh \| salt << 9), `UNIT` 16, `FULL` 256; `water_units`, `capacity`, `open_mask`, `_set_water`, `_add_water`; sand and bricks stay in `tiles` |
+| The step | `VoxelLayer.water_step` (pass from `_wactive`, `_pass_from`), `_flow` (too full, sea, down, salt sinking, films), `_flow_sideways` + `_edge_flow` (pipe model, flows in `_hflow`), sleep and `_alone` drops; `step()` runs `_sand_step` then `water_step` |
+| Native | `native/src/water_step.{h,cpp}` (`WaterStep`, same rules), registered in `register_types.cpp`; `VoxelLayer._native_water_step`; kind provider adds 128 for sea tiles (`_native_kind`) |
+| Sea | `is_sea_source` (chunk water code 2), refilled in the step |
+| Drawing | `_water_layout` (cells from the amount, stream when falling), `_paint_water` |
+| API | `liquid_at`, `count_in`, `take_liquid`, `pour_liquid`, `request_fill`, `clear_for_block` work on amounts |
+| Load | `import_and_paint_view` in `World._ready` (water in view on the first frame); `from_dict` converts old cell water |
+| Tests | `tests/unit/test_native_water.gd` (both steps, and that they agree) |
+
 ## Phase 85d: load times
 
 | Change | Where |

@@ -14,15 +14,16 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Water reworked (like Terraria): each tile holds an amount of water, drawn in the same
+  little cells. Water rushes into tunnels and caves as a body, sloshes and settles flat,
+  never climbs, and small amounts still trickle and gather into puddles.
+- The ocean never runs out: caves dug beside it flood and it stays full. Lakes and ponds
+  are still finite.
+- Salt water poured into fresh water sinks to the bottom instead of turning it salty.
 - Water is much faster to simulate: big floods (bombs by a lake, buckets into caves)
   stay smooth.
-- Mining under water: the hole fills right away and the air rises as one bubble,
-  making a pocket you can breathe in under the nearest ceiling, instead of thin stripes
-  of air creeping upward.
-
-- Water levels out like in Terraria: tunnels dug beside water fill all the way, edges
-  are flat, and a room dug up into rock from under water stays dry. Tiny slivers of
-  trapped air fill in.
+- Tunnels dug beside water fill all the way, edges are flat, and a room dug up into
+  rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
 - Worlds load much faster when you left off near the ocean (or anywhere far from the
@@ -32,6 +33,8 @@ the version also goes in `project.godot` (`application/config/version`).
 - Water settling into staircase slopes instead of spreading flat after an explosion.
 
 ### Try this
-- Dig a block out under water in a flooded cave and watch the air pocket form.
+- Dig a long tunnel off the bottom of a lake and watch it rush in.
+- Dig caves right next to the ocean: they flood, and the ocean stays full.
+- Pour some sea water into a pond: it sinks to the bottom.
 - Set off a few Bombs next to a lake and watch it drain and level out.
 - Pour a Clay Bucket into a dry cave.

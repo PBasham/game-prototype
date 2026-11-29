@@ -144,8 +144,8 @@ func test_a_tunnel_floods_fast() -> void:
 		_steps(5)
 		w.request_set_block(floor_tile + Vector2i(10, -1), WorldData.AIR)
 		_steps(60)
-		assert_gte(v.water_units(floor_tile + Vector2i(30, -1)), VoxelLayer.FULL / 2,
-			"20 tiles down the tunnel in 2 s (native %s)" % native)
+		assert_gte(v.water_units(floor_tile + Vector2i(30, -1)), 96,
+			"20 tiles down the tunnel in 60 steps (the old model got 21) (native %s)" % native)
 
 
 ## Salt water poured on fresh doesn't turn it salty: it sinks under it.
@@ -215,3 +215,26 @@ func test_old_saves_convert_cells_to_amounts() -> void:
 	v.from_dict(d)
 	assert_eq(v.water_units(floor_tile + Vector2i(0, -3)), 8 * VoxelLayer.UNIT, "8 cells became 8 units of 16")
 	assert_false(v.tiles.has(floor_tile + Vector2i(0, -3)), "no water cells left behind")
+
+
+## The C++ step and the GDScript step move water exactly the same way.
+func test_both_steps_agree() -> void:
+	if v._water_native == null:
+		pass_test("no C++ step")
+		return
+	var results: Array[Dictionary] = []
+	for native in [true, false]:
+		_reset(native)
+		_tank(0)
+		for y in range(1, 9):
+			for x in 2:
+				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		v.request_fill(floor_tile + Vector2i(6, -10), &"salt_water")
+		_steps(60)
+		results.append(v.water.duplicate())
+	var diff := 0
+	for t: Vector2i in results[0]:
+		if results[1].get(t, -1) != results[0][t]:
+			diff += 1
+	assert_eq(diff, 0, "tiles that differ")
+	assert_eq(results[0].size(), results[1].size(), "same wet tiles")

@@ -619,7 +619,7 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
 | Material | Behavior | Notes |
 | --- | --- | --- |
 | Sand | POWDER | Falls, piles at 45 degrees, sinks through water. One Sand item a cell. |
-| Water | LIQUID | Falls, and slides sideways toward any drop within `water_spread` (32) cells, so it levels out and then settles (a level pool costs nothing). Air under water rises as a bubble (Phase 94, below). No collision. You swim in it (survival.md). Siphon Liquid carries it. |
+| Water, Salt Water | LIQUID | Since Phase 97 not cells: an amount per tile (see "Water (Phase 97)" below), drawn as cells. No collision. You swim in it (survival.md). Siphon Liquid carries it. |
 | Sand Bricks | STATIC | Never moves. Only explosions turn a Sand Bricks block into cells. One Sand Bricks item a cell, like sand. |
 
 - **Sand falls:** a sand block (`TileDef.voxel`) with nothing whole under it (a solid
@@ -646,36 +646,52 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
   `fall_cells` 2 a step, `sand_sink_chance` 0.35, `sleep_steps` 30. Whole tiles of falling
   cells shift at once and full tiles boxed in by full tiles or rock are skipped, so a 200 block sand drop costs
   about 2 ms a step.
-- **Bubbles (Phase 94):** water with water above it and an open cell below drops as a
-  whole column (up to `bubble_reach` 64 cells, `fall_cells` a step), so the air from a
-  hole mined under water goes straight to the top: under the nearest ceiling (a
-  breathable pocket, which then spreads flat along the ceiling) or to the surface
-  (the level drops a hair). `bubble_reach` 0 brings back the old trickle.
-- **Leveling like Terraria (Phase 85c):** water only moves down and sideways, never up.
-  Water with water over it flows sideways into open space at its level, and water
-  under a ceiling keeps flowing along a tunnel when the water behind it reaches up to
-  more water (`level_sideways`, on). So holes and tunnels dug beside water under the
-  surface fill, pocket edges go flat, air under a shelf works its way out and up, and
-  a room dug up into rock from under water stays dry above its opening.
-- **Tiny pockets (Phase 85b):** an air pocket of `tiny_pocket_cells` (4) cells or fewer
-  under a ceiling fills in once its tile has sat still `pocket_settle_steps` (10), so
-  there are no scattered thin lines; bigger pockets stay to breathe in. 0 keeps them all.
 - **Fair turns (Phase 94):** a step goes over the active tiles bottom up; when its time
   (`step_budget_ms` 5) runs out, the next step carries on where it stopped, so with a
   lot of water moving the far or high water still gets its turn (no frozen water).
-- **Native (Phase 94):** the step runs in C++ (`addons/voxel_native`, about 14 times
-  faster: a 40x30 tile flood steps in about 2 ms instead of 27). Same rules as the
-  GDScript step, which stays behind `use_native` (on) until the native one is confirmed.
-  Building it: docs/code-map.md, "Native code".
+- **Native (Phase 94, 97):** sand steps in C++ (`VoxelStep`), water too (`WaterStep`),
+  both in `addons/voxel_native`. Same rules as the GDScript steps, which stay behind
+  `use_native` (on) until the native ones are confirmed. Building it: docs/code-map.md,
+  "Native code".
 - **Look:** cells are painted into 16x16 tile pictures at the terrain's detail. Grains
   carry a patch of the sand texture (picked by their shade), bricks show the texture
   where they are, water is see-through with a lighter surface. `cell_shade` (0.84)
   matches loose cells to the blocks the shader draws.
-- **Saving:** world meta "voxels" (material ids plus 16 bytes a tile). On load the water
-  around you is painted on the first frame (the rest a bit at a time).
+- **Saving:** world meta "voxels": material ids plus 16 bytes a tile for sand and bricks,
+  and "water" (tile: fresh | salt << 9). Saves from before Phase 97 (water as cells) load
+  as amounts. On load the water in view is there and painted on the first frame.
 - **F3:** the "water" line says which step runs (native or GDScript), how many tiles are
   active and the last step's time. Console `voxnative on|off` switches.
 - Dev console: `water <w> <h>`, `boom [radius]`, `voxels`, and `fill sand <w> <h>` to drop sand.
+
+## Water (Phase 97)
+
+Water works like Terraria: each tile holds an **amount** (`VoxelLayer.water`, 16 units a
+cell, 256 a full tile; fresh and salt kept apart), drawn as 4x4 cells like before: the
+amount rounded to cells, filled from the bottom row up, the middle columns first, with a
+lighter surface row. Water pouring off an edge is drawn as a thin stream.
+
+Each step, for every moving tile (bottom row first):
+- **Too full** (sand or a block came in): the extra goes up, then sideways.
+- **Down:** as much as the tile below has room for, salt first.
+- **Never up:** a room dug up into rock from under water stays dry.
+- **Sideways, as a body (the pipe model):** each edge between two tiles keeps a flow
+  that grows by `water_push` (0.6) times the difference in water each step and keeps
+  `water_momentum` (0.9) of itself. All flows are worked out from the same amounts, then
+  moved, so water rushes into a tunnel together, sloshes a little and settles flat
+  (tiles within `water_level_units` (2) count as level). Lower `water_momentum` for less
+  slosh, raise `water_push` for faster floods (0.9 max).
+- **Thin water** (under a cell) doesn't spread on flat ground; it runs into a bigger
+  neighbor, so leftover drops gather into puddles. A lone drop dries up when it settles.
+- **Salt under fresh:** salt water sinks through fresh (`salt_sink_units` 16 a step
+  swap places), so a bit of sea water poured into a pond sits at the bottom instead of
+  turning the pond salty. Fresh water is never turned into salt or salt into fresh.
+- **The sea is endless:** tiles where the generator put sea water refill to full
+  (`ocean_endless`, on). Lakes and ponds are finite.
+- **Sleep:** a tile that hasn't moved for `water_sleep_steps` (20) stops being stepped
+  until something next to it changes. A level lake costs nothing.
+- **Counting:** `count_in(tile, &"water")` is the fresh amount rounded to cells, so
+  bottles, buckets, the Siphon, catchers and barrels work in cells as before.
 
 ## Siphon Liquid (Phase 54)
 

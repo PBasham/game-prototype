@@ -383,15 +383,17 @@ func _register() -> void:
 		if a[0] == "kinds":
 			if world.voxels._native:
 				world.voxels._native.call("forget_kinds")
+			if world.voxels._water_native:
+				world.voxels._water_native.call("forget_kinds")
 			_print("Terrain forgotten: if stuck water moves now, tell Claude 'kinds'.")
 		elif a[0] == "wake":
 			var r := int(a[1]) if a.size() > 1 and a[1].is_valid_int() else 64
 			var at := world.wrap_tile(world.world_to_tile(world.player.global_position))
 			var n := 0
-			for t: Vector2i in world.voxels.tiles:
+			for t: Vector2i in world.voxels.water:
 				var dx := absi(posmod(t.x - at.x + world.data.width / 2, world.data.width) - world.data.width / 2)
 				if dx <= r and absi(t.y - at.y) <= r:
-					world.voxels._active[t] = 0
+					world.voxels._wactive[t] = 0
 					n += 1
 			_print("Woke %d water tiles: if stuck water moves now, tell Claude 'wake'." % n))
 	_add("loadtimes", "loadtimes", "How long loading this world took, part by part (Phase 85d). Copy it to Claude.", func(_a: PackedStringArray) -> void:
@@ -658,7 +660,7 @@ func _register() -> void:
 	_add("freeplace", "freeplace", "Toggle placing blocks and walls anywhere, with nothing next to or behind them.", func(_a: PackedStringArray) -> void:
 		world.item_user.free_place = not world.item_user.free_place
 		_print("Free placing %s." % ("on" if world.item_user.free_place else "off")))
-	_add("water", "water <w> <h>", "Fill the empty tiles in a box at the cursor with water (voxel cells).", _water)
+	_add("water", "water <w> <h>", "Fill the empty tiles in a box at the cursor with water (a full tile each).", _water)
 	_add("boom", "boom [radius]", "An explosion at the cursor (the Bomb's, radius in tiles, default 3).", func(a: PackedStringArray) -> void:
 		var r := float(a[0]) if a.size() > 0 and a[0].is_valid_float() else 3.0
 		world.request_explode(world.item_user.cursor(), r, 0.0, 40)

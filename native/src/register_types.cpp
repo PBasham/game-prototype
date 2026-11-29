@@ -1,4 +1,5 @@
 #include "voxel_step.h"
+#include "water_step.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -12,6 +13,7 @@ static void initialize_voxel_native(ModuleInitializationLevel level) {
 		return;
 	}
 	GDREGISTER_CLASS(VoxelStep);
+	GDREGISTER_CLASS(WaterStep);
 }
 
 static void uninitialize_voxel_native(ModuleInitializationLevel level) {}

@@ -23,7 +23,7 @@ const Z := 3
 ## Cells a falling grain or drop moves per step when nothing is under it.
 @export_range(1, 4) var fall_cells := 2
 ## Phase 97: water is an amount per tile, like Terraria (see "water" below): it pours
-## down, evens out sideways with lower neighbors, never moves up, and is drawn as cells.
+## down, flows sideways as a body (the pipe model below), never moves up, and is drawn as cells.
 ## Units per cell; a full tile holds 16 cells (256 units).
 const UNIT := 16
 const FULL := 256
@@ -394,7 +394,7 @@ func count_in(tile: Vector2i, material_id: StringName) -> int:
 # --- water (Phase 97) --------------------------------------------------------------------
 # An amount per tile, like Terraria: each step a tile pushes out what no longer fits (sand
 # or a block came in), pours down what the tile below can take, lets salt sink under
-# fresh, then evens out with lower neighbors left and right. It never moves up, so a room
+# fresh, then flows sideways as a body (the pipe model). It never moves up, so a room
 # dug up from under water stays dry. The sea's own tiles stay full (endless).
 
 static func _fresh(v: int) -> int:
@@ -1124,6 +1124,8 @@ func native_on() -> bool:
 func forget_terrain(t: Vector2i) -> void:
 	if _native:
 		_native.call("forget_kind", world.wrap_tile(t))
+	if _water_native:
+		_water_native.call("forget_kind", world.wrap_tile(t))
 
 
 ## For the C++ step: a tile's terrain as 0 open, 1 solid, 2 | shape << 4, 3 platform,
@@ -1167,6 +1169,7 @@ func _native_water_step() -> void:
 		"width_tiles": world.data.width, "height_tiles": world.data.height, "unit": UNIT,
 		"sleep_steps": water_sleep_steps, "level_units": water_level_units, "ocean_endless": ocean_endless,
 		"salt_sink_units": salt_sink_units, "sim_radius_tiles": sim_radius_tiles, "step_budget_ms": step_budget_ms,
+		"push": water_push, "momentum": water_momentum,
 	})
 	var at := Vector2i(0, -(1 << 30))
 	if world.player:
@@ -1185,6 +1188,7 @@ func reset_pass() -> void:
 	_pending_at = 0
 	_wpending.clear()
 	_wpending_at = 0
+	_hflow.clear()
 	if _water_native:
 		_water_native.call("reset_pass")
 	if _native:
