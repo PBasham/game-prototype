@@ -20,6 +20,8 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Water looks like the old pixel water again: falling water rushes and breaks into
+  droplets, and pools slosh when water pours in or you jump in, then settle.
 - Spell shots fly as far as Terraria's: off the screen instead of stopping halfway.
   The Familiar and Forest Spirit shoot enemies much farther away.
 - Abyssal Water Bolt goes through every enemy in its path and lights up the world
@@ -64,6 +66,7 @@ the version also goes in `project.godot` (`application/config/version`).
 - Water settling into staircase slopes instead of spreading flat after an explosion.
 
 ### Try this
+- Cannonball into a pond and watch the ripples spread.
 - Float your crossbow with Multishot and Homing and clear a cave of slimes.
 - Dig a long tunnel off the bottom of a lake and watch it rush in.
 - Dig caves right next to the ocean: they flood, and the ocean stays full.

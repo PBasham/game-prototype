@@ -38,6 +38,7 @@ func _data(t: Vector2i) -> Array[Color]:
 
 
 func test_a_full_tile_is_encoded_resting_and_full() -> void:
+	w.request_set_block(spot + Vector2i(0, 1), w.blocks.index_of(&"stone"))  # on the ground
 	v.request_fill(spot, &"water")
 	v._flush_paint()
 	var d := _data(spot)
@@ -57,6 +58,7 @@ func test_emptied_water_is_cleared() -> void:
 func test_rock_beside_water_gets_a_fringe() -> void:
 	var stone := w.blocks.index_of(&"stone")
 	w.request_set_block(spot + Vector2i(1, 0), stone)
+	w.request_set_block(spot + Vector2i(0, 1), stone)
 	v.request_fill(spot, &"water")
 	v._flush_paint()
 	var d := _data(spot + Vector2i(1, 0))
@@ -96,3 +98,62 @@ func test_pouring_water_makes_droplets_that_survive_beside_it() -> void:
 	v.water.erase(spot)
 	v.water_fx._spawn(0.0)
 	assert_false(v.water_fx._pours.has(spot), "a stopped pour is dropped")
+
+
+func _pool(width: int) -> Array[Vector2i]:
+	# A row of full water tiles in open air with stone under it (a one-tile-deep pool).
+	var stone := w.blocks.index_of(&"stone")
+	var tiles: Array[Vector2i] = []
+	for x in range(-1, width + 1):
+		w.request_set_block(spot + Vector2i(x, 1), stone)
+	w.request_set_block(spot + Vector2i(-1, 0), stone)
+	w.request_set_block(spot + Vector2i(width, 0), stone)
+	for x in width:
+		v.request_fill(spot + Vector2i(x, 0), &"water")
+		tiles.append(spot + Vector2i(x, 0))
+	v._flush_paint()
+	return tiles
+
+
+func test_a_pool_surface_is_flagged_for_ripples() -> void:
+	var tiles := _pool(4)
+	assert_eq(_data(tiles[1])[0].r8 & 64, 64, "surface tile")
+	assert_true(v.water_ripples._is_surface(tiles[1]))
+
+
+func test_ripples_spread_and_settle() -> void:
+	var tiles := _pool(10)
+	var r := v.water_ripples
+	var at := Vector2(tiles[5] * World.TILE) + Vector2(4, 0)
+	r.disturb(at, 40.0, 2.0)
+	assert_gt(r.active_count(), 0)
+	for i in 3:
+		r._step(1.0 / 30.0)
+	assert_gt(absf(r.height_at(at.x, tiles[5].y)), 0.1, "pushed down")
+	for i in 9:
+		r._step(1.0 / 30.0)
+	assert_gt(absf(r.height_at(at.x + 2 * World.TILE, tiles[5].y)), 0.0001, "spread along the surface")
+	for i in 600:
+		r._step(1.0 / 30.0)
+	assert_eq(r.active_count(), 0, "settled flat again")
+
+
+func test_a_full_tile_in_the_air_pours() -> void:
+	# Phase 102: falling full water is drawn as a stream with broken-up edges.
+	v.request_fill(spot, &"water")
+	v._flush_paint()
+	var d := _data(spot)
+	assert_eq(d[0].r8 & 3, 2, "pouring")
+	assert_eq(d[0].r8 & (16 | 32 | 128), 16 | 32 | 128, "open left, right and above")
+
+
+func test_ripples_stay_on_the_water() -> void:
+	var tiles := _pool(2)
+	var r := v.water_ripples
+	r.disturb(Vector2(tiles[0] * World.TILE) + Vector2(4, 0), 60.0, 2.0)
+	for i in 30:
+		r._step(1.0 / 30.0)
+	var wall_x := (tiles[1].x + 1) * World.TILE + 2.0
+	assert_eq(r.height_at(wall_x, tiles[0].y), 0.0, "nothing beyond the pool's wall")
+	r.disturb(Vector2(spot * World.TILE) + Vector2(4, -40 * World.TILE), 60.0)
+	assert_lte(r.active_count(), 2 * WaterRipples.COLS, "no ripples in the air")

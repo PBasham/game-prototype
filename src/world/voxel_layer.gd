@@ -99,6 +99,7 @@ var _water_native: RefCounted
 var water_view: WaterView
 ## Phase 100: droplets and splashes where water pours (see WaterFx).
 var water_fx: WaterFx
+var water_ripples: WaterRipples
 var _last_paint_us := 0
 ## The flow on each tile's right edge (units a step, + to the right).
 
@@ -184,6 +185,10 @@ func setup(w: World) -> void:
 	water_fx.name = "WaterFx"
 	water_fx.layer = self
 	add_child(water_fx)
+	water_ripples = WaterRipples.new()
+	water_ripples.name = "WaterRipples"
+	water_ripples.layer = self
+	add_child(water_ripples)
 	_collision = TileMapLayer.new()
 	_collision.name = "VoxelCollision"
 	_collision.visible = false
@@ -510,7 +515,8 @@ func _water_shape(t: Vector2i) -> PackedInt32Array:
 ## room below (Phase 97f: a nearly full tile below doesn't turn a few drops above it into
 ## a tall column that flickers on a lake's surface).
 func _pours(t: Vector2i) -> bool:
-	if not water.has(t) or water_units(t) >= capacity(t):
+	# Phase 102: a full tile falling pours too (drawn as rushing water, not a block).
+	if not water.has(t):
 		return false
 	var below := Vector2i(t.x, t.y + 1)
 	return below.y < world.data.height and capacity(below) - water_units(below) >= 2 * UNIT
@@ -575,7 +581,7 @@ func _repaint_water(t: Vector2i, old: int, now: int) -> void:
 		return
 	var cap := capacity(t)
 	var emptied := (oa == 0) != (na == 0)
-	var pours := na > 0 and na < cap and _falls(t)
+	var pours := na > 0 and _falls(t)
 	if pours and water_fx and _pours(t):
 		water_fx.add_pour(t)
 	# Its own picture: rows drawn, salt rows, or a pouring column's width.
@@ -1910,17 +1916,26 @@ func _encode_water(t: Vector2i) -> void:
 	var open := open_mask(t)
 	var a := _fresh(v) + _salt(v)
 	var s: PackedInt32Array
-	if a >= FULL and open == 0xFFFF:
+	if a >= FULL and open == 0xFFFF and not _pours(t):
 		s = PackedInt32Array([1, 0xFFFF, _fill_rows(open, _salt(v)), 0, 16])  # full: the common case
 	else:
 		s = _water_shape(t)
 	var flags: int = s[0] | ((4 if _salt(v) * 2 > a else 0))
-	if s[0] == 1 and (s[1] & 1) == 1:
-		# The top row is filled: a surface line there if nothing covers it from above.
+	if s[0] == 1:
 		var above := Vector2i(t.x, t.y - 1)
 		var covered := water.has(above) and (water_units(above) >= 8 or _pours(above))
 		if not covered and _terrain_kind(above) != 1:
-			flags |= 8
+			flags |= 64  # Phase 102: a surface tile (its top ripples)
+			if (s[1] & 1) == 1:
+				flags |= 8  # the top row is filled: a surface line there
+	if s[0] == 2:
+		# Phase 102: which sides of the stream are open air (they break up as it falls).
+		if not water.has(Vector2i(world.data.wrap_x(t.x - 1), t.y)):
+			flags |= 16
+		if not water.has(Vector2i(world.data.wrap_x(t.x + 1), t.y)):
+			flags |= 32
+		if not water.has(Vector2i(t.x, t.y - 1)):
+			flags |= 128
 	var span: int = s[3] * 17 + s[4]
 	water_view.set_tile(t, Color8(flags, s[2] & 255, (s[2] >> 8) & 255, span),
 		Color8(open & 255, (open >> 8) & 255, s[1] & 255, (s[1] >> 8) & 255))

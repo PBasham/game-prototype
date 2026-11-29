@@ -702,6 +702,22 @@ them up where it lands (`splashes_per_second` 10); they fall with `gravity` 420 
 on ground or resting water, at most `max_particles` (700). Only a picture: no water is
 made or moved. `VoxelLayer._repaint_water` tells it which tiles pour.
 
+**The voxel look, drawn (Phase 102):** the water stays Terraria's tile amounts; only the
+picture is pixel-fine, so it costs nothing in multiplayer (each player's game draws its
+own). Falling water (even full tiles) is drawn pouring: its open sides and top break up
+into falling pixels (`pour_ragged` 0.45 in water.gdshader; thin streams drip,
+`pour_gaps` 0.3; flags 16/32/128 on a pouring tile = open left, right, above). Droplets
+are art pixels (`WaterFx.drop_px` 0.5) and splash out sideways where a stream lands.
+Surfaces ripple (`WaterRipples`, src/world/water_ripples.gd): a height every half tile
+along a surface (flag 64 on a resting tile = the top of its water, uncovered), blended
+pixel by pixel in the shader, spreading like a string and fading (`spread` 400,
+`stiffness` 4, `damping` 2.2, `max_height` 5 art pixels, 30 steps a second, at most
+`max_columns` 3000 moving). What pushes it: a stream landing (`WaterFx.stream_push` 9,
+churning), droplets falling back in (`drop_push` 2.5), you crossing the surface
+(`player_splash` 22) and wading along it (`player_wade` 1.2). Console `ripple
+[strength]` pushes it at the cursor. A crest can rise into the tile above, except across
+a 16-tile region's edge.
+
 **Flow (Phase 98, Terraria's rules):** each step runs `water_passes` (4) passes over the
 moving water, bottom row first, alternating left to right and right to left. In a pass,
 each tile:

@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 102, the voxel look back (drawn only)
+
+- **Patrick:** missed how pleasing the old voxel water looked; asked whether it could
+  come back with the new flow, and what multiplayer means for it. Picked option 1.
+- **Decided:** keep Terraria's tile amounts as the real water (it levels, it's fast and
+  cheap to send in multiplayer) and draw it pixel-fine on top: falling water as streams
+  breaking into pixels, art-pixel droplets and sideways splashes, surface ripples from
+  streams, drops and you. All picture, made by each player's game; nothing new is shared.
+  Rejected: voxel particles that turn back into amounts (hard, chaotic, bad for
+  multiplayer) and full voxel water (256x the data, slow leveling, worst for multiplayer).
+
 ## 2026-11-29: Phase 101, Floating Crossbow
 
 - **Patrick:** first of a family: each weapon type gets a floating spell. A weak first

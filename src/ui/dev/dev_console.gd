@@ -669,6 +669,10 @@ func _register() -> void:
 		world.item_user.free_place = not world.item_user.free_place
 		_print("Free placing %s." % ("on" if world.item_user.free_place else "off")))
 	_add("water", "water <w> <h>", "Fill the empty tiles in a box at the cursor with water (a full tile each).", _water)
+	_add("ripple", "ripple [strength]", "Push the water surface at the cursor (Phase 102 ripples; default 40).", func(a: PackedStringArray) -> void:
+		var k := float(a[0]) if a.size() > 0 and a[0].is_valid_float() else 40.0
+		world.voxels.water_ripples.disturb(world.item_user.cursor(), k, 6.0)
+		_print("%d columns rippling." % world.voxels.water_ripples.active_count()))
 	_add("boom", "boom [radius]", "An explosion at the cursor (the Bomb's, radius in tiles, default 3).", func(a: PackedStringArray) -> void:
 		var r := float(a[0]) if a.size() > 0 and a[0].is_valid_float() else 3.0
 		world.request_explode(world.item_user.cursor(), r, 0.0, 40)

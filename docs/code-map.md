@@ -602,6 +602,16 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 102: voxel-looking water (drawn)
+
+| Change | Where |
+| --- | --- |
+| Ripples | `src/world/water_ripples.gd` (`WaterRipples`: `disturb`, `_step`, `_upload`, `_player_splashes`), made in `VoxelLayer` setup (`water_ripples`); shader `ripple_tex`, `ripple_at`, crest in the air tile above |
+| Falling water pours | `VoxelLayer._pours` (full tiles too), `_encode_water` (flags 16/32/128 for streams, 64 for surfaces); shader `pour_ragged`, `pour_gaps` |
+| Droplets | `WaterFx` (`drop_px`, `stream_push`, `drop_push`, sideways splashes) |
+| Console | `ripple [strength]` |
+| Tests | `test_water_view.gd` (surface flag, ripples spread and settle, stay on the water, full tile in the air pours) |
+
 ## Phase 101: Floating Crossbow, Wooden Crossbow, bolts, rope recipe
 
 | Change | Where |

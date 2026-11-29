@@ -15,6 +15,16 @@ uniform float shimmer = 0.05;
 uniform float shimmer_speed = 1.3;
 uniform float flow_streaks = 0.09;
 uniform float flow_speed = 26.0;
+// Phase 102: the old voxel water's look, drawn (the water underneath is tile amounts).
+// Pouring streams break into falling pixels at their edges, thin ones into drips:
+uniform float pour_ragged = 0.45;
+uniform float pour_gaps = 0.3;
+// Surface ripples from WaterRipples: one byte a column (half a tile) and tile row, 128
+// flat, 1 = one art pixel down (into the water) or up (a crest); blended between
+// columns, so the surface moves a pixel at a time.
+uniform sampler2D ripple_tex : filter_linear;
+uniform vec2 ripple_origin = vec2(0.0);
+uniform vec2 ripple_size = vec2(0.0);
 
 varying vec2 world_px;
 
@@ -40,6 +50,25 @@ int byte_of(float v) {
 	return int(v * 255.0 + 0.5);
 }
 
+int ripple_at(float x, float row) {
+	vec2 q = vec2(x / 4.0, row) - ripple_origin;
+	if (q.x < 0.5 || q.y < 0.0 || q.x >= ripple_size.x - 0.5 || q.y >= ripple_size.y) {
+		return 0;
+	}
+	vec2 uv = vec2(q.x / ripple_size.x, (floor(q.y) + 0.5) / ripple_size.y);
+	return int(round(texture(ripple_tex, uv).r * 255.0)) - 128;
+}
+
+// The top filled art row of a resting tile (16 when none).
+int top_row_of(int rows) {
+	for (int i = 0; i < 16; i++) {
+		if (((rows >> i) & 1) == 1) {
+			return i;
+		}
+	}
+	return 16;
+}
+
 void fragment() {
 	vec2 p = UV * vec2(32.0, 16.0);
 	ivec2 tile = ivec2(floor(p));
@@ -50,11 +79,37 @@ void fragment() {
 	int kind = flags & 3;
 	int open = byte_of(d2.r) | (byte_of(d2.g) << 8);
 	int cell = (a.y / 4) * 4 + a.x / 4;
-	if (kind == 0 || (kind != 3 && ((open >> cell) & 1) == 0)) {
+	float col_x = floor(world_px.x * 2.0) * 0.5 + 0.25;  // the art pixel's middle
+	float tile_row = floor(world_px.y / 8.0);
+	if (kind == 0) {
+		// Air over a surface: a ripple's crest can rise into it (within this region).
+		if (tile.y % 16 == 15) {
+			discard;
+		}
+		vec4 b1 = texelFetch(TEXTURE, tile + ivec2(0, 1), 0);
+		vec4 b2 = texelFetch(TEXTURE, tile + ivec2(16, 1), 0);
+		int bf = byte_of(b1.r);
+		if ((bf & 3) != 1 || ((bf >> 6) & 1) == 0) {
+			discard;
+		}
+		int top_b = top_row_of(byte_of(b2.b) | (byte_of(b2.a) << 8));
+		int crest = top_b + ripple_at(col_x, tile_row + 1.0);
+		if (crest >= 0 || a.y < 16 + crest) {
+			discard;
+		}
+		vec4 cc = ((bf >> 2) & 1) == 1 ? salt_color : fresh_color;
+		vec3 c3 = detail(cc.rgb, false);
+		if (a.y == 16 + crest) {
+			c3 = mix(c3, vec3(1.0), surface_light);
+		}
+		COLOR = vec4(c3, alpha);
+	} else {
+	if (kind != 3 && ((open >> cell) & 1) == 0) {
 		discard;
 	}
 	bool salty = ((flags >> 2) & 1) == 1;
 	bool top_open = ((flags >> 3) & 1) == 1;
+	bool surface = ((flags >> 6) & 1) == 1;
 	vec4 col = salty ? salt_color : fresh_color;
 	if (kind == 3) {
 		// Rock beside water: its edges filled where the water touches, f deep.
@@ -76,17 +131,42 @@ void fragment() {
 		if (a.x < x0 || a.x >= x1) {
 			discard;
 		}
+		// Ragged, falling edges; thin streams break into drips.
+		float n = cell_hash(vec2(floor(world_px.x * 2.0), floor(world_px.y * 2.0 - TIME * flow_speed * 2.0)));
+		bool open_l = ((flags >> 4) & 1) == 1;
+		bool open_r = ((flags >> 5) & 1) == 1;
+		bool open_top = ((flags >> 7) & 1) == 1;
+		bool edge = (a.x == x0 && (x0 > 0 || open_l)) || (a.x == x1 - 1 && (x1 < 16 || open_r));
+		if (edge && n < pour_ragged) {
+			discard;
+		}
+		// The top of a falling sheet breaks up too (it isn't a square block).
+		if (open_top && a.y < 3 && n < pour_ragged * (1.0 - float(a.y) / 3.0) + 0.15) {
+			discard;
+		}
+		if (x1 - x0 <= 4 && n > 1.0 - pour_gaps) {
+			discard;
+		}
 		COLOR = vec4(detail(col.rgb, true), alpha);
 	} else {
 		int rows = byte_of(d2.b) | (byte_of(d2.a) << 8);
-		if (((rows >> a.y) & 1) == 0) {
+		int top_at = -1;
+		if (surface) {
+			// The surface tile: its top moves with the ripples.
+			top_at = top_row_of(rows) + ripple_at(col_x, tile_row);
+			if (a.y < top_at) {
+				discard;
+			}
+		} else if (((rows >> a.y) & 1) == 0) {
 			discard;
 		}
 		int srows = byte_of(d1.g) | (byte_of(d1.b) << 8);
 		col = ((srows >> a.y) & 1) == 1 ? salt_color : fresh_color;
 		// The surface: nothing filled above this row and open air there.
 		bool top;
-		if (a.y == 0) {
+		if (surface) {
+			top = a.y == top_at;
+		} else if (a.y == 0) {
 			top = top_open;
 		} else {
 			int up_cell = ((a.y - 1) / 4) * 4 + a.x / 4;
@@ -98,4 +178,5 @@ void fragment() {
 		}
 		COLOR = vec4(col.rgb, alpha);
 	}
+	}  // kind != 0
 }

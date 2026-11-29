@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 102: voxel-looking water (branch phase-102-water-pixels)**
+- [ ] Break into a cave from under a lake, and dig a shaft beside one: the water rushes in as streams breaking into pixels at their sides, not falling blocks.
+- [ ] Where a stream lands in a pool the surface churns, and droplets splash out sideways.
+- [ ] Jump into a pond, wade along it, jump out: the surface sloshes and settles flat.
+- [ ] Console `ripple 60` at the cursor on a pool; tweak `WaterRipples` and the shader's `pour_ragged` / `pour_gaps` if it's too much or too little.
+- [ ] FPS steady with a big waterfall and a lot of sloshing (F3).
+
 **Phase 101: Floating Crossbow (branch phase-101-floating-crossbow)**
 - [ ] Workbench, Items tab: Rope (2 Wood = 3), Wooden Crossbow (8 Wood, 2 Rope), Wooden Bolts (1 Wood, 1 Stone = 10).
 - [ ] Hold the crossbow and left click: a bolt flies at the cursor (one used), about one a second; with none left it says "No Wooden Bolts". Bolts that hit a block sometimes drop back.
