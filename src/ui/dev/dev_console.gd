@@ -394,6 +394,9 @@ func _register() -> void:
 					world.voxels._active[t] = 0
 					n += 1
 			_print("Woke %d water tiles: if stuck water moves now, tell Claude 'wake'." % n))
+	_add("loadtimes", "loadtimes", "How long loading this world took, part by part (Phase 85d). Copy it to Claude.", func(_a: PackedStringArray) -> void:
+		for line in world.load_report():
+			_print(line))
 	_add("tile", "tile [dx dy]", "What's in a tile: block, shape, wall, voxel cells. At the cursor, or dx, dy tiles from your feet (Phase 95, for scripted checks).", _tile)
 	_add("grow", "grow", "Grow every sapling into a tree now.", func(_a: PackedStringArray) -> void:
 		_print("%d saplings growing." % world.plants.grow_all()))

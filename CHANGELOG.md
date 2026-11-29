@@ -25,7 +25,8 @@ the version also goes in `project.godot` (`application/config/version`).
   trapped air fill in.
 
 ### Fixed
-- Worlds load faster, especially after a lot of play.
+- Worlds load much faster when you left off near the ocean (or anywhere far from the
+  spawn), and faster after a lot of play.
 - Water in view appears right away when you load a world instead of filling in.
 - Water stopping partway when a lot of it was moving at once.
 - Water settling into staircase slopes instead of spreading flat after an explosion.

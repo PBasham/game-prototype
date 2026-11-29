@@ -602,6 +602,13 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 85d: load times
+
+| Change | Where |
+| --- | --- |
+| Timing | `World._load_mark`, `load_times`, `load_report`, `_track_load_frames` (F3 "load" line, printed once); console `loadtimes` |
+| Start where you left off | `World._ready` reads META_POSITIONS before `renderer.load_all_now` (it used to build the spawn area too, and the light map spanned both) |
+
 ## Phase 96: new spells
 
 | Change | Where |

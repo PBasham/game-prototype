@@ -165,6 +165,7 @@ var _autosave_left := 0.0
 
 
 func _ready() -> void:
+	_load_mark("")
 	if OS.is_debug_build():
 		DevMagic._register()  # so `give dev_focus` and the Creative window have them
 	Game.set_state(Game.State.LOADING)
@@ -182,6 +183,7 @@ func _ready() -> void:
 	data.generator = generator.generate_chunk
 	if not info.temporary and not info.path.is_empty():
 		data.saved = WorldSave.load_chunks(info.path, blocks, walls, objects)
+		_load_mark("read the save's chunks")
 		var saved_shapes := WorldSave.read_extra(info.path, WorldSave.META_SHAPES)
 		for key: String in saved_shapes:
 			var sp := key.split(",")
@@ -246,7 +248,9 @@ func _ready() -> void:
 			var np := key.split(",")
 			chest_names[Vector2i(int(np[0]), int(np[1]))] = String(names[key])
 		_saved_map = WorldSave.read_extra(info.path, WorldSave.META_MAP)
+		_load_mark("read plants, chests, map")
 		voxels.from_dict(WorldSave.read_extra(info.path, WorldSave.META_VOXELS))
+		_load_mark("saved water and sand")
 		sea_flora.from_dict(WorldSave.read_extra(info.path, WorldSave.META_SEA_PLANTS))
 		var saved_liquids: Dictionary = WorldSave.read_extra(info.path, WorldSave.META_LIQUIDS)
 		for key: String in saved_liquids:
@@ -272,9 +276,18 @@ func _ready() -> void:
 	if DevCli.spawn_x >= 0:
 		spawn = Vector2i(DevCli.spawn_x, generator.surface_at(DevCli.spawn_x))
 	player.position = tile_to_world(spawn) + Vector2(TILE * 0.5, 0)
+	if is_saved() and DevCli.spawn_x < 0:
+		# Phase 85d: start the land where you left off. Loading the spawn first, then
+		# moving, built both areas and lit everything between them (seconds near the sea).
+		var spots: Dictionary = WorldSave.read_extra(info.path, WorldSave.META_POSITIONS)
+		if spots.has(character.name):
+			var a: Array = spots[character.name]
+			player.position = Vector2(float(a[0]), float(a[1]))
+	_load_mark("setting up")
 	renderer.load_all_now(player.position)
 	add_child(player)
 	teleport_player(player.position)
+	_load_mark("land around you")
 	player.hunger_on = info.hunger
 	player.thirst_on = info.thirst
 	player.clock = clock
@@ -321,6 +334,7 @@ func _ready() -> void:
 			player_spots[who] = Vector2(float(a[0]), float(a[1]))
 		if DevCli.spawn_x < 0:
 			_place_at_saved_spot()
+			_load_mark("land around where you left off")
 	if is_saved():
 		for d: Dictionary in WorldSave.read_extra(info.path, WorldSave.META_BAGS).get("list", []):
 			_bags.add_child(ItemBag.from_dict(self, d))
@@ -350,6 +364,7 @@ func _ready() -> void:
 	block_changed.connect(func(t: Vector2i, _o: int, _n: int) -> void: _check_supports(t))
 	wall_changed.connect(func(t: Vector2i, _o: int, _n: int) -> void: _check_supports(t))
 	lights.rebuild_now()
+	_load_mark("lighting")
 
 	if OS.is_debug_build():
 		brush = DebugBrush.new()
@@ -387,11 +402,65 @@ func _ready() -> void:
 	_autosave_left = autosave_minutes * 60.0
 
 	DebugOverlay.watch("world", "%s: %s %dx%d seed %d" % [info.name, info.kind, data.width, data.height, info.seed])
+	_load_mark("the rest")
 	Game.set_state(Game.State.PLAYING)
 	EventBus.world_loaded.emit()
 
 
+## Load timing (Phase 85d): how long each part of loading took, in ms, plus the first
+## second of play (the water, plants and land still arriving). F3 "load" line; console
+## `loadtimes` lists it.
+var load_times: Array[Array] = []
+var _load_t := 0
+var _load_start := 0
+var _load_frames := 0
+var _load_frames_t := 0
+var _load_slowest := 0
+
+
+func _load_mark(label: String) -> void:
+	var now := Time.get_ticks_usec()
+	if label == "":
+		_load_start = now
+	else:
+		load_times.append([label, (now - _load_t) / 1000.0])
+	_load_t = now
+
+
+func load_total_ms() -> float:
+	var total := 0.0
+	for e in load_times:
+		total += float(e[1])
+	return total
+
+
+## The lines `loadtimes` prints.
+func load_report() -> PackedStringArray:
+	var out := PackedStringArray(["Loading %s took %.0f ms:" % [info.name, load_total_ms()]])
+	for e in load_times:
+		out.append("  %s: %.0f ms" % [e[0], e[1]])
+	if _load_frames >= 60:
+		out.append("  first 60 frames of play: %.0f ms (slowest frame %.0f ms)" % [_load_frames_t / 1000.0, _load_slowest / 1000.0])
+	return out
+
+
+func _track_load_frames() -> void:
+	if _load_frames >= 60:
+		return
+	var now := Time.get_ticks_usec()
+	if _load_frames > 0:
+		_load_slowest = maxi(_load_slowest, now - _load_t)
+	_load_frames_t += now - _load_t if _load_frames > 0 else 0
+	_load_t = now
+	_load_frames += 1
+	if _load_frames == 60:
+		var line := "%.0f ms (+%.0f ms first second)" % [load_total_ms(), _load_frames_t / 1000.0]
+		DebugOverlay.watch("load", line)
+		print("World load: ", " | ".join(load_report()))
+
+
 func _process(delta: float) -> void:
+	_track_load_frames()
 	if autosave_minutes > 0.0 and is_saved():
 		_autosave_left -= delta
 		if _autosave_left <= 0.0:

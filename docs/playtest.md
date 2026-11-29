@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 85d: load times (branch phase-85d-load-times)**
+- [ ] Load your Testing world where you left off at the ocean: much faster than before.
+- [ ] F3 has a "load" line (after the first second); console `loadtimes` lists each part. Send it to Claude if a load feels slow.
+
 **Phase 96: new spells (branch phase-96-new-spells)**
 - [ ] Console `learn arrow_shot` (and the others) or the Spell Weaving Table; `give tome_abyssal_water_bolt`.
 - [ ] Arrow Shot: a fast green arrow, straight; Empower shows Swift and Rapid.

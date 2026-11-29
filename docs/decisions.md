@@ -2,6 +2,18 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 85d, load times; water rework next
+
+- **Patrick (85c review):** loading near the ocean is much slower; big caves beside the
+  ocean fill slowly in a staircase; the ocean dropped; can water work exactly like
+  Terraria (an amount per tile) but keep the voxel look?
+- **Claude:** loads near the sea built the spawn area and then your spot, and lit the
+  whole box between them: 5.1 s to 0.9 s by starting where you left off. Load timing in
+  F3 and `loadtimes`. The ocean dropped because opened caves (about 154,000 dry tiles
+  near the coast) drained it. Agreed: Phase 97 reworks water to Terraria's amount per
+  tile (fast, moves together, still trickles) drawn voxel style; sand stays cell voxels;
+  the ocean becomes endless; lakes and ponds stay finite.
+
 ## 2026-11-28: Phase 96, new spells
 
 - **Patrick:** add the noted spells now (Abyssal Water Bolt and its tome, Air Bubble,
