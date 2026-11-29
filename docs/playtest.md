@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 98: Terraria's water flow (branch phase-98-terraria-water)**
+- [ ] Break into a lake: water rushes in and the surface goes flat right away, no jitter or sway.
+- [ ] Long tunnels off a lake or the ocean fill fast and all the way.
+- [ ] A bucket on flat ground: an even layer. Waterfalls: streams and sheets.
+- [ ] F3 "water": active tiles drop to 0 soon after things settle.
+- [ ] Tunables on VoxelLayer: `water_passes` (speed, 1 to 8), `water_reach` (1 to 3).
+
 **Phase 97f: kelp FPS, surface flicker (branch phase-97f-water-fixes)**
 - [ ] Standing among kelp on the sea floor: FPS stays up.
 - [ ] Lake surfaces: no tall flickering columns.

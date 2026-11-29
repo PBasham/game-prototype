@@ -63,7 +63,6 @@ func _reset(native: bool) -> void:
 	v.use_native = native
 	v.water.clear()
 	v._wactive.clear()
-	v._hflow.clear()
 	v.reset_pass()
 
 
@@ -222,6 +221,7 @@ func test_both_steps_agree() -> void:
 		pass_test("no C++ step")
 		return
 	var results: Array[Dictionary] = []
+	v.step_budget_ms = 10000.0  # whole passes every step on both (the GDScript one is slower)
 	for native in [true, false]:
 		_reset(native)
 		_tank(0)
@@ -231,6 +231,7 @@ func test_both_steps_agree() -> void:
 		v.request_fill(floor_tile + Vector2i(6, -10), &"salt_water")
 		_steps(60)
 		results.append(v.water.duplicate())
+	v.step_budget_ms = 5.0
 	var diff := 0
 	for t: Vector2i in results[0]:
 		if results[1].get(t, -1) != results[0][t]:

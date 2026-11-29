@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 98, Terraria's water flow
+
+- **Patrick:** switch to Terraria's way (after the research in 97f).
+- **Claude:** water falls, then averages with up to 3 tiles each side, several passes a
+  step in C++; no momentum (no sloshing; the sway is gone). Kept the exact row evening,
+  salt, the endless sea, thin-water rule and sleep.
+
 ## 2026-11-29: Phase 97f, kelp FPS and surface flicker; plan for 98 and 99
 
 - **Patrick (97e):** 16 to 30 FPS among kelp; lake surfaces still jitter; lights lag

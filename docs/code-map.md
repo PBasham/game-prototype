@@ -602,6 +602,14 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 98: Terraria's water flow
+
+| Change | Where |
+| --- | --- |
+| Passes and averaging | `VoxelLayer.water_step` (`water_passes`, `_wpass`, `_pass_from(set, rightward)`), `_flow` then `_spread` (`water_reach`); C++ `WaterStep::step`, `flow`, `spread` |
+| Removed | the pipe flow (`water_push`, `water_momentum`, `_hflow`, `_flow_sideways`, `_edge_flow`), `water_level_units` |
+| Kept | `_settle_runs` (`_rests` is now just "whole open tile, not falling"), salt, the sea, sleep |
+
 ## Phase 97e: water drawn on the GPU
 
 | Change | Where |

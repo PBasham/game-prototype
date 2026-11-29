@@ -17,8 +17,6 @@ void WaterStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("forget_kinds"), &WaterStep::forget_kinds);
 	ClassDB::bind_method(D_METHOD("step", "water", "tiles", "active", "center", "tick"), &WaterStep::step);
 	ClassDB::bind_method(D_METHOD("reset_pass"), &WaterStep::reset_pass);
-	ClassDB::bind_method(D_METHOD("flow_at", "tile"), &WaterStep::flow_at);
-	ClassDB::bind_method(D_METHOD("flow_count"), &WaterStep::flow_count);
 }
 
 void WaterStep::configure(const Dictionary &s) {
@@ -26,13 +24,12 @@ void WaterStep::configure(const Dictionary &s) {
 	height_tiles = int(s.get("height_tiles", 1));
 	unit = int(s.get("unit", 16));
 	sleep_steps = int(s.get("sleep_steps", 20));
-	level_units = int(s.get("level_units", 2));
 	ocean_endless = bool(s.get("ocean_endless", true));
 	salt_sink_units = int(s.get("salt_sink_units", 16));
 	sim_radius = int(s.get("sim_radius_tiles", 96));
 	budget_ms = double(s.get("step_budget_ms", 5.0));
-	push = double(s.get("push", 0.6));
-	momentum = double(s.get("momentum", 0.9));
+	passes = std::max(1, int(s.get("passes", 4)));
+	reach = std::clamp(int(s.get("reach", 3)), 1, 3);
 	settle_max_run = int(s.get("settle_max_run", 512));
 }
 
@@ -45,15 +42,8 @@ void WaterStep::forget_kinds() { kinds.clear(); }
 void WaterStep::reset_pass() {
 	pending.clear();
 	pending_at = 0;
-	hflow.clear();
+	pass_count = 0;
 }
-
-double WaterStep::flow_at(const Vector2i &t) const {
-	auto it = hflow.find(key(t));
-	return it == hflow.end() ? 0.0 : it->second;
-}
-
-int64_t WaterStep::flow_count() const { return int64_t(hflow.size()); }
 
 int WaterStep::wrap_x(int x) const {
 	int r = x % width_tiles;
@@ -195,7 +185,7 @@ bool WaterStep::alone(const Vector2i &t) {
 	return !has_water(Vector2i(wrap_x(t.x - 1), t.y)) && !has_water(Vector2i(wrap_x(t.x + 1), t.y));
 }
 
-void WaterStep::build_pass(Dictionary &active, const Vector2i &center, int64_t tick) {
+void WaterStep::build_pass(Dictionary &active, const Vector2i &center, bool rightward) {
 	pending.clear();
 	pending_at = 0;
 	Array keys = active.keys();
@@ -212,7 +202,6 @@ void WaterStep::build_pass(Dictionary &active, const Vector2i &center, int64_t t
 		}
 		pending.push_back(t);
 	}
-	bool rightward = (tick & 1) == 0;
 	std::sort(pending.begin(), pending.end(), [rightward](const Vector2i &a, const Vector2i &b) {
 		if (a.y != b.y) {
 			return a.y > b.y;
@@ -282,112 +271,142 @@ bool WaterStep::flow(const Vector2i &t, bool flip) {
 			}
 		}
 	}
+	if (f + s > 0 && !falls(t)) {
+		if (spread(t, f, s)) {
+			changed = true;
+		}
+	}
 	if (changed) {
 		set_water(t, f, s);
 	}
 	return changed;
 }
 
-// VoxelLayer._edge_flow.
-void WaterStep::edge_flow(const Vector2i &a, const Vector2i &b, std::vector<std::pair<Vector2i, double>> &edges,
-		std::unordered_set<int64_t> &in_edges) {
-	int64_t ka = key(a);
-	if (capacity(a) <= 0 || capacity(b) <= 0) {
-		hflow.erase(ka);
-		return;
+// VoxelLayer._spread: Terraria's sideways rule. t (holding f, s) and the open tiles beside
+// it, up to `reach` each side, all take the average. Updates f, s; true if anything changed.
+bool WaterStep::spread(const Vector2i &t, int &f, int &s) {
+	int a = f + s;
+	bool thin = a < 2 * unit;
+	std::vector<Vector2i> lefts;
+	std::vector<Vector2i> rights;
+	for (int dir = -1; dir <= 1; dir += 2) {
+		for (int k = 1; k <= reach; k++) {
+			Vector2i n(wrap_x(t.x + dir * k), t.y);
+			if (capacity(n) <= 0) {
+				break;
+			}
+			if (units(n) == 0 && thin && !falls(n) && !on_water(n)) {
+				break;
+			}
+			(dir < 0 ? lefts : rights).push_back(n);
+		}
 	}
-	int na = units(a);
-	int nb = units(b);
-	if (na == 0 && nb == 0) {
-		hflow.erase(ka);
-		return;
+	std::vector<Vector2i> cells(lefts.rbegin(), lefts.rend());
+	cells.push_back(t);
+	cells.insert(cells.end(), rights.begin(), rights.end());
+	int count = int(cells.size());
+	if (count < 2) {
+		return false;
 	}
-	if ((nb == 0 && na < 2 * unit && !falls(b) && !on_water(b)) || (na == 0 && nb < 2 * unit && !falls(a) && !on_water(a))) {
-		hflow.erase(ka);
-		return;
+	std::vector<int> amounts(count), salts(count), caps(count);
+	int total = 0;
+	int salt_total = 0;
+	int lo = 1 << 30;
+	int hi = 0;
+	for (int i = 0; i < count; i++) {
+		int uf, us;
+		if (cells[i] == t) {
+			uf = f;
+			us = s;
+		} else {
+			W &w = at(cells[i]);
+			uf = w.f;
+			us = w.s;
+		}
+		amounts[i] = uf + us;
+		salts[i] = us;
+		caps[i] = capacity(cells[i]);
+		total += amounts[i];
+		salt_total += us;
+		lo = std::min(lo, amounts[i]);
+		hi = std::max(hi, amounts[i]);
 	}
-	auto it = hflow.find(ka);
-	double mom = std::max(na, nb) >= 2 * unit ? momentum : 0.0;
-	double fl = (it == hflow.end() ? 0.0 : it->second) * mom + push * double(na - nb);
-	if (std::abs(na - nb) <= level_units && std::abs(fl) < 4.0) {
-		hflow.erase(ka);
-		return;
+	if (hi - lo <= 1) {
+		return false;
 	}
-	edges.emplace_back(a, fl);
-	in_edges.insert(ka);
-}
-
-// VoxelLayer._flow_sideways: the pipe model, every flow from the same amounts, then moved.
-void WaterStep::flow_sideways(const std::vector<Vector2i> &done, std::unordered_set<int64_t> &moving) {
-	std::vector<std::pair<Vector2i, double>> edges;
-	std::unordered_set<int64_t> in_edges;
-	for (const Vector2i &t : done) {
-		if (!has_water(t)) {
+	std::vector<int> order(count);
+	for (int i = 0; i < count; i++) {
+		order[i] = i;
+	}
+	std::sort(order.begin(), order.end(), [&amounts](int x, int y) {
+		return amounts[x] != amounts[y] ? amounts[x] > amounts[y] : x < y;
+	});
+	std::vector<int> targets(count, 0);
+	std::vector<char> fixed(count, 0);
+	int left = total;
+	int open_n = count;
+	bool again = true;
+	while (again) {
+		again = false;
+		int share = left / std::max(open_n, 1);
+		for (int i = 0; i < count; i++) {
+			if (!fixed[i] && caps[i] < share) {
+				fixed[i] = 1;
+				targets[i] = caps[i];
+				left -= caps[i];
+				open_n--;
+				again = true;
+			}
+		}
+	}
+	int base = left / std::max(open_n, 1);
+	int extra = left - base * open_n;
+	for (int i : order) {
+		if (fixed[i]) {
 			continue;
 		}
-		Vector2i left(wrap_x(t.x - 1), t.y);
-		Vector2i right(wrap_x(t.x + 1), t.y);
-		if (!in_edges.count(key(t))) {
-			edge_flow(t, right, edges, in_edges);
-		}
-		if (!in_edges.count(key(left)) && !has_water(left)) {
-			edge_flow(left, t, edges, in_edges);
+		targets[i] = base + (extra > 0 ? 1 : 0);
+		if (extra > 0) {
+			extra--;
 		}
 	}
-	std::unordered_map<int64_t, double> out;
-	for (const auto &e : edges) {
-		Vector2i src = e.second > 0.0 ? e.first : Vector2i(wrap_x(e.first.x + 1), e.first.y);
-		out[key(src)] += std::abs(e.second);
+	std::vector<int> new_salt(count);
+	int salt_left = salt_total;
+	for (int i = 0; i < count; i++) {
+		int si = total > 0 ? int((int64_t(targets[i]) * salt_total) / total) : 0;
+		new_salt[i] = si;
+		salt_left -= si;
 	}
-	for (const auto &e : edges) {
-		Vector2i a = e.first;
-		double fl = e.second;
-		Vector2i b(wrap_x(a.x + 1), a.y);
-		Vector2i src = fl > 0.0 ? a : b;
-		Vector2i dst = fl > 0.0 ? b : a;
-		int have = units(src);
-		double total = out[key(src)];
-		if (total > have && total > 0.0) {
-			fl *= double(have) / total;
+	for (int i : order) {
+		if (salt_left <= 0) {
+			break;
 		}
-		int room = capacity(dst) - units(dst);
-		int want = int(std::abs(fl));
-		int mv = std::min(std::min(want, room), have);
-		if (mv < want) {
-			fl = (fl > 0.0 ? 1.0 : (fl < 0.0 ? -1.0 : 0.0)) * mv;
-		}
-		if (std::abs(fl) < 0.5) {
-			hflow.erase(key(a));
-		} else {
-			hflow[key(a)] = fl;
-			moving.insert(key(a));
-			moving.insert(key(b));
-		}
-		if (mv > 0) {
-			W &sw = at(src);
-			int sf = sw.f;
-			int ss = sw.s;
-			int ms = (mv * ss) / (sf + ss);
-			set_water(src, sf - (mv - ms), ss - ms);
-			add_water(dst, mv - ms, ms);
-			moving.insert(key(a));
-			moving.insert(key(b));
+		if (new_salt[i] < targets[i]) {
+			new_salt[i]++;
+			salt_left--;
 		}
 	}
-	settle_runs(done, moving);
-}
-
-double WaterStep::flow_of(const Vector2i &t) const {
-	auto it = hflow.find(key(t));
-	return it == hflow.end() ? 0.0 : it->second;
+	bool any = false;
+	for (int i = 0; i < count; i++) {
+		int nf = targets[i] - new_salt[i];
+		int ns = new_salt[i];
+		if (cells[i] == t) {
+			if (nf != f || ns != s) {
+				any = true;
+			}
+			f = nf;
+			s = ns;
+		} else if (amounts[i] != targets[i] || salts[i] != ns) {
+			set_water(cells[i], nf, ns);
+			any = true;
+		}
+	}
+	return any;
 }
 
 // VoxelLayer._rests.
 bool WaterStep::rests(const Vector2i &t) {
-	if (!has_water(t) || capacity(t) != 16 * unit || falls(t)) {
-		return false;
-	}
-	return std::abs(flow_of(t)) < 4.0 && std::abs(flow_of(Vector2i(wrap_x(t.x - 1), t.y))) < 4.0;
+	return has_water(t) && capacity(t) == 16 * unit && !falls(t);
 }
 
 // VoxelLayer._settle_runs: a row of resting water is evened out exactly.
@@ -467,7 +486,6 @@ void WaterStep::settle_runs(const std::vector<Vector2i> &done, std::unordered_se
 		}
 		for (int i = 0; i < count; i++) {
 			const Vector2i &n = run[i];
-			hflow.erase(key(n));
 			W &w = at(n);
 			if (w.s != salts[i] || w.f != targets[i] - salts[i]) {
 				set_water(n, targets[i] - salts[i], salts[i]);
@@ -484,15 +502,24 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 	cache.clear();
 	changed_list.clear();
 	changed_set.clear();
-	if (pending_at >= pending.size()) {
-		build_pass(active, center, tick);
-	}
-	bool flip = (tick & 1) == 0;
 	auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(int64_t(budget_ms * 1000.0));
 	int k = 0;
+	int done_passes = 0;
 	std::vector<Vector2i> done;
+	std::unordered_set<int64_t> seen;
 	std::unordered_set<int64_t> moved;
-	while (pending_at < pending.size()) {
+	while (true) {
+		if (pending_at >= pending.size()) {
+			if (done_passes >= passes) {
+				break;
+			}
+			pass_count++;
+			build_pass(active, center, (pass_count & 1) == 0);
+			done_passes++;
+			if (pending.empty()) {
+				break;
+			}
+		}
 		k++;
 		if ((k & 63) == 0 && std::chrono::steady_clock::now() > deadline) {
 			break;  // the rest of the pass goes next step
@@ -508,23 +535,23 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 				active[t] = 0;
 			} else {
 				active.erase(t);
-				hflow.erase(key(t));
 			}
 			continue;
 		}
-		done.push_back(t);
-		if (flow(t, flip)) {
+		if (seen.insert(key(t)).second) {
+			done.push_back(t);
+		}
+		if (flow(t, (pass_count & 1) == 0)) {
 			moved.insert(key(t));
 		}
 	}
-	std::unordered_set<int64_t> flowing;
-	flow_sideways(done, flowing);
+	settle_runs(done, moved);
 	for (const Vector2i &t : done) {
 		if (!active.has(t)) {
 			continue;
 		}
 		int64_t kt = key(t);
-		if (moved.count(kt) || flowing.count(kt)) {
+		if (moved.count(kt)) {
 			active[t] = 0;
 			continue;
 		}
@@ -532,7 +559,6 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 		active[t] = idle;
 		if (idle >= sleep_steps) {
 			active.erase(t);
-			hflow.erase(kt);
 			if (units(t) < unit && alone(t)) {
 				set_water(t, 0, 0);  // a lone drop under a cell dries up
 			}

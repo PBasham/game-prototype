@@ -14,6 +14,8 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Water now flows by Terraria's rules: it rushes into tunnels and goes flat right away,
+  with no jitter on lake surfaces.
 - Water reworked (like Terraria): each tile holds an amount of water, drawn in the same
   little cells. Water rushes into tunnels and caves as a body, sloshes and settles flat,
   never climbs, and small amounts still trickle and gather into puddles.

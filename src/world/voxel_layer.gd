@@ -29,17 +29,15 @@ const UNIT := 16
 const FULL := 256
 ## Steps with no water moving before a tile of water stops being simulated.
 @export var water_sleep_steps := 20
-## Neighbors closer than this (units) count as level: no flow (so it settles).
-@export var water_level_units := 2
 ## The sea never runs out: its tiles (where the generator put sea water) stay full.
 @export var ocean_endless := true
 ## Salt water sinks under fresh water: units that swap places a step.
 @export var salt_sink_units := 16
-## Sideways flow (the pipe model): each edge between two tiles keeps a flow that grows by
-## `water_push` x the difference each step and keeps this much of itself (momentum), so
-## water rushes into a tunnel as a body, sloshes a little and settles flat.
-@export_range(0.0, 0.9) var water_push := 0.6
-@export_range(0.0, 1.0) var water_momentum := 0.9
+## Phase 98, Terraria's flow: passes over the moving water each step. Each pass a tile
+## falls, then evens out with up to `water_reach` tiles each side, so a flood front moves
+## up to that many tiles a pass. More passes = faster floods and flatter water.
+@export_range(1, 8) var water_passes := 4
+@export_range(1, 3) var water_reach := 3
 ## Resting water in a row is evened out exactly up to this many tiles at once (Phase 97b).
 @export var settle_max_run := 512
 ## Turn tiles full of resting sand back into sand blocks (cheaper for huge piles, but
@@ -89,6 +87,8 @@ var water: Dictionary[Vector2i, int] = {}
 var _wactive: Dictionary[Vector2i, int] = {}
 var _wpending: Array[Vector2i] = []
 var _wpending_at := 0
+## Passes so far (its parity sets the direction).
+var _wpass := 0
 ## Tiles changed this step, with their water before it (to repaint only what shows).
 var _wchanged: Dictionary[Vector2i, int] = {}
 var _in_wstep := false
@@ -97,7 +97,7 @@ var _water_native: RefCounted
 var water_view: WaterView
 var _last_paint_us := 0
 ## The flow on each tile's right edge (units a step, + to the right).
-var _hflow: Dictionary[Vector2i, float] = {}
+
 var _index: Dictionary[StringName, int] = {}
 var _palettes: Array[PackedColorArray] = []
 var _palette_lum: Array[PackedFloat32Array] = []
@@ -617,18 +617,24 @@ func water_step() -> void:
 		return
 	_in_wstep = true
 	_wchanged.clear()
-	if _wpending_at >= _wpending.size():
-		_wpending = _pass_from(_wactive)
-		_wpending_at = 0
-	var flip := (_tick & 1) == 0
 	var deadline := Time.get_ticks_usec() + int(step_budget_ms * 1000.0)
 	var k := 0
-	var done: Array[Vector2i] = []
+	var passes := 0
+	var seen: Dictionary[Vector2i, bool] = {}
 	var moved: Dictionary = {}
-	while _wpending_at < _wpending.size():
+	while true:
+		if _wpending_at >= _wpending.size():
+			if passes >= water_passes:
+				break
+			_wpass += 1
+			_wpending = _pass_from(_wactive, (_wpass & 1) == 0)
+			_wpending_at = 0
+			passes += 1
+			if _wpending.is_empty():
+				break
 		k += 1
 		if (k & 63) == 0 and Time.get_ticks_usec() > deadline:
-			break
+			break  # the rest of the pass goes next step
 		var t := _wpending[_wpending_at]
 		_wpending_at += 1
 		if not _wactive.has(t):
@@ -640,23 +646,23 @@ func water_step() -> void:
 				_wactive[t] = 0
 			else:
 				_wactive.erase(t)
-				_hflow.erase(t)
 			continue
-		done.append(t)
-		if _flow(t, flip):
+		seen[t] = true
+		if _flow(t, (_wpass & 1) == 0):
 			moved[t] = true
-	var flowing := _flow_sideways(done)
+	var done: Array[Vector2i] = []
+	done.assign(seen.keys())
+	_settle_runs(done, moved)
 	for t in done:
 		if not _wactive.has(t):
 			continue
-		if moved.has(t) or flowing.has(t):
+		if moved.has(t):
 			_wactive[t] = 0
 			continue
 		var idle := _wactive[t] + 1
 		_wactive[t] = idle
 		if idle >= water_sleep_steps:
 			_wactive.erase(t)
-			_hflow.erase(t)
 			if water_units(t) < UNIT and _alone(t):
 				_set_water(t, 0, 0)  # a lone drop under a cell dries up
 	_in_wstep = false
@@ -665,7 +671,7 @@ func water_step() -> void:
 
 
 ## The active tiles of `set` near the player, bottom row first.
-func _pass_from(set: Dictionary) -> Array[Vector2i]:
+func _pass_from(set: Dictionary, rightward: bool) -> Array[Vector2i]:
 	var list: Array[Vector2i] = []
 	list.assign(set.keys())
 	if world.player and sim_radius_tiles > 0:
@@ -673,9 +679,7 @@ func _pass_from(set: Dictionary) -> Array[Vector2i]:
 		var w := world.data.width
 		list = list.filter(func(t: Vector2i) -> bool:
 			return absi(posmod(t.x - at.x + w / 2, w) - w / 2) <= sim_radius_tiles and absi(t.y - at.y) <= sim_radius_tiles)
-	# Bottom row first; along a row, left to right one step and right to left the next,
-	# so a flow front can run many tiles in one step (water moves as a body).
-	var rightward := (_tick & 1) == 0
+	# Bottom row first; along a row, left to right one pass and right to left the next.
 	list.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		if a.y != b.y:
 			return a.y > b.y
@@ -737,62 +741,125 @@ func _flow(t: Vector2i, flip: bool) -> bool:
 				s -= swap
 				f += swap
 				changed = true
+	# Sideways, Terraria's way: even out with up to water_reach tiles each side at once.
+	if f + s > 0 and not _falls(t):
+		var spread := _spread(t, f, s)
+		if spread[2]:
+			f = spread[0]
+			s = spread[1]
+			changed = true
 	if changed:
 		_set_water(t, f, s)
 	return changed
 
 
-## Sideways flow for the tiles of this step, the pipe model: every edge's flow is worked out
-## from the same amounts first (so it settles instead of sloshing forever), scaled down where
-## a tile would give more than it has, then moved. Returns the tiles that moved or still flow.
-func _flow_sideways(done: Array[Vector2i]) -> Dictionary:
-	var edges: Dictionary[Vector2i, float] = {}  # key: the edge's left tile
-	for t in done:
-		if not water.has(t):
+## Terraria's sideways rule: `t` (holding f fresh, s salt) and the open tiles beside it,
+## up to water_reach each side, all take the average. Thin water (under two cells) doesn't
+## spread onto dry ground, only off an edge or over water. Returns [f, s, changed].
+func _spread(t: Vector2i, f: int, s: int) -> Array:
+	var a := f + s
+	var cells: Array[Vector2i] = []
+	var amounts: Array[int] = []
+	var salts: Array[int] = []
+	var thin := a < 2 * UNIT
+	var lefts: Array[Vector2i] = []
+	for dir: int in [-1, 1]:
+		for k in range(1, water_reach + 1):
+			var n := Vector2i(world.data.wrap_x(t.x + dir * k), t.y)
+			if capacity(n) <= 0:
+				break
+			if water_units(n) == 0 and thin and not _falls(n) and not _on_water(n):
+				break
+			if dir < 0:
+				lefts.push_front(n)
+			else:
+				cells.append(n)
+	var rights := cells
+	cells = lefts.duplicate()
+	cells.append(t)
+	cells.append_array(rights)
+	if cells.size() < 2:
+		return [f, s, false]
+	var total := 0
+	var salt_total := 0
+	var lo := 1 << 30
+	var hi := 0
+	for n in cells:
+		var v: int = water.get(n, 0) if n != t else (f | (s << 9))
+		var u := _fresh(v) + _salt(v)
+		amounts.append(u)
+		salts.append(_salt(v))
+		total += u
+		salt_total += _salt(v)
+		lo = mini(lo, u)
+		hi = maxi(hi, u)
+	if hi - lo <= 1:
+		return [f, s, false]  # level already
+	# Everyone gets the average (a tile that can't hold it keeps what fits; the rest goes
+	# to the others); the leftover units go to the tiles that had the most.
+	var count := cells.size()
+	var order: Array[int] = []
+	for i in count:
+		order.append(i)
+	order.sort_custom(func(x: int, y: int) -> bool:
+		return amounts[x] > amounts[y] if amounts[x] != amounts[y] else x < y)
+	var targets: Array[int] = []
+	targets.resize(count)
+	var left := total
+	var open_n := count
+	var caps: Array[int] = []
+	for n in cells:
+		caps.append(capacity(n))
+	var fixed: Array[bool] = []
+	fixed.resize(count)
+	fixed.fill(false)
+	var again := true
+	while again:
+		again = false
+		var share := left / maxi(open_n, 1)
+		for i in count:
+			if not fixed[i] and caps[i] < share:
+				fixed[i] = true
+				targets[i] = caps[i]
+				left -= caps[i]
+				open_n -= 1
+				again = true
+	var base := left / maxi(open_n, 1)
+	var extra := left - base * open_n
+	for i in order:
+		if fixed[i]:
 			continue
-		var left := Vector2i(world.data.wrap_x(t.x - 1), t.y)
-		var right := Vector2i(world.data.wrap_x(t.x + 1), t.y)
-		if not edges.has(t):
-			_edge_flow(t, right, edges)
-		if not edges.has(left) and not water.has(left):
-			_edge_flow(left, t, edges)
-	# What each tile gives away; scale its edges down if that's more than it has.
-	var out: Dictionary[Vector2i, float] = {}
-	for a: Vector2i in edges:
-		var fl: float = edges[a]
-		var src := a if fl > 0.0 else Vector2i(world.data.wrap_x(a.x + 1), a.y)
-		out[src] = out.get(src, 0.0) + absf(fl)
-	var moving: Dictionary = {}
-	for a: Vector2i in edges:
-		var fl: float = edges[a]
-		var b := Vector2i(world.data.wrap_x(a.x + 1), a.y)
-		var src := a if fl > 0.0 else b
-		var dst := b if fl > 0.0 else a
-		var have := water_units(src)
-		var total: float = out[src]
-		if total > have and total > 0.0:
-			fl *= have / total
-		var room := capacity(dst) - water_units(dst)
-		var move := mini(mini(int(absf(fl)), room), have)
-		if move < int(absf(fl)):
-			fl = signf(fl) * move  # it hit a wall of water: the flow stops there
-		if absf(fl) < 0.5:
-			_hflow.erase(a)
-		else:
-			_hflow[a] = fl
-			moving[a] = true
-			moving[b] = true
-		if move > 0:
-			var sv: int = water.get(src, 0)
-			var sf := _fresh(sv)
-			var ss := _salt(sv)
-			var ms := (move * ss) / (sf + ss)
-			_set_water(src, sf - (move - ms), ss - ms)
-			_add_water(dst, move - ms, ms)
-			moving[a] = true
-			moving[b] = true
-	_settle_runs(done, moving)
-	return moving
+		targets[i] = base + (1 if extra > 0 else 0)
+		if extra > 0:
+			extra -= 1
+	# Salt in proportion (it never turns fresh).
+	var new_salt: Array[int] = []
+	var salt_left := salt_total
+	for i in count:
+		var si := (targets[i] * salt_total) / total if total > 0 else 0
+		new_salt.append(si)
+		salt_left -= si
+	for i in order:
+		if salt_left <= 0:
+			break
+		if new_salt[i] < targets[i]:
+			new_salt[i] += 1
+			salt_left -= 1
+	var mine := [f, s, false]
+	for i in count:
+		var n := cells[i]
+		var nf := targets[i] - new_salt[i]
+		var ns := new_salt[i]
+		if n == t:
+			mine = [nf, ns, nf != f or ns != s]
+		elif amounts[i] != targets[i] or salts[i] != ns:
+			_set_water(n, nf, ns)
+	if not mine[2]:
+		for i in count:
+			if cells[i] != t and (amounts[i] != targets[i] or salts[i] != new_salt[i]):
+				mine[2] = true
+				break
+	return mine
 
 
 ## A row of resting water tiles side by side (none of them flowing) is evened out exactly,
@@ -854,19 +921,15 @@ func _settle_runs(done: Array[Vector2i], moving: Dictionary) -> void:
 				salt_left -= 1
 		for i in count:
 			var n := run[i]
-			_hflow.erase(n)
 			var v: int = water[n]
 			if _salt(v) != salts[i] or _fresh(v) != targets[i] - salts[i]:
 				_set_water(n, targets[i] - salts[i], salts[i])
 				moving[n] = true
 
 
-## True for water at rest for evening out: in a whole open tile, not falling, and not
-## flowing on either edge.
+## True for water at rest for evening out: in a whole open tile and not falling.
 func _rests(t: Vector2i) -> bool:
-	if not water.has(t) or capacity(t) != FULL or _falls(t):
-		return false
-	return absf(_hflow.get(t, 0.0)) < 4.0 and absf(_hflow.get(Vector2i(world.data.wrap_x(t.x - 1), t.y), 0.0)) < 4.0
+	return water.has(t) and capacity(t) == FULL and not _falls(t)
 
 
 ## True if no water touches `t` from the sides.
@@ -884,31 +947,6 @@ func _on_water(t: Vector2i) -> bool:
 func _falls(t: Vector2i) -> bool:
 	var below := Vector2i(t.x, t.y + 1)
 	return below.y < world.data.height and capacity(below) > water_units(below)
-
-
-## The flow on the edge from `a` to its right neighbor `b` this step (+ to the right).
-func _edge_flow(a: Vector2i, b: Vector2i, edges: Dictionary[Vector2i, float]) -> void:
-	if capacity(a) <= 0 or capacity(b) <= 0:
-		_hflow.erase(a)
-		return
-	var na := water_units(a)
-	var nb := water_units(b)
-	if na == 0 and nb == 0:
-		_hflow.erase(a)
-		return
-	# Thin water doesn't spread onto dry ground thinner than a cell (it does off an edge,
-	# and over water, where it just joins the surface).
-	if (nb == 0 and na < 2 * UNIT and not _falls(b) and not _on_water(b)) \
-			or (na == 0 and nb < 2 * UNIT and not _falls(a) and not _on_water(a)):
-		_hflow.erase(a)
-		return
-	# Thin water has no momentum (Phase 97d): it seeps instead of sloshing back and forth.
-	var mom := water_momentum if maxi(na, nb) >= 2 * UNIT else 0.0
-	var fl: float = _hflow.get(a, 0.0) * mom + water_push * (na - nb)
-	if absi(na - nb) <= water_level_units and absf(fl) < 4.0:  # level enough: it rests
-		_hflow.erase(a)
-		return
-	edges[a] = fl
 
 
 func _add_water(t: Vector2i, fresh: int, salt: int) -> void:
@@ -1195,7 +1233,6 @@ func _drop_chunk(c: Vector2i) -> void:
 			tiles.erase(t)
 			water.erase(t)
 			_wactive.erase(t)
-			_hflow.erase(t)
 			_active.erase(t)
 			_paint.erase(t)
 			_paint_bulk.erase(t)
@@ -1343,9 +1380,9 @@ func _native_step() -> void:
 func _native_water_step() -> void:
 	_water_native.call("configure", {
 		"width_tiles": world.data.width, "height_tiles": world.data.height, "unit": UNIT,
-		"sleep_steps": water_sleep_steps, "level_units": water_level_units, "ocean_endless": ocean_endless,
+		"sleep_steps": water_sleep_steps, "ocean_endless": ocean_endless,
 		"salt_sink_units": salt_sink_units, "sim_radius_tiles": sim_radius_tiles, "step_budget_ms": step_budget_ms,
-		"push": water_push, "momentum": water_momentum, "settle_max_run": settle_max_run,
+		"passes": water_passes, "reach": water_reach, "settle_max_run": settle_max_run,
 	})
 	var at := Vector2i(0, -(1 << 30))
 	if world.player:
@@ -1365,7 +1402,7 @@ func reset_pass() -> void:
 	_pending_at = 0
 	_wpending.clear()
 	_wpending_at = 0
-	_hflow.clear()
+	_wpass = 0
 	if _water_native:
 		_water_native.call("reset_pass")
 	if _native:

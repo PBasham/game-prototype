@@ -688,24 +688,23 @@ loads; only its edges (surface, rock beside) take the full encoding
 changed water has `paint_budget_ms` (6) a frame, loaded water `bulk_paint_ms`. F3's
 "water" line shows that time and how many tiles wait.
 
-Each step, for every moving tile (bottom row first):
+**Flow (Phase 98, Terraria's rules):** each step runs `water_passes` (4) passes over the
+moving water, bottom row first, alternating left to right and right to left. In a pass,
+each tile:
 - **Too full** (sand or a block came in): the extra goes up, then sideways.
-- **Down:** as much as the tile below has room for, salt first.
+- **Falls:** as much as the tile below has room for, salt first.
 - **Never up:** a room dug up into rock from under water stays dry.
-- **Sideways, as a body (the pipe model):** each edge between two tiles keeps a flow
-  that grows by `water_push` (0.6) times the difference in water each step and keeps
-  `water_momentum` (0.9) of itself. All flows are worked out from the same amounts, then
-  moved, so water rushes into a tunnel together, sloshes a little and settles. Lower
-  `water_momentum` for less slosh, raise `water_push` for faster floods (0.9 max).
-- **Evening out (Phase 97b):** a row of resting water side by side (whole open tiles, not
-  falling, not flowing) is evened out exactly, up to `settle_max_run` (512) tiles at
-  once, so tiny differences between neighbors (`water_level_units` 2 count as level for
-  the flow) can't add up into a slope across a wide lake or along a tunnel.
-- **Thin water** doesn't spread onto dry ground thinner than a cell (it does off an edge,
-  and over water, where it joins the surface), so a bucket on flat ground becomes an even
-  layer and then stops. Thin water (both sides under two cells) has no momentum: it seeps
-  instead of sloshing (Phase 97d: bits on a lake's surface zipped back and forth). A lone
-  drop under a cell dries up when it settles.
+- **Evens out sideways, Terraria's way:** if it can't fall, it and the open tiles beside
+  it, up to `water_reach` (3) each side, all take the average at once (a tile that can't
+  hold it keeps what fits; leftover units stay with the tiles that had the most). Tiles
+  within a unit of each other count as level. So a flood front moves up to 3 tiles a
+  pass, 12 a step, and surfaces go flat in a moment, with no sloshing.
+- **Evening out a row:** a row of resting water side by side (whole open tiles, not
+  falling) is evened out exactly, up to `settle_max_run` (512) tiles at once, so small
+  differences can't add up into a slope across a wide lake.
+- **Thin water** (under two cells) doesn't spread onto dry ground (it does off an edge,
+  and over water, where it joins the surface), so a bucket on flat ground becomes an
+  even layer and stops. A lone drop under a cell dries up when it settles.
 - **Salt under fresh:** salt water sinks through fresh (`salt_sink_units` 16 a step
   swap places), so a bit of sea water poured into a pond sits at the bottom instead of
   turning the pond salty. Fresh water is never turned into salt or salt into fresh.
