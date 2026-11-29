@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_diilu"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_138ic"]
+[ext_resource type="Texture2D" path="res://assets/items/held/tome_abyssal_water_bolt.png" id="3_t4vg8"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/tome_abyssal_water_bolt.png" id="4_ys1xx"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_qmpji"]
+
+[sub_resource type="Resource" id="Resource_32p2q"]
+script = ExtResource("2_138ic")
+id = &"tome_abyssal_water_bolt"
+texture = ExtResource("3_t4vg8")
+type = &"spell"
+grip = Vector2(5, 9)
+
+[resource]
+script = ExtResource("5_qmpji")
+kind = 9
+icon = ExtResource("4_ys1xx")
+max_stack = 1
+held = SubResource("Resource_32p2q")
+storage_tags = Array[StringName]([&"book"])
+tome_spell = &"abyssal_water_bolt"
+id = &"tome_abyssal_water_bolt"
+display_name = "Tome of Abyssal Water Bolt"
+description = "An old tome dripping with sea water. Hold it to cast Abyssal Water Bolt."

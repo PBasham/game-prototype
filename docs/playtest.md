@@ -358,6 +358,14 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 96: new spells (branch phase-96-new-spells)**
+- [ ] Console `learn arrow_shot` (and the others) or the Spell Weaving Table; `give tome_abyssal_water_bolt`.
+- [ ] Arrow Shot: a fast green arrow, straight; Empower shows Swift and Rapid.
+- [ ] Tome of Abyssal Water Bolt: hold it and click: a glowing aquamarine bolt (glows in caves).
+- [ ] Air Bubble: a sphere around you; in water you swim fast in any direction, don't sink, don't lose breath. On land: nothing.
+- [ ] Animate Weapon (dagger or sword selected, cast from a quick slot): it floats off and strikes enemies near you; its slot is dimmed and can't swing; moving it out of the slot ends it.
+- [ ] Dancing Daggers (dagger selected): left click throws it and it comes back; switching slots ends it. Buy Whirl: right click spins it at the cursor. Afterimages: copies juggle.
+
 **Phase 85c: Terraria-style water (branch phase-85c-terraria-water)**
 - [ ] Dig a tunnel sideways into rock from under water: it fills all the way in.
 - [ ] From inside that tunnel, dig up into the rock: the room above stays dry, with a flat water line at the opening.

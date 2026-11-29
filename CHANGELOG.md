@@ -6,6 +6,13 @@ the version also goes in `project.godot` (`application/config/version`).
 
 ## Unreleased
 
+### New
+- Five new spells: **Arrow Shot** (a fast, straight arrow), **Air Bubble** (swim
+  freely and breathe under water for a minute), **Animate Weapon** (your weapon fights
+  on its own), **Dancing Daggers** (throw your floating dagger and it comes back; later
+  ranks add a whirl and juggling copies), and **Abyssal Water Bolt**, cast only from a
+  rare tome.
+
 ### Changed
 - Water is much faster to simulate: big floods (bombs by a lake, buckets into caves)
   stay smooth.

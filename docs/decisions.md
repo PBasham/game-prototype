@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-28: Phase 96, new spells
+
+- **Patrick:** add the noted spells now (Abyssal Water Bolt and its tome, Air Bubble,
+  Arrow Shot, Animate Weapon, Dancing Daggers); recipes don't matter yet. Brief
+  accepted with defaults ("I trust you, can change later").
+- **Claude (defaults):** Abyssal Water Bolt is tome only (no page). Schools: bolt
+  Arcane, Air Bubble and Arrow Shot Air, Animated Arms Spirit. Afterimages don't count
+  as projectiles. Animate Weapon takes any melee weapon. Learn costs are placeholders.
+  The family name is Animated Arms (Spectral Arsenal and Dancing Blades kept as
+  options). Ideas for later live in docs/backlog.md.
+
 ## 2026-11-28: Phase 85c, Terraria-style water
 
 - **Patrick (85b review):** wants Terraria's water: no special breathing pockets, but a

@@ -602,6 +602,19 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 96: new spells
+
+| Change | Where |
+| --- | --- |
+| Spells | `data/spells/{abyssal_water_bolt,arrow_shot,air_bubble,animate_weapon,dancing_daggers}.tres` (defaults in `tools/make_items.gd` `_spells`); tome `data/items/tome_abyssal_water_bolt.tres` |
+| Tome only | `SpellData.tome_only` (no scroll or page: `make_items.gd` `_scrolls`) |
+| Projectile looks | `SpellData.projectile_style` (orb, arrow, liquid); `SpellProjectile._draw_arrow`, `_draw_liquid` (+ GlowHalo) |
+| Air Bubble | `Player._swim_in_bubble`, `_update_breath`, `add_buff` / `end_buff` (`_bubble_fx`); `SpellEffect.Kind.BUBBLE`; `SpellData.bubble_swim_mult` |
+| Animated Arms | `src/combat/animated_arms.gd` (`AnimatedArms`: blades, `throw`, `whirl`); `SpellData.Cast.ANIMATE`, `DANCE`, `arms_*` fields; `ItemUser.animate_arms`; `Player.arms`, `arms_slot` (input in `_update_use`, `_look_for` hides it); HUD slot overlay in `Hud._draw_inventory` |
+| Empower | `data/empower/{swift,rapid,dance_damage,dance_rate,dance_whirl,dance_images,dance_image_share}.tres`; Lasting also for ANIMATE and DANCE |
+| Art | `tools/make_spell_art_96.py` (icons, tome), `tools/make_empower_icons.py`, scrolls and pages `tools/make_item_art.gd --scrolls` |
+| Tests | `tests/unit/test_new_spells.gd` |
+
 ## Phase 85c: Terraria-style leveling
 
 | Change | Where |

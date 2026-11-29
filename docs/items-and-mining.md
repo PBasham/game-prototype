@@ -252,6 +252,11 @@ its area instead of a square (Hyper Drill). Mana, costs and tiers: [crafting.md]
 | Spark Ward | WARD | A rune for 2 minutes; the first enemy on it takes 20 and knockback 20. Up to 3. 15 mana. |
 | Familiar | SUMMON | Follows you for 60 s, shoots the nearest enemy within 15 tiles every second for 5. One at a time. 30 mana. |
 | Summon Forest Spirit | SUMMON | A Forest Spirit fights for you for 90 s: charges 1 s (`summon_charge`), then shoots the nearest enemy within 20 tiles for 15, every 2.2 s. Drawn from `summon_texture`. 45 mana. Learned at the table with a Forest Spirit Core, or straight from its rarer Spell Page (crafting.md). Summons are yours: they never drop loot. |
+| Arrow Shot | PROJECTILE (arrow) | Phase 96. A fast green arrow that flies straight: 14 damage, 6 mana, 0.35 s cooldown, 70 tiles/s, 30 tiles. Air school. Empower: Potency, Efficient, **Swift** (`data/empower/swift.tres`, +15% speed a rank, 3), **Rapid** (`rapid.tres`, 15% less cooldown a rank, 3). Learn cost placeholder: 4 Copper Bars, 10 Wood. |
+| Abyssal Water Bolt | PROJECTILE (glowing liquid) | Phase 96. A glowing aquamarine blob of water: 28 damage, 14 mana, 42 tiles/s, 24 tiles, tier 3, Arcane. **Tome only** (`tome_only`): no scroll or page, can't be learned; the Tome of Abyssal Water Bolt casts it. |
+| Air Bubble | BUFF (`air_bubble`) | Phase 96, tier 2, Air. A sphere around you for 60 s (30 mana). In water: swim speed x `bubble_swim_mult` (1.6) in every direction (Space or W up, S down, no sinking) and no breath lost. On land it shows but does nothing; you can cast and use items while it's up. Empower: Lasting. Learn cost placeholder: 8 Copper Bars, 5 Kelp, 3 Magic Essence. |
+| Animate Weapon | ANIMATE (Animated Arms) | Phase 96, tier 2, Spirit. Cast with a melee weapon in your selected hotbar slot (a quick cast keeps it): it floats at your shoulder for 60 s and darts at the nearest enemy within 12 tiles every `arms_interval` (1 s), striking for its melee damage (with melee gear) x `arms_damage_mult` (0.6) x spell power. The slot shows dimmed with a blue frame and can't be used; moving the weapon out of it ends the spell. 30 mana. Empower: Keen Edge, Tempo, Lasting. |
+| Dancing Daggers | DANCE (Animated Arms) | Phase 96, tier 2, Spirit. Cast holding a dagger: it floats beside you for 60 s (25 mana). With that slot selected, **left click** throws it spinning at the cursor (out to `arms_range` 14 tiles) and back, cutting each enemy it passes once a trip (`arms_interval` 0.4 s between throws); **right click** with Whirl keeps it spinning at the cursor (`arms_whirl_share` 40% of its damage, 4 times a second, 1.5 tiles around). Switching slots ends it. Empower: **Keen Edge** (`dance_damage`, +15% a rank, 5), **Tempo** (`dance_rate`, 12% faster a rank, 3), **Whirl** (1 rank), **Afterimages** (`dance_images`, +1 copy, 2 ranks: they juggle, the next one goes while one is out), **Afterimage Strength** (`dance_image_share`, 20% up to 50% of the dagger's damage), Lasting. |
 | Summon Slime | SUMMON (melee) | A slime fights beside you for 90 s, going straight for enemies (aimed hops, sliding into them up close) and hitting on contact for 8. Evolve (Empower) grows it into a Blue Slime. 35 mana. Learned with a Slime Core, or its Spell Page (combat.md). |
 | Conjure Platform | CONJURE | 6 tiles wide at the cursor for 30 s. 10 mana. |
 | Arcane Edge | BUFF | Melee damage x1.5 for 60 s. 20 mana. |
@@ -338,7 +343,9 @@ Damageable things are nodes in the `damageable` group with `hit_rect()` and
   you don't have shows the reason by the cursor and in its tooltip.
 - **Tomes:** a hotbar item that casts one spell (`tome_spell`) without needing to know
   it (a conduit requirement still applies). Strength uses the tome's
-  `spell_power` instead of the book's.
+  `spell_power` instead of the book's. The first real one (Phase 96): the **Tome of
+  Abyssal Water Bolt** (`tome_abyssal_water_bolt`), the only way to cast that spell; no
+  world source yet (Creative, the Catalog).
 - **Building reaches as far as you mine:** placing blocks, walls and seeds uses the
   Mining Spell's reach (8, plus its Empower Reach ranks and the conduit's reach bonus)
   and the shared area setting. An item's own `place_reach_tiles` still wins when set;

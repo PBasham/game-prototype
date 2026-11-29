@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/items/icons/air_bubble.png" id="1_58hmj"]
+[ext_resource type="Script" path="res://src/items/spell_data.gd" id="2_ihxpt"]
+
+[resource]
+script = ExtResource("2_ihxpt")
+cast = 6
+group = 1
+tier = 2
+cooldown = 1.0
+projectile_color = Color(0.7, 0.92, 1, 1)
+effect = &"air_bubble"
+book_pose = 2
+duration = 60.0
+mana_cost = 30.0
+learn_cost = Dictionary[StringName, int]({
+&"copper_bar": 8,
+&"kelp": 5,
+&"magic_essence": 3
+})
+kind = 4
+icon = ExtResource("1_58hmj")
+max_stack = 1
+impact_at = 0.3
+school = 3
+id = &"air_bubble"
+display_name = "Air Bubble"
+description = "A bubble of air around you for 60 s. In water you swim fast and freely in every direction and don't run out of breath. Does nothing on land."

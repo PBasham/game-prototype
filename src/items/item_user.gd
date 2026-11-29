@@ -915,7 +915,7 @@ func _mode_for(item: ItemData, on_back: bool) -> Mode:
 			SpellData.Cast.PROJECTILE, SpellData.Cast.GUST, SpellData.Cast.BLINK, SpellData.Cast.LIGHT, \
 					SpellData.Cast.BUFF, SpellData.Cast.ZONE, SpellData.Cast.WARD, SpellData.Cast.SUMMON, \
 					SpellData.Cast.CONJURE, SpellData.Cast.CHAIN, SpellData.Cast.RITUAL, SpellData.Cast.SENSE, \
-					SpellData.Cast.COMMAND:
+					SpellData.Cast.COMMAND, SpellData.Cast.ANIMATE, SpellData.Cast.DANCE:
 				return Mode.CAST
 			SpellData.Cast.TOGGLE:
 				return Mode.TOGGLE
@@ -1197,6 +1197,33 @@ func cast(spell: SpellData) -> bool:
 			return p.start_ritual(spell)
 		SpellData.Cast.COMMAND:
 			world.command_summons(cursor())  # pointing at nothing clears it: still a cast
+		SpellData.Cast.ANIMATE, SpellData.Cast.DANCE:
+			return animate_arms(spell)
+	return true
+
+
+## Animated Arms (Phase 96): the weapon in the slot you cast from (a quick cast keeps
+## your weapon slot) floats off. Animate Weapon takes any melee weapon, Dancing Daggers
+## a dagger. False (with the reason) when there's none.
+func animate_arms(spell: SpellData) -> bool:
+	var p := world.player
+	var slot := int(p._quick_return[0]) if not p._quick_return.is_empty() else p.selected
+	var weapon := p.character.inventory.item(slot) if p.character and slot >= 0 else null
+	var dagger := weapon != null and weapon.held != null and weapon.held.type == &"dagger"
+	if weapon == null or weapon.kind != ItemData.Kind.WEAPON or weapon.melee_damage <= 0.0:
+		EventBus.debug_message.emit("Hold a melee weapon in your hotbar, then cast it")
+		return false
+	if spell.cast == SpellData.Cast.DANCE and not dagger:
+		EventBus.debug_message.emit("Hold a dagger, then cast it")
+		return false
+	if p.arms:
+		p.arms.stop()  # one at a time: casting again replaces it
+	var arms := AnimatedArms.new()
+	world.effects.add_child(arms)
+	arms.setup(world, spell, weapon, slot, _spell_power(spell))
+	p.arms = arms
+	p.arms_slot = slot
+	p.refresh_held()
 	return true
 
 

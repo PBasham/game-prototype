@@ -1362,6 +1362,10 @@ func _draw_inventory(g: Control) -> void:
 		var item := inv.item(i)
 		if item:
 			_draw_item(g, font, r, item, inv.counts[i], 1.0, inv.metas[i])
+			if world.player.arms and i == world.player.arms_slot:
+				# Phase 96: animated (floating beside you): dimmed, with a spirit glow.
+				g.draw_rect(r.grow(-2), Color(0.05, 0.07, 0.15, 0.45))
+				g.draw_rect(r.grow(-2), Color(0.6, 0.8, 1.0, 0.7), false, 1.0 / UiSkin.DETAIL * 2.0)
 		if i < Inventory.HOTBAR:
 			g.draw_string(font, r.position + Vector2(3, 8), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 6,
 				Color(UiSkin.DIM, 0.8))

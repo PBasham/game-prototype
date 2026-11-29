@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/items/icons/arrow_shot.png" id="1_5ho51"]
+[ext_resource type="Script" path="res://src/items/spell_data.gd" id="2_sbh3s"]
+
+[resource]
+script = ExtResource("2_sbh3s")
+cast = 1
+cooldown = 0.35
+damage = 14.0
+projectile_speed = 70.0
+projectile_range = 30.0
+projectile_color = Color(0.55, 1, 0.5, 1)
+projectile_style = 1
+mana_cost = 6.0
+learn_cost = Dictionary[StringName, int]({
+&"copper_bar": 4,
+&"wood": 10
+})
+kind = 4
+icon = ExtResource("1_5ho51")
+max_stack = 1
+school = 3
+id = &"arrow_shot"
+display_name = "Arrow Shot"
+description = "Fires a fast green arrow that flies straight."

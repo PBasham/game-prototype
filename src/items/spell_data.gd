@@ -44,6 +44,15 @@ extends ItemData
 ##   GRAB        held like a beam: a portal opens at the cursor (out to reach) and pulls
 ##               loose items within `grab_tiles` of it into a second portal at your
 ##               hand (Tele Grab). Mana per second while held.
+##   ANIMATE     (Phase 96, Animated Arms) your held melee weapon floats off and fights
+##               on its own for `duration`: it darts at the nearest enemy within
+##               `summon_tiles` every `arms_interval` s and strikes for its melee damage
+##               x `arms_damage_mult`. Its hotbar slot is locked meanwhile (AnimatedArms).
+##   DANCE       (Phase 96, Dancing Daggers) cast holding a dagger: it floats beside you
+##               for `duration`. Left click throws it spinning at the cursor and back
+##               (`arms_interval` between throws); right click with Whirl keeps it
+##               spinning at the cursor; `arms_images` afterimages juggle with it at
+##               `arms_image_share` of its damage. Switching slots ends it.
 ##   LIGHT       a floating light for `duration` seconds: follows you (Light Orb), or with
 ##               `light_placed` you steer it while the button is held and it stays where
 ##               you let go (Wisp).
@@ -52,7 +61,7 @@ extends ItemData
 ## channels at the cursor). Its Channel motion (0.3 s) is the time between casts.
 
 enum Cast { TOOL, PROJECTILE, TOGGLE, GUST, BLINK, LIGHT, BUFF, CHARGED, ZONE, WARD, SUMMON, CONJURE,
-	CHAIN, RITUAL, SENSE, GRAB, COMMAND }
+	CHAIN, RITUAL, SENSE, GRAB, COMMAND, ANIMATE, DANCE }
 
 ## Spell Index tabs.
 enum Group { TOOLS, MOVEMENT, ATTACK, DEFENSE, LIGHT }
@@ -87,6 +96,11 @@ const GROUP_NAMES: Array[String] = ["Tools", "Movement", "Attack", "Defense", "L
 ## Tiles it flies before fizzling.
 @export var projectile_range := 20.0
 @export var projectile_color := Color(1.0, 0.9, 0.4)
+## How the bolt is drawn (Phase 96): 0 orb (Spark), 1 arrow (Arrow Shot), 2 glowing
+## liquid (Abyssal Water Bolt).
+@export_enum("Orb", "Arrow", "Liquid") var projectile_style := 0
+## Phase 96: only a tome casts it (no scroll or page is made, it can't be learned).
+@export var tome_only := false
 
 @export_group("Toggle (concentration)")
 ## What the spell does while it's on: &"fly", &"levitate" or &"mend".
@@ -243,6 +257,30 @@ enum BookPose { HAND, FLOAT, HIP }
 @export var siphon_rate := 32.0
 @export_group("")
 @export var grab_pull_speed := 18.0
+
+@export_group("Animated Arms (Animate Weapon, Dancing Daggers)")
+## The weapon's melee damage times this, per hit.
+@export var arms_damage_mult := 1.0
+## Seconds between strikes (Animate Weapon) or throws (Dancing Daggers).
+@export var arms_interval := 0.4
+## Tiles per second the weapon flies.
+@export var arms_speed := 40.0
+## Farthest a thrown dagger goes, in tiles.
+@export var arms_range := 14.0
+## Dancing Daggers: afterimage copies (Empower: Afterimages) and their share of the
+## dagger's damage (Empower: Afterimage Strength).
+@export var arms_images := 0
+@export var arms_image_share := 0.2
+## Dancing Daggers: 1 = right click whirls it at the cursor (Empower: Whirl).
+@export var arms_whirl := 0
+## Whirl damage per tick (times the dagger's), ticks per second, radius in tiles.
+@export var arms_whirl_share := 0.4
+@export var arms_whirl_rate := 4.0
+@export var arms_whirl_tiles := 1.5
+
+@export_group("Air Bubble")
+## In water with the bubble on: swim speed times this, in every direction.
+@export var bubble_swim_mult := 1.6
 
 @export_group("Blink")
 ## Farthest teleport, in tiles.

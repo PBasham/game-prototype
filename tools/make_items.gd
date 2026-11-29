@@ -568,6 +568,17 @@ func _items() -> Array[ItemData]:
 	murky.bottle_contents = Color(0.36, 0.34, 0.2)
 	_detailed(murky, &"")
 	out.append(murky)
+	# Phase 96: the first real tome. Casts Abyssal Water Bolt (tome only) from the hotbar,
+	# no spellbook slot or knowing it needed. No world source yet (Creative, Catalog).
+	var tome := _base(&"tome_abyssal_water_bolt", "Tome of Abyssal Water Bolt",
+		"An old tome dripping with sea water. Hold it to cast Abyssal Water Bolt.")
+	tome.kind = ItemData.Kind.TOME
+	tome.tome_spell = &"abyssal_water_bolt"
+	tome.spell_power = 1.0
+	tome.max_stack = 1
+	tome.storage_tags.assign([&"book"])
+	tome.held = _look(&"tome_abyssal_water_bolt", &"spell", Vector2(5, 9))
+	out.append(tome)
 	return out
 
 
@@ -783,6 +794,72 @@ func _spells() -> Array[ItemData]:
 	bolt.projectile_color = Color(0.75, 0.5, 1.0)
 	out.append(bolt)
 
+	# Phase 96: new spells (numbers are first guesses; learn costs are placeholders).
+	var abyss := _spell(&"abyssal_water_bolt", "Abyssal Water Bolt", "A glowing bolt of abyssal water. Only its tome casts it.")
+	abyss.cast = SpellData.Cast.PROJECTILE
+	abyss.tome_only = true
+	abyss.learnable_at_table = false
+	abyss.tier = 3
+	abyss.damage = 28.0
+	abyss.mana_cost = 14.0
+	abyss.projectile_speed = 42.0
+	abyss.projectile_range = 24.0
+	abyss.projectile_style = 2
+	abyss.cooldown = 0.3
+	abyss.projectile_color = Color(0.3, 1.0, 0.85)
+	out.append(abyss)
+
+	var arrow := _spell(&"arrow_shot", "Arrow Shot", "Fires a fast green arrow that flies straight.")
+	arrow.cast = SpellData.Cast.PROJECTILE
+	arrow.damage = 14.0
+	arrow.mana_cost = 6.0
+	arrow.projectile_speed = 70.0
+	arrow.projectile_range = 30.0
+	arrow.projectile_style = 1
+	arrow.cooldown = 0.35
+	arrow.projectile_color = Color(0.55, 1.0, 0.5)
+	out.append(arrow)
+
+	var bubble := _spell(&"air_bubble", "Air Bubble", "A bubble of air around you for 60 s. In water you swim fast and freely in every direction and don't run out of breath. Does nothing on land.")
+	bubble.cast = SpellData.Cast.BUFF
+	bubble.effect = &"air_bubble"
+	bubble.tier = 2
+	bubble.duration = 60.0
+	bubble.mana_cost = 30.0
+	bubble.cooldown = 1.0
+	bubble.impact_at = 0.3
+	bubble.bubble_swim_mult = 1.6
+	bubble.projectile_color = Color(0.7, 0.92, 1.0)
+	out.append(bubble)
+
+	var animate := _spell(&"animate_weapon", "Animate Weapon", "Your held melee weapon floats off and fights on its own for 60 s, darting at enemies near you. Its slot is locked until it comes back.")
+	animate.cast = SpellData.Cast.ANIMATE
+	animate.tier = 2
+	animate.duration = 60.0
+	animate.mana_cost = 30.0
+	animate.cooldown = 1.0
+	animate.impact_at = 0.3
+	animate.arms_damage_mult = 0.6
+	animate.arms_interval = 1.0
+	animate.arms_speed = 30.0
+	animate.summon_tiles = 12.0
+	animate.projectile_color = Color(0.7, 0.85, 1.0)
+	out.append(animate)
+
+	var dance := _spell(&"dancing_daggers", "Dancing Daggers", "Cast holding a dagger: it floats beside you for 60 s. Left click throws it spinning at the cursor and back. Switching slots ends it.")
+	dance.cast = SpellData.Cast.DANCE
+	dance.tier = 2
+	dance.duration = 60.0
+	dance.mana_cost = 25.0
+	dance.cooldown = 1.0
+	dance.impact_at = 0.3
+	dance.arms_damage_mult = 1.0
+	dance.arms_interval = 0.4
+	dance.arms_speed = 40.0
+	dance.arms_range = 14.0
+	dance.projectile_color = Color(0.75, 0.8, 1.0)
+	out.append(dance)
+
 	var circle := _spell(&"healing_circle", "Healing Circle", "A circle of light at the cursor for 10 seconds. Standing in it heals you.")
 	circle.cast = SpellData.Cast.ZONE
 	circle.zone_tiles = 5.0
@@ -967,6 +1044,7 @@ func _spells() -> Array[ItemData]:
 		&"healing_circle": SpellData.Group.DEFENSE,
 		&"light_orb": SpellData.Group.LIGHT,
 		&"floating_torch": SpellData.Group.LIGHT,
+		&"air_bubble": SpellData.Group.MOVEMENT,
 		&"wisp": SpellData.Group.LIGHT}
 	for sp in out:
 		(sp as SpellData).group = groups.get(sp.id, SpellData.Group.ATTACK)
@@ -1520,6 +1598,11 @@ const SCHOOLS := {
 	&"light_orb": ItemData.School.SPIRIT,
 	&"mend": ItemData.School.LIFE,
 	&"healing_circle": ItemData.School.LIFE,
+	&"abyssal_water_bolt": ItemData.School.ARCANE,
+	&"air_bubble": ItemData.School.AIR,
+	&"arrow_shot": ItemData.School.AIR,
+	&"animate_weapon": ItemData.School.SPIRIT,
+	&"dancing_daggers": ItemData.School.SPIRIT,
 }
 
 ## Where the book is while casting (Phase 30); the rest are HAND. FLOAT: big beams and
@@ -1539,12 +1622,18 @@ const BOOK_POSES := {
 	&"air_step": SpellData.BookPose.HIP,
 	&"bound": SpellData.BookPose.HIP,
 	&"seek_ore": SpellData.BookPose.HIP,
+	&"air_bubble": SpellData.BookPose.HIP,
 }
 
 ## Phantom tool glow per gathering rank: starting (spirit blue), copper, iron.
 const PHANTOM_TINTS: Array[Color] = [Color(0.7, 0.9, 1.0), Color(1.0, 0.68, 0.42), Color(0.82, 0.86, 0.95)]
 
 const LEARN_COSTS := {&"gel_cushion": {&"slime": 20},
+	# Phase 96 placeholders.
+	&"arrow_shot": {&"copper_bar": 4, &"wood": 10},
+	&"air_bubble": {&"copper_bar": 8, &"kelp": 5, &"magic_essence": 3},
+	&"animate_weapon": {&"copper_bar": 8, &"magic_essence": 5},
+	&"dancing_daggers": {&"copper_bar": 8, &"magic_essence": 5},
 	&"floating_torch": {&"torch": 10, &"paper": 5, &"magic_essence": 2},
 	&"call_spirit": {&"spirit_core": 1, &"magic_essence": 5},
 	&"summon_slime": {&"slime_core": 1, &"slime": 20, &"magic_essence": 5}}
@@ -1653,6 +1742,8 @@ func _scrolls() -> Array[ItemData]:
 	out.append(_small(&"blank_scroll", "Blank Scroll", "Write a spell on it at the Spell Weaving Table."))
 	for sp in _spells():
 		var spell := sp as SpellData
+		if spell.tome_only:
+			continue  # Phase 96: its tome is the only way to cast it
 		var scroll := _small(StringName("scroll_" + String(spell.id)), "Scroll: %s" % spell.display_name,
 			"One use. Left click: cast %s once for free, at base power." % spell.display_name)
 		scroll.kind = ItemData.Kind.SCROLL

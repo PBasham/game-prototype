@@ -348,6 +348,10 @@ var buff_spells: Dictionary[StringName, SpellData] = {}
 ## &"barrier_shield" buff and a bubble.
 var shield := 0.0
 var _shield_fx: SpellEffect
+## Animated Arms (Phase 96): your weapon flying on its own, and its (locked) slot.
+var arms: AnimatedArms
+var arms_slot := -1
+var _bubble_fx: SpellEffect
 ## A ritual being performed (stand still until it's done), or null.
 var ritual: SpellData
 var ritual_left := 0.0
@@ -701,6 +705,8 @@ func cast_buff_set() -> int:
 ## Whether a timed spell of yours is on right now (a buff, a following light, a familiar).
 func is_spell_active(spell: SpellData) -> bool:
 	match spell.cast:
+		SpellData.Cast.ANIMATE, SpellData.Cast.DANCE:
+			return arms != null and is_instance_valid(arms) and arms.spell.id == spell.id
 		SpellData.Cast.BUFF:
 			return has_buff(spell.effect)
 		SpellData.Cast.SUMMON, SpellData.Cast.LIGHT:
@@ -748,6 +754,8 @@ func use_item() -> ItemData:
 func _look_for(item: ItemData) -> HeldItemLook:
 	if item == null:
 		return null
+	if arms and is_instance_valid(arms) and selected == arms_slot and item == arms.item:
+		return null  # Phase 96: it's floating beside you, not in your hand
 	if item.is_spell() and character:
 		var book := character.book()
 		if book == null or book.held == null:
@@ -1120,7 +1128,7 @@ func _update_water() -> void:
 
 
 func _update_breath(delta: float) -> void:
-	if head_under and not invincible and water_breathing_left() <= 0.0:
+	if head_under and not invincible and water_breathing_left() <= 0.0 and not has_buff(&"air_bubble"):
 		breath = maxf(breath - delta, 0.0)
 		if breath <= 0.0:
 			_drown_timer += delta
@@ -1138,6 +1146,9 @@ func _update_breath(delta: float) -> void:
 ## Swimming: slow sideways, Space or W swims up, S dives, otherwise you sink slowly.
 ## Jump at the surface to climb out.
 func _swim(input_x: float, input_y: float, delta: float) -> void:
+	if has_buff(&"air_bubble"):
+		_swim_in_bubble(input_x, input_y, delta)
+		return
 	var up := _held("jump") or input_y < 0.0
 	var target_y := -swim_up_speed if up else (swim_down_speed if input_y > 0.0 else swim_sink_speed)
 	var accel := maxf(swim_up_speed, swim_down_speed) * TILE / maxf(swim_accel_time, 0.01)
@@ -1147,6 +1158,24 @@ func _swim(input_x: float, input_y: float, delta: float) -> void:
 		velocity.y = -jump_values(_jump_height(), time_to_apex).y * swim_jump
 	var top := _current_speed() * swim_speed_mult * TILE
 	velocity.x = move_toward(velocity.x, input_x * top, top / maxf(swim_accel_time, 0.01) * delta)
+	if input_x != 0.0 and is_on_floor() and max_step_tiles > 0:
+		_try_step_up(signf(input_x), delta)
+	_peak_y = global_position.y
+	move_and_slide()
+
+
+## Air Bubble (Phase 96): free movement in every direction, faster, no sinking. Space
+## swims up too; at the surface a jump still climbs out.
+func _swim_in_bubble(input_x: float, input_y: float, delta: float) -> void:
+	var spell: SpellData = buff_spells.get(&"air_bubble")
+	var mult := spell.bubble_swim_mult if spell else 1.6
+	var dir := Vector2(input_x, -1.0 if _held("jump") else input_y)
+	if dir.length() > 1.0:
+		dir = dir.normalized()
+	var top := _current_speed() * swim_speed_mult * mult * TILE
+	velocity = velocity.move_toward(dir * top, top / maxf(swim_accel_time, 0.01) * delta)
+	if _just("jump") and not head_under:
+		velocity.y = -jump_values(_jump_height(), time_to_apex).y * swim_jump
 	if input_x != 0.0 and is_on_floor() and max_step_tiles > 0:
 		_try_step_up(signf(input_x), delta)
 	_peak_y = global_position.y
@@ -1739,6 +1768,16 @@ func _update_use(delta: float) -> void:
 			_end_attack(true)  # a beam stops when the button is let go
 	if _just("interact") and world:
 		world.try_interact_near(self)
+	if arms and selected == arms_slot and not input_blocked and _attack == null:
+		# Phase 96: the weapon in this slot is animated. Dancing Daggers: left click
+		# throws, right click whirls (with Whirl). Animate Weapon: it fights on its own.
+		if arms.spell.cast == SpellData.Cast.DANCE and mouse_stack == null:
+			if _held("use_primary"):
+				arms.throw(aim_point())
+			arms.whirl(aim_point(), _held("use_secondary"))
+		elif _just("use_primary"):
+			EventBus.debug_message.emit("%s is fighting on its own" % arms.item.display_name)
+		return
 	if _attack == null and not input_blocked:
 		# Left click: front layer (or punch). Right click: the held item's back layer
 		# action when it has one here (a wall to place or mine), unless usable furniture
@@ -2341,6 +2380,12 @@ func _track_fall() -> void:
 func add_buff(spell: SpellData) -> void:
 	buffs[spell.effect] = spell.duration
 	buff_spells[spell.effect] = spell
+	if spell.effect == &"air_bubble" and world and not is_instance_valid(_bubble_fx):
+		# Phase 96: the sphere around you while it lasts (on land too, it just does nothing).
+		_bubble_fx = SpellEffect.spawn(world.effects, SpellEffect.Kind.BUBBLE, global_position, Vector2.ZERO,
+			spell.projectile_color)
+		_bubble_fx.lifetime = INF
+		_bubble_fx.follow = self
 	buff_started.emit(spell)
 
 
@@ -2391,6 +2436,8 @@ func end_buff(effect: StringName, used: bool = false) -> void:
 	buff_spells.erase(effect)
 	if String(effect).begins_with("scroll_") and spell:
 		_end_scroll_spell(spell)
+	if effect == &"air_bubble" and is_instance_valid(_bubble_fx):
+		_bubble_fx.queue_free()
 	if effect == &"barrier_shield":
 		shield = 0.0
 		if is_instance_valid(_shield_fx):

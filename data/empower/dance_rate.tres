@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EmpowerNode" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/items/empower_node.gd" id="1_emp"]
+[ext_resource type="Texture2D" path="res://assets/ui/empower/dance_rate.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_emp")
+icon = ExtResource("2_icon")
+stat = 2
+per_rank = 0.0
+max_rank = 3
+cost_per_rank = Dictionary[StringName, int]({
+&"magic_essence": 3
+})
+scales = Dictionary[StringName, float]({
+&"arms_interval": -0.12
+})
+spells = Array[StringName]([&"dancing_daggers", &"animate_weapon"])
+requires = &"dance_damage"
+order = 2
+id = &"dance_rate"
+display_name = "Tempo"
+description = "Strikes and throws come faster: 12% less time between them a rank."

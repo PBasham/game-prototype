@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/items/icons/animate_weapon.png" id="1_42jj4"]
+[ext_resource type="Script" path="res://src/items/spell_data.gd" id="2_o5sio"]
+
+[resource]
+script = ExtResource("2_o5sio")
+cast = 17
+tier = 2
+cooldown = 1.0
+projectile_color = Color(0.7, 0.85, 1, 1)
+summon_tiles = 12.0
+arms_damage_mult = 0.6
+arms_interval = 1.0
+arms_speed = 30.0
+duration = 60.0
+mana_cost = 30.0
+learn_cost = Dictionary[StringName, int]({
+&"copper_bar": 8,
+&"magic_essence": 5
+})
+kind = 4
+icon = ExtResource("1_42jj4")
+max_stack = 1
+impact_at = 0.3
+school = 4
+id = &"animate_weapon"
+display_name = "Animate Weapon"
+description = "Your held melee weapon floats off and fights on its own for 60 s, darting at enemies near you. Its slot is locked until it comes back."

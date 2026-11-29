@@ -112,9 +112,67 @@ def limit():  # two small orbs and a plus
     return im
 
 
+def swift():  # Arrow Shot: an arrow with speed lines (Phase 96)
+    im, d = new()
+    d.line((4, 12, 12, 4), fill=L, width=1)
+    d.polygon([(13, 3), (9, 4), (12, 7)], fill=GREEN)
+    d.line((2, 9, 5, 6), fill=M)
+    d.line((5, 13, 8, 10), fill=M)
+    return im
+
+
+def rapid():  # three arrows stacked: fires faster
+    im, d = new()
+    for k in (0, 4, 8):
+        d.line((3, 5 + k, 11, 5 + k), fill=L)
+        d.polygon([(13, 5 + k), (10, 3 + k), (10, 7 + k)], fill=GREEN)
+    return im
+
+
+def blade_up():  # Dancing Daggers damage: a dagger and a plus
+    im, d = new()
+    d.line((3, 13, 10, 6), fill=L, width=2)
+    d.line((2, 11, 5, 14), fill=GOLD)
+    d.line((12, 2, 12, 8), fill=RED)
+    d.line((9, 5, 15, 5), fill=RED)
+    return im
+
+
+def tempo():  # attack rate: a dagger with a curved return arrow
+    im, d = new()
+    d.line((3, 12, 9, 6), fill=L, width=2)
+    d.arc((5, 2, 15, 12), 270, 90, fill=BLUE)
+    return im
+
+
+def whirl():  # a spinning ring of blades
+    im, d = new()
+    d.ellipse((3, 3, 13, 13), outline=BLUE)
+    for (x0, y0, x1, y1) in ((8, 1, 8, 5), (8, 11, 8, 15), (1, 8, 5, 8), (11, 8, 15, 8)):
+        d.line((x0, y0, x1, y1), fill=L)
+    return im
+
+
+def afterimage():  # a dagger and its faded copy
+    im, d = new()
+    d.line((2, 13, 8, 7), fill=(150, 160, 220, 140), width=2)
+    d.line((6, 13, 13, 6), fill=L, width=2)
+    return im
+
+
+def image_strength():  # a faded dagger with a plus
+    im, d = new()
+    d.line((3, 13, 10, 6), fill=(150, 160, 220, 200), width=2)
+    d.line((12, 2, 12, 8), fill=GOLD)
+    d.line((9, 5, 15, 5), fill=GOLD)
+    return im
+
+
 ICONS = {"mining_power": power, "chopping_power": sharp, "mining_area": area, "gather_reach": reach,
          "efficient": drop, "potency": flame, "arc": arc, "distance": distance, "lasting": lasting,
-         "evolve": evolve, "limit": limit}
+         "evolve": evolve, "limit": limit, "swift": swift, "rapid": rapid, "dance_damage": blade_up,
+         "dance_rate": tempo, "dance_whirl": whirl, "dance_images": afterimage,
+         "dance_image_share": image_strength}
 os.makedirs(OUT, exist_ok=True)
 for name, fn in ICONS.items():
     path = os.path.join(OUT, name + ".png")

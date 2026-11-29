@@ -349,3 +349,6 @@ or .ogg); the generator never overwrites without `--force`.
 | `items/icons/dual_storm_axes.png` (two crossed), `items/held/dual_storm_axes.png` (one axe, drawn in each hand) | **Placeholder** (`tools/make_storm_art.py`) |
 | `items/{icons,held}/storm_charm.png` | **Placeholder** (`tools/make_storm_art.py`) |
 | `sounds/slam.wav` | **Placeholder** (`tools/make_sounds.gd`): the leap slam landing |
+| `items/icons/{arrow_shot,air_bubble,animate_weapon,dancing_daggers,abyssal_water_bolt}.png`, `items/{icons,held}/tome_abyssal_water_bolt.png` | **Placeholder** (`tools/make_spell_art_96.py`, Phase 96) |
+| `items/icons/{scroll,page}_{arrow_shot,air_bubble,animate_weapon,dancing_daggers}.png` | **Placeholder** (`tools/make_item_art.gd --scrolls`) |
+| `ui/empower/{swift,rapid,dance_damage,dance_rate,dance_whirl,dance_images,dance_image_share}.png` | **Placeholder** (`tools/make_empower_icons.py`) |

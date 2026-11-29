@@ -6,7 +6,7 @@ extends Node2D
 ## RITUAL (a ring closing in on `follow` over the ritual's time, Recall) or SHIELD (a
 ## bubble around `follow`, Barrier). Placeholder look.
 
-enum Kind { BURST, GUST, SPLAT, ZAP, RITUAL, SHIELD }
+enum Kind { BURST, GUST, SPLAT, ZAP, RITUAL, SHIELD, BUBBLE }
 
 @export var lifetime := 0.3
 
@@ -80,6 +80,19 @@ func _draw() -> void:
 			var r := lerpf(26.0, 8.0, t)
 			draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, Color(color, 0.8), 1.0)
 			draw_arc(Vector2.ZERO, 30.0, -PI * 0.5, -PI * 0.5 + TAU * t, 36, Color(color, 0.5), 1.0)
+		Kind.BUBBLE:
+			# Air Bubble (Phase 96): a clear sphere around the whole body, a bright rim
+			# that shimmers, a highlight, and a few rising specks.
+			var wob := sin(_age * 2.3) * 0.8
+			var r := 34.0 + wob
+			draw_circle(Vector2.ZERO, r, Color(color, 0.07))
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(color, 0.55), 1.0)
+			draw_arc(Vector2.ZERO, r - 2.0, 0.0, TAU, 48, Color(color, 0.18), 1.0)
+			draw_arc(Vector2.ZERO, r - 5.0, PI * 1.1, PI * 1.45, 12, Color(1, 1, 1, 0.6), 1.5)
+			for i in 4:
+				var s := _seeds[i]
+				var y := fposmod(-_age * (6.0 + 6.0 * s) + s * 60.0, 50.0) - 25.0
+				draw_circle(Vector2((s - 0.5) * 30.0, y), 0.8, Color(1, 1, 1, 0.45))
 		Kind.SHIELD:
 			var pulse := 0.7 + 0.3 * sin(_age * 6.0)
 			draw_circle(Vector2.ZERO, 22.0, Color(color, 0.08 * pulse))
