@@ -23,6 +23,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Water spilling off an edge arcs out a little before it falls.
 - Water flows and falls slower and more naturally (it shot across and dropped too fast).
 - Flowing water sheds pixels as it pours and spreads, like the old pixel water.
 - Water looks like the old pixel water again: falling water rushes and breaks into
@@ -55,6 +56,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- Big floods no longer lag, and falling water drops as one body instead of in stripes.
 - Less lag when a lot of water falls at once; ripples settle sooner.
 - Dancing Daggers cast from a quick key no longer ends the moment it starts.
 - Lights carried by you, your familiars and spells now move exactly with them instead of

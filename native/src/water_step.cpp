@@ -17,6 +17,12 @@ void WaterStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("forget_kinds"), &WaterStep::forget_kinds);
 	ClassDB::bind_method(D_METHOD("step", "water", "tiles", "active", "center", "tick"), &WaterStep::step);
 	ClassDB::bind_method(D_METHOD("reset_pass"), &WaterStep::reset_pass);
+	ClassDB::bind_method(D_METHOD("paint_set", "tile", "d1", "d2"), &WaterStep::paint_set);
+	ClassDB::bind_method(D_METHOD("paint_get", "tile"), &WaterStep::paint_get);
+	ClassDB::bind_method(D_METHOD("paint_take_dirty"), &WaterStep::paint_take_dirty);
+	ClassDB::bind_method(D_METHOD("paint_drop", "tiles"), &WaterStep::paint_drop);
+	ClassDB::bind_method(D_METHOD("paint_clear"), &WaterStep::paint_clear);
+	ClassDB::bind_method(D_METHOD("encode_tiles", "water", "tiles", "list"), &WaterStep::encode_tiles);
 }
 
 void WaterStep::configure(const Dictionary &s) {
@@ -31,6 +37,11 @@ void WaterStep::configure(const Dictionary &s) {
 	passes = std::max(1, int(s.get("passes", 4)));
 	reach = std::clamp(int(s.get("reach", 3)), 1, 3);
 	settle_max_run = int(s.get("settle_max_run", 512));
+	momentum_tiles = int(s.get("momentum_tiles", 3));
+	fringe_px = int(s.get("fringe_px", 3));
+	flow_min_units = int(s.get("flow_min_units", 8));
+	max_flow_events = int(s.get("max_flow_events", 400));
+	view = Rect2i(s.get("view", Rect2i()));
 }
 
 void WaterStep::set_kind_provider(const Callable &fn) { kind_fn = fn; }
@@ -43,6 +54,7 @@ void WaterStep::reset_pass() {
 	pending.clear();
 	pending_at = 0;
 	pass_count = 0;
+	mom.clear();
 }
 
 int WaterStep::wrap_x(int x) const {
@@ -202,6 +214,25 @@ void WaterStep::build_pass(Dictionary &active, const Vector2i &center, bool righ
 		}
 		pending.push_back(t);
 	}
+	// Phase 106: water above a falling tile falls in the same pass (no stripes).
+	std::unordered_set<int64_t> seen;
+	for (const Vector2i &t : pending) {
+		seen.insert(key(t));
+	}
+	size_t base_n = pending.size();
+	for (size_t i = 0; i < base_n; i++) {
+		Vector2i t = pending[i];
+		if (!has_water(t) || !falls(t)) {
+			continue;
+		}
+		Vector2i u(t.x, t.y - 1);
+		while (u.y >= 0 && has_water(u) && !seen.count(key(u))) {
+			seen.insert(key(u));
+			pending.push_back(u);
+			active[u] = 0;
+			u.y -= 1;
+		}
+	}
 	std::sort(pending.begin(), pending.end(), [rightward](const Vector2i &a, const Vector2i &b) {
 		if (a.y != b.y) {
 			return a.y > b.y;
@@ -251,6 +282,26 @@ bool WaterStep::flow(const Vector2i &t, bool flip) {
 		s += cap - f - s;
 		changed = true;
 	}
+	// Phase 106 momentum: still moving sideways, it falls on a slant (if there's room).
+	auto mit = mom.find(key(t));
+	int mv = mit != mom.end() ? mit->second : 0;
+	if (mv != 0 && f + s > 0 && below.y < height_tiles) {
+		int d = mv > 0 ? 1 : -1;
+		Vector2i side(wrap_x(t.x + d), t.y);
+		Vector2i diag(side.x, t.y + 1);
+		int droom = capacity(diag) - units(diag);
+		if (capacity(side) > 0 && droom > 0) {
+			int dm = std::min(f + s, droom);
+			int dms = std::min(s, dm);
+			add_water(diag, dm - dms, dms);
+			s -= dms;
+			f -= dm - dms;
+			if (std::abs(mv) > 1) {
+				mom[key(diag)] = mv - d;
+			}
+			changed = true;
+		}
+	}
 	if (below.y < height_tiles && f + s > 0) {
 		int room = capacity(below) - units(below);
 		if (room > 0) {
@@ -278,6 +329,9 @@ bool WaterStep::flow(const Vector2i &t, bool flip) {
 	}
 	if (changed) {
 		set_water(t, f, s);
+	}
+	if (mom.count(key(t)) && (f + s == 0 || !falls(t))) {
+		mom.erase(key(t));  // landed (or gone): no more slant
 	}
 	return changed;
 }
@@ -399,6 +453,10 @@ bool WaterStep::spread(const Vector2i &t, int &f, int &s) {
 		} else if (amounts[i] != targets[i] || salts[i] != ns) {
 			set_water(cells[i], nf, ns);
 			any = true;
+			// Phase 106: water spilling onto open space keeps going that way.
+			if (amounts[i] == 0 && targets[i] > 0 && momentum_tiles > 0) {
+				mom[key(cells[i])] = (i < int(lefts.size()) ? -1 : 1) * momentum_tiles;
+			}
 		}
 	}
 	return any;
@@ -502,7 +560,8 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 	cache.clear();
 	changed_list.clear();
 	changed_set.clear();
-	auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(int64_t(budget_ms * 1000.0));
+	auto t_start = std::chrono::steady_clock::now();
+	auto deadline = t_start + std::chrono::microseconds(int64_t(budget_ms * 1000.0));
 	int k = 0;
 	int done_passes = 0;
 	std::vector<Vector2i> done;
@@ -545,6 +604,7 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 			moved.insert(key(t));
 		}
 	}
+	auto t_loop = std::chrono::steady_clock::now();
 	settle_runs(done, moved);
 	for (const Vector2i &t : done) {
 		if (!active.has(t)) {
@@ -564,6 +624,7 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 			}
 		}
 	}
+	auto t_settle = std::chrono::steady_clock::now();
 	// Write back, then wake each changed tile and its neighbors (VoxelLayer._wake_water).
 	Array changed;
 	PackedInt64Array old;
@@ -589,12 +650,424 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 			active[t] = 0;
 		}
 	}
+	auto t_write = std::chrono::steady_clock::now();
+	// Phase 106: the picture, the flow pixels and the chunks to save, here (not GDScript).
+	std::vector<int64_t> olds(old.size());
+	for (int64_t i = 0; i < old.size(); i++) {
+		olds[size_t(i)] = old[i];
+	}
+	Array pours_out;
+	paint_after(changed_list, olds, pours_out);
+	auto t_paint = std::chrono::steady_clock::now();
+	auto us = [](auto a, auto b) { return int64_t(std::chrono::duration_cast<std::chrono::microseconds>(b - a).count()); };
+	out["us_loop"] = us(t_start, t_loop);
+	out["us_settle"] = us(t_loop, t_settle);
+	out["us_write"] = us(t_settle, t_write);
+	out["us_paint"] = us(t_write, t_paint);
+	PackedInt32Array flow_out;
+	if (view.size.x > 0) {
+		std::unordered_map<int64_t, int> delta;
+		for (size_t i = 0; i < changed_list.size(); i++) {
+			const Vector2i &t = changed_list[i];
+			int64_t o = olds[i];
+			delta[key(t)] = units(t) - int((o & 511) + ((o >> 9) & 511));
+		}
+		int events = 0;
+		for (size_t i = 0; i < changed_list.size() && events < max_flow_events; i++) {
+			const Vector2i &t = changed_list[i];
+			int gain = delta[key(t)];
+			if (gain < flow_min_units) {
+				continue;
+			}
+			int dx = ((t.x - view.position.x) % width_tiles + width_tiles) % width_tiles;
+			if (dx >= view.size.x || t.y < view.position.y || t.y >= view.position.y + view.size.y) {
+				continue;
+			}
+			const Vector2i from[3] = { Vector2i(t.x, t.y - 1), Vector2i(wrap_x(t.x - 1), t.y), Vector2i(wrap_x(t.x + 1), t.y) };
+			const int dirs[3] = { 0, -1, 1 };
+			for (int k = 0; k < 3; k++) {
+				auto it = delta.find(key(from[k]));
+				int lost = it != delta.end() ? -it->second : 0;
+				if (lost >= flow_min_units) {
+					flow_out.push_back(t.x);
+					flow_out.push_back(t.y);
+					flow_out.push_back(dirs[k]);
+					flow_out.push_back(std::min(gain, lost));
+					events++;
+				}
+			}
+		}
+	}
+	Array chunks;
+	std::unordered_set<int64_t> chunk_seen;
+	for (const Vector2i &t : changed_list) {
+		Vector2i c(t.x / 32, t.y / 32);
+		if (chunk_seen.insert(key(c)).second) {
+			chunks.push_back(c);
+		}
+	}
 	water_ = nullptr;
 	tiles_ = nullptr;
 	cache.clear();
 	out["changed"] = changed;
 	out["old"] = old;
+	out["pours"] = pours_out;
+	out["flow"] = flow_out;
+	out["chunks"] = chunks;
 	return out;
 }
+
+// --- the picture (Phase 106) ------------------------------------------------------------
+
+bool WaterStep::generated(const Vector2i &t) {
+	kind(t);
+	return kinds.count(key(t)) > 0;
+}
+
+bool WaterStep::pours(const Vector2i &t) {
+	if (!has_water(t)) {
+		return false;
+	}
+	Vector2i below(t.x, t.y + 1);
+	return below.y < height_tiles && capacity(below) - units(below) >= 2 * unit;
+}
+
+int WaterStep::fill_rows(int open, int amount) {
+	int rows = 0;
+	int left = amount;
+	for (int row = 15; row >= 0; row--) {
+		int cells = (open >> ((row / 4) * N)) & 15;
+		int px = 0;
+		for (int m = cells; m != 0; m &= m - 1) {
+			px++;
+		}
+		px *= 4;
+		if (px == 0) {
+			continue;
+		}
+		if (left * 2 < px) {
+			break;
+		}
+		rows |= 1 << row;
+		left -= px;
+	}
+	return rows;
+}
+
+void WaterStep::water_shape(const Vector2i &t, int out[5]) {
+	W &w = at(t);
+	int a = w.f + w.s;
+	if (a <= 0) {
+		out[0] = out[1] = out[2] = out[3] = out[4] = 0;
+		return;
+	}
+	capacity(t);
+	int open = at(t).open;
+	int salt = at(t).s;
+	Vector2i left(wrap_x(t.x - 1), t.y);
+	Vector2i right(wrap_x(t.x + 1), t.y);
+	if (pours(t)) {
+		int wdt = std::clamp(int(std::lround(a / 16.0)), 2, 16);
+		int x0 = (16 - wdt) / 2;
+		int x1 = x0 + wdt;
+		if (has_water(left)) {
+			x0 = 0;
+		}
+		if (has_water(right)) {
+			x1 = 16;
+		}
+		out[0] = 2;
+		out[1] = 0xFFFF;
+		out[2] = salt * 2 > a ? 0xFFFF : 0;
+		out[3] = x0;
+		out[4] = x1;
+		return;
+	}
+	for (const Vector2i &n : { left, right }) {
+		int na = units(n);
+		if (na == a + 1 && !pours(n)) {
+			a = na;
+		}
+	}
+	out[0] = 1;
+	out[1] = fill_rows(open, a);
+	out[2] = fill_rows(open, salt);
+	out[3] = 0;
+	out[4] = 16;
+}
+
+void WaterStep::put(const Vector2i &t, uint8_t a0, uint8_t a1, uint8_t a2, uint8_t a3, uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3) {
+	int tx = wrap_x(t.x);
+	if (t.y < 0 || t.y >= height_tiles) {
+		return;
+	}
+	int rx = tx / 16;
+	int ry = t.y / 16;
+	int64_t rk = key(rx, ry);
+	auto it = regions.find(rk);
+	if (it == regions.end()) {
+		if (a0 == 0) {
+			return;  // no water, no region: nothing to clear
+		}
+		Region r;
+		r.px.assign(32 * 16 * 4, 0);
+		it = regions.emplace(rk, std::move(r)).first;
+	}
+	Region &r = it->second;
+	int lx = tx - rx * 16;
+	int ly = t.y - ry * 16;
+	uint8_t *p1 = &r.px[size_t((ly * 32 + lx) * 4)];
+	uint8_t *p2 = &r.px[size_t((ly * 32 + lx + 16) * 4)];
+	if (p1[0] == a0 && p1[1] == a1 && p1[2] == a2 && p1[3] == a3 && p2[0] == b0 && p2[1] == b1 && p2[2] == b2 && p2[3] == b3) {
+		return;
+	}
+	p1[0] = a0; p1[1] = a1; p1[2] = a2; p1[3] = a3;
+	p2[0] = b0; p2[1] = b1; p2[2] = b2; p2[3] = b3;
+	r.dirty = true;
+}
+
+void WaterStep::encode(const Vector2i &t) {
+	if (t.y < 0 || t.y >= height_tiles) {
+		return;
+	}
+	if (!has_water(t)) {
+		encode_fringe(t);
+		return;
+	}
+	W &w = at(t);
+	int f = w.f;
+	int s = w.s;
+	int a = f + s;
+	capacity(t);
+	int open = at(t).open;
+	int sh[5];
+	if (a >= 16 * unit && open == 0xFFFF && !pours(t)) {
+		sh[0] = 1;
+		sh[1] = 0xFFFF;
+		sh[2] = fill_rows(open, s);
+		sh[3] = 0;
+		sh[4] = 16;
+	} else {
+		water_shape(t, sh);
+	}
+	int flags = sh[0] | (s * 2 > a ? 4 : 0);
+	if (sh[0] == 1) {
+		Vector2i above(t.x, t.y - 1);
+		bool covered = has_water(above) && (units(above) >= 8 || pours(above));
+		if (!covered && (kind(above) & 7) != 1) {
+			flags |= 64;
+			if (sh[1] & 1) {
+				flags |= 8;
+			}
+		}
+	} else if (sh[0] == 2) {
+		if (!has_water(Vector2i(wrap_x(t.x - 1), t.y))) {
+			flags |= 16;
+		}
+		if (!has_water(Vector2i(wrap_x(t.x + 1), t.y))) {
+			flags |= 32;
+		}
+		if (!has_water(Vector2i(t.x, t.y - 1))) {
+			flags |= 128;
+		}
+	}
+	int span = sh[3] * 17 + sh[4];
+	put(t, uint8_t(flags), uint8_t(sh[2] & 255), uint8_t((sh[2] >> 8) & 255), uint8_t(span),
+		uint8_t(open & 255), uint8_t((open >> 8) & 255), uint8_t(sh[1] & 255), uint8_t((sh[1] >> 8) & 255));
+}
+
+void WaterStep::encode_fringe(const Vector2i &t) {
+	bool rock = generated(t) && (kind(t) & 7) != 0;
+	if (fringe_px <= 0 || tiles_->has(t) || !rock) {
+		put(t, 0, 0, 0, 0, 0, 0, 0, 0);
+		return;
+	}
+	Vector2i left(wrap_x(t.x - 1), t.y);
+	Vector2i right(wrap_x(t.x + 1), t.y);
+	Vector2i up(t.x, t.y - 1);
+	Vector2i down(t.x, t.y + 1);
+	int sh[5];
+	int lrows = 0;
+	int rrows = 0;
+	if (has_water(left) && !pours(left)) {
+		water_shape(left, sh);
+		lrows = sh[1];
+	}
+	if (has_water(right) && !pours(right)) {
+		water_shape(right, sh);
+		rrows = sh[1];
+	}
+	bool u = up.y >= 0 && has_water(up) && units(up) >= 8;
+	bool dn = false;
+	if (down.y < height_tiles && has_water(down) && !pours(down)) {
+		water_shape(down, sh);
+		dn = (sh[1] & 1) != 0;
+	}
+	if (lrows == 0 && rrows == 0 && !u && !dn) {
+		put(t, 0, 0, 0, 0, 0, 0, 0, 0);
+		return;
+	}
+	bool salty = false;
+	for (const Vector2i &n : { left, right, up, down }) {
+		if (n.y >= 0 && n.y < height_tiles && has_water(n) && at(n).s * 2 > units(n)) {
+			salty = true;
+		}
+	}
+	int flags = 3 | (salty ? 4 : 0) | (u ? 16 : 0) | (dn ? 32 : 0);
+	put(t, uint8_t(flags), uint8_t(fringe_px), 0, 0, uint8_t(lrows & 255), uint8_t((lrows >> 8) & 255),
+		uint8_t(rrows & 255), uint8_t((rrows >> 8) & 255));
+}
+
+// VoxelLayer._repaint_water and _paint_one: what the changes make look different.
+void WaterStep::paint_after(const std::vector<Vector2i> &list, const std::vector<int64_t> &olds, Array &pours_out) {
+	std::vector<Vector2i> todo;
+	std::unordered_set<int64_t> mark;
+	auto add = [&](const Vector2i &t) {
+		Vector2i w(wrap_x(t.x), t.y);
+		if (w.y >= 0 && w.y < height_tiles && mark.insert(key(w)).second) {
+			todo.push_back(w);
+		}
+	};
+	for (size_t i = 0; i < list.size(); i++) {
+		const Vector2i &t = list[i];
+		Vector2i below(t.x, t.y + 1);
+		Vector2i above(t.x, t.y - 1);
+		Vector2i left(wrap_x(t.x - 1), t.y);
+		Vector2i right(wrap_x(t.x + 1), t.y);
+		int64_t o = i < olds.size() ? olds[i] : -1;
+		if (o < 0) {
+			add(t); add(below); add(above); add(left); add(right);
+			continue;
+		}
+		int of = int(o & 511), os = int((o >> 9) & 511);
+		int oa = of + os;
+		int na = units(t);
+		int ns = at(t).s;
+		if (oa == na && os == ns) {
+			continue;
+		}
+		int cap = capacity(t);
+		bool emptied = (oa == 0) != (na == 0);
+		bool pouring = na > 0 && falls(t);
+		if (pouring && pours(t) && pours_out.size() < max_pours) {
+			pours_out.push_back(t);
+		}
+		if (emptied || pouring || (oa + 8) / 16 != (na + 8) / 16 || (oa + 9) / 16 != (na + 9) / 16 ||
+				(os + 8) / 16 != (ns + 8) / 16 || (oa == cap) != (na == cap)) {
+			add(t);
+		}
+		if ((oa >= cap) != (na >= cap) || emptied) {
+			add(above);
+		}
+		if ((oa >= 8) != (na >= 8) || emptied || pouring) {
+			add(below);
+		}
+		for (const Vector2i &n : { left, right }) {
+			if (emptied || pouring) {
+				add(n);
+				continue;
+			}
+			int nu = units(n);
+			if (nu > 0 && (nu + 1 == oa || nu + 1 == na) && (nu + 8) / 16 != (nu + 9) / 16) {
+				add(n);
+			}
+		}
+	}
+	std::unordered_set<int64_t> done;
+	for (const Vector2i &t : todo) {
+		if (done.insert(key(t)).second) {
+			encode(t);
+		}
+		if (has_water(t)) {
+			static const int D[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+			for (const auto &d : D) {
+				Vector2i n(wrap_x(t.x + d[0]), t.y + d[1]);
+				if (n.y >= 0 && n.y < height_tiles && !has_water(n) && done.insert(key(n)).second) {
+					encode(n);
+				}
+			}
+		}
+	}
+}
+
+void WaterStep::encode_tiles(Dictionary water, Dictionary tiles, const Array &list) {
+	water_ = &water;
+	tiles_ = &tiles;
+	cache.clear();
+	std::unordered_set<int64_t> done;
+	for (int64_t i = 0; i < list.size(); i++) {
+		Vector2i t = list[i];
+		t.x = wrap_x(t.x);
+		if (t.y < 0 || t.y >= height_tiles) {
+			continue;
+		}
+		if (done.insert(key(t)).second) {
+			encode(t);
+		}
+		if (has_water(t)) {
+			static const int D[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+			for (const auto &d : D) {
+				Vector2i n(wrap_x(t.x + d[0]), t.y + d[1]);
+				if (n.y >= 0 && n.y < height_tiles && !has_water(n) && done.insert(key(n)).second) {
+					encode(n);
+				}
+			}
+		}
+	}
+	water_ = nullptr;
+	tiles_ = nullptr;
+	cache.clear();
+}
+
+void WaterStep::paint_set(const Vector2i &t, const Color &d1, const Color &d2) {
+	put(t, uint8_t(d1.get_r8()), uint8_t(d1.get_g8()), uint8_t(d1.get_b8()), uint8_t(d1.get_a8()),
+		uint8_t(d2.get_r8()), uint8_t(d2.get_g8()), uint8_t(d2.get_b8()), uint8_t(d2.get_a8()));
+}
+
+Array WaterStep::paint_get(const Vector2i &t) {
+	Array out;
+	int tx = wrap_x(t.x);
+	int rx = tx / 16;
+	int ry = t.y / 16;
+	auto it = regions.find(key(rx, ry));
+	if (it == regions.end() || t.y < 0) {
+		out.push_back(Color(0, 0, 0, 0));
+		out.push_back(Color(0, 0, 0, 0));
+		return out;
+	}
+	int lx = tx - rx * 16;
+	int ly = t.y - ry * 16;
+	const uint8_t *p1 = &it->second.px[size_t((ly * 32 + lx) * 4)];
+	const uint8_t *p2 = &it->second.px[size_t((ly * 32 + lx + 16) * 4)];
+	out.push_back(Color(p1[0] / 255.0f, p1[1] / 255.0f, p1[2] / 255.0f, p1[3] / 255.0f));
+	out.push_back(Color(p2[0] / 255.0f, p2[1] / 255.0f, p2[2] / 255.0f, p2[3] / 255.0f));
+	return out;
+}
+
+Dictionary WaterStep::paint_take_dirty() {
+	Dictionary out;
+	for (auto &kv : regions) {
+		if (!kv.second.dirty) {
+			continue;
+		}
+		kv.second.dirty = false;
+		PackedByteArray bytes;
+		bytes.resize(int64_t(kv.second.px.size()));
+		std::copy(kv.second.px.begin(), kv.second.px.end(), bytes.ptrw());
+		Vector2i r(int32_t(uint32_t(uint64_t(kv.first) >> 32)), int32_t(uint32_t(uint64_t(kv.first) & 0xFFFFFFFFu)));
+		out[r] = bytes;
+	}
+	return out;
+}
+
+void WaterStep::paint_drop(const Rect2i &r) {
+	for (int ry = r.position.y / 16; ry <= (r.position.y + r.size.y - 1) / 16; ry++) {
+		for (int rx = r.position.x / 16; rx <= (r.position.x + r.size.x - 1) / 16; rx++) {
+			regions.erase(key(rx, ry));
+		}
+	}
+}
+
+void WaterStep::paint_clear() { regions.clear(); }
 
 } // namespace godot

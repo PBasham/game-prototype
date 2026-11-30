@@ -284,7 +284,7 @@ func _salt_fresh(x: int) -> int:
 	_add(Rect2i(x, g, bw * 2 + 2, bd), &"air")
 	_add(Rect2i(x, g + 1, bw, bd - 1), &"salt")
 	_add(Rect2i(x + bw, g, 2, bd), &"plug")
-	_add(Rect2i(x + bw + 2, g + 1 + bd / 2, bw, bd / 2 - 1), &"fresh")
+	_add(Rect2i(x + bw + 2, g + bd - bd / 2, bw, bd / 2), &"fresh")  # the bottom half, to the floor
 	_label(x + bw, "6  Salt meets fresh")
 	return x + bw * 2 + 2
 

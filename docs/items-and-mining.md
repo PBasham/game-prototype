@@ -732,6 +732,24 @@ churning), droplets falling back in (`drop_push` 2.5), you crossing the surface
 [strength]` pushes it at the cursor. A crest can rise into the tile above, except across
 a 16-tile region's edge.
 
+**Phase 106 rework:**
+- **Speed:** with the C++ step, the step also draws what it changed (ports of
+  `_repaint_water`, `_encode_water`, `_encode_fringe` in `WaterStep`: `paint_after`,
+  `encode`), into the picture data it keeps (`WaterStep` regions; `WaterView.native`
+  uploads the changed ones), and works out the flow pixels (`flow` events), the streams
+  for droplets (`pours`) and the chunks to save (`chunks`). GDScript no longer touches
+  every changed tile: a 2,000-tile flood went from about 25 ms a step to about 4. GDScript
+  changes (filling, bottles) are encoded in C++ too, all at once (`encode_tiles`). Without
+  the C++ step everything works as before. F3's perf lines: `water step (C++ call)`,
+  `water C++ us_loop / us_settle / us_write / us_paint`, `water step (after C++)`.
+- **A body of water falls as one:** each pass also takes the water above every falling
+  tile (`_pass_from`, C++ `build_pass`), so an opened tank drops whole instead of peeling
+  off a row a step (the stripes).
+- **Light momentum (Patrick's pick b):** water that spreads onto open space keeps going
+  that way for `momentum_tiles` (3) tiles while it falls: each step it falls on a slant
+  (`_wmom`, C++ `mom`). A jet out of a window arcs and splashes out; it stops when it
+  lands. Pools still level Terraria's way. 0 = pure Terraria.
+
 **Flow (Phase 98, Terraria's rules):** each step runs `water_passes` (1 since Phase 104b;
 it was 4, which shot waterfalls sideways and dropped them far too fast) passes over the
 moving water, bottom row first, alternating left to right and right to left. In a pass,

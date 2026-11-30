@@ -358,6 +358,12 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 106: water rework (branch phase-106-water-rework)**
+- [ ] Water Test World, Flood tank lever: the tank drops as one body (no stripes), FPS stays up (F3 "water ... step" a few ms).
+- [ ] Waterfall rig lever: the jet arcs out of the window and splashes, then falls.
+- [ ] Salt meets fresh: the fresh basin is filled to its floor now.
+- [ ] Ocean: if the animated line is still there, F3 open and tell Claude the tile (F3 "tile") it's on.
+
 **Phase 105b: wiring fixes (branch phase-105b-wiring-fixes)**
 - [ ] Water Test World: every Lever is easy to see (tall copper handle, red knob) and never hidden by a rock.
 - [ ] Wrench: press, drag, let go: the run shows first in two straight legs, then lays copper wire (thick now); right button drag takes it up.

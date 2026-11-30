@@ -602,6 +602,17 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 106: water rework (speed, falling as one, momentum)
+
+| Change | Where |
+| --- | --- |
+| Picture drawn by the C++ step | `native/src/water_step.cpp` (`paint_after`, `encode`, `encode_fringe`, `water_shape`, `fill_rows`, `put`, `paint_set/get/take_dirty/drop/clear`, `encode_tiles`); `WaterView.native`, `flush`; `VoxelLayer._flush_paint_native`, `_paint_sand_tile`, `_upload_sand` |
+| Step output | `step()` returns `pours`, `flow` (x, y, from, units), `chunks`; `VoxelLayer._native_water_step`, `WaterFx.flow_events` |
+| Falling as one | `VoxelLayer._pass_from`, C++ `build_pass` |
+| Momentum | `VoxelLayer.momentum_tiles`, `_wmom` (`_flow`, `_spread`); C++ `mom`, `momentum_tiles` |
+| Test world basin | `WaterTestGenerator._salt_fresh` |
+| Tests | `test_native_water.gd` (`test_momentum_carries_a_spill_outward`, `test_both_steps_agree_with_momentum`, `test_a_body_of_water_falls_as_one`; older flow tests run with momentum 0) |
+
 ## Phase 105b: wiring fixes
 
 | Change | Where |

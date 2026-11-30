@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 106, water rework
+
+- **Patrick:** huge lag when a lot of water drops at once; falling water in stripes;
+  misses the old momentum. Picked light momentum (b) and said go on the rest.
+- **Found:** the C++ step itself was fast enough; GDScript handling every changed tile
+  afterwards (deciding what to redraw, flow pixels) was most of it (24 ms of a 25 ms
+  step at 2,000 tiles). Stripes: only the bottom row of a sleeping body woke, so each row
+  started falling a step after the one below.
+- **Decided:** the C++ step also draws its changes (the same encoding, ported) and
+  reports streams, flow pixels and chunks; the shader is unchanged (Claude's call: same
+  result as moving the shapes into the shader, less risk). Water above a falling tile
+  falls in the same pass. Momentum: spilled water keeps 3 tiles of sideways slant while
+  falling.
+
 ## 2026-11-29: Phase 105b, wiring fixes
 
 - **Patrick:** a test world Lever was hidden behind a rock; Levers too tiny to tell

@@ -235,6 +235,40 @@ func _spawn(delta: float) -> void:
 					Vector2(dir * randf_range(15.0, 55.0), randf_range(-60.0, -15.0)), randf_range(0.25, 0.6), col, false)
 
 
+## Phase 106: the C++ step's flow events, [x, y, from (0 above, -1 left, 1 right),
+## units] each, already limited to the screen and to flow_per_step.
+func flow_events(ev: PackedInt32Array) -> void:
+	if ev.is_empty() or _mm == null or layer == null or layer.world == null:
+		return
+	var fresh := layer.water_view_color(false)
+	var salt := layer.water_view_color(true)
+	var budget := flow_per_step
+	for i in range(0, ev.size(), 4):
+		var t := Vector2i(ev[i], ev[i + 1])
+		var from := ev[i + 2]
+		var moved := ev[i + 3]
+		var v: int = layer.water.get(t, 0)
+		var col: Color = salt if VoxelLayer._salt(v) * 2 > VoxelLayer._fresh(v) + VoxelLayer._salt(v) else fresh
+		var n := mini(ceili(moved / flow_units_per_pixel), flow_per_tile)
+		var x0 := layer.world.near_player_x(float(t.x * World.TILE))
+		var y0 := float(t.y * World.TILE)
+		if from == 0:
+			for k in n:
+				emit(Vector2(x0 + randf() * World.TILE, y0 - randf() * World.TILE),
+					Vector2(randf_range(-4.0, 4.0), randf_range(flow_fall_speed.x, flow_fall_speed.y)), 3.0, col, false)
+		else:
+			var s := Vector2i(layer.world.data.wrap_x(t.x + from), t.y)
+			var su := layer.water_units(s)
+			var top := y0 + World.TILE * (1.0 - clampf(float(su + moved) / VoxelLayer.FULL, 0.1, 1.0))
+			var edge := x0 + (0.0 if from < 0 else float(World.TILE))
+			for k in n:
+				emit(Vector2(edge + from * randf() * 2.0, top + randf() * 2.0),
+					Vector2(-from * randf_range(flow_side_speed.x, flow_side_speed.y), randf_range(-40.0, -8.0)), 1.5, col, false)
+		budget -= n
+		if budget <= 0:
+			return
+
+
 ## Phase 103: the water step's changes (units gained or lost per tile): where a tile
 ## gained what the tile above or beside it lost, pixels fly that way.
 func flow(deltas: Dictionary[Vector2i, int]) -> void:

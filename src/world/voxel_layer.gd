@@ -40,6 +40,10 @@ const FULL := 256
 @export_range(1, 3) var water_reach := 2
 ## Resting water in a row is evened out exactly up to this many tiles at once (Phase 97b).
 @export var settle_max_run := 512
+## Phase 106, light momentum: water that spills sideways onto open space keeps going that
+## way for this many tiles while it falls (a jet arcs and splashes out instead of
+## dropping straight down). 0 = none (pure Terraria). Pools still level the same.
+@export_range(0, 8) var momentum_tiles := 3
 ## Turn tiles full of resting sand back into sand blocks (cheaper for huge piles, but
 ## the terrain shader rounds their edges inside a loose pile, so it's off for now).
 @export var solidify_piles := false
@@ -87,6 +91,8 @@ var tiles: Dictionary[Vector2i, PackedByteArray] = {}
 ## cells in `tiles`; water fills the open cells under them.
 var water: Dictionary[Vector2i, int] = {}
 var _wactive: Dictionary[Vector2i, int] = {}
+## Phase 106: sideways momentum of falling water (tile -> direction x tiles left).
+var _wmom: Dictionary[Vector2i, int] = {}
 var _wpending: Array[Vector2i] = []
 var _wpending_at := 0
 ## Passes so far (its parity sets the direction).
@@ -201,6 +207,9 @@ func setup(w: World) -> void:
 	if ClassDB.class_exists(&"WaterStep"):
 		_water_native = ClassDB.instantiate(&"WaterStep")
 		_water_native.call("set_kind_provider", _native_kind)
+		_water_native.call("configure", {"width_tiles": world.data.width, "height_tiles": world.data.height,
+			"fringe_px": fringe_px})
+		water_view.native = _water_native  # Phase 106: the picture's data lives there
 
 
 ## A material's cell code (0 = unknown).
@@ -704,6 +713,22 @@ func _pass_from(set: Dictionary, rightward: bool) -> Array[Vector2i]:
 		var w := world.data.width
 		list = list.filter(func(t: Vector2i) -> bool:
 			return absi(posmod(t.x - at.x + w / 2, w) - w / 2) <= sim_radius_tiles and absi(t.y - at.y) <= sim_radius_tiles)
+	# Phase 106: water above a tile that's falling falls in the same pass, so a body of
+	# water drops as one instead of peeling off a row a step (stripes).
+	var seen: Dictionary[Vector2i, bool] = {}
+	for t in list:
+		seen[t] = true
+	var above_falling: Array[Vector2i] = []
+	for t in list:
+		if not water.has(t) or not _falls(t):
+			continue
+		var u := Vector2i(t.x, t.y - 1)
+		while u.y >= 0 and water.has(u) and not seen.has(u):
+			seen[u] = true
+			above_falling.append(u)
+			set[u] = 0
+			u.y -= 1
+	list.append_array(above_falling)
 	# Bottom row first; along a row, left to right one pass and right to left the next.
 	list.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		if a.y != b.y:
@@ -747,6 +772,22 @@ func _flow(t: Vector2i, flip: bool) -> bool:
 	if f + s < cap and is_sea_source(t):
 		s += cap - f - s
 		changed = true
+	# Phase 106 momentum: still moving sideways, it falls on a slant (if there's room).
+	var mv: int = _wmom.get(t, 0)
+	if mv != 0 and f + s > 0 and below.y < world.data.height:
+		var d := signi(mv)
+		var side := Vector2i(world.data.wrap_x(t.x + d), t.y)
+		var diag := Vector2i(side.x, t.y + 1)
+		var droom := capacity(diag) - water_units(diag)
+		if capacity(side) > 0 and droom > 0:
+			var dm := mini(f + s, droom)
+			var dms := mini(s, dm)
+			_add_water(diag, dm - dms, dms)
+			s -= dms
+			f -= dm - dms
+			if absi(mv) > 1:
+				_wmom[diag] = mv - d
+			changed = true
 	# Down: as much as fits; salt (heavier) first.
 	if below.y < world.data.height and f + s > 0:
 		var room := capacity(below) - water_units(below)
@@ -775,6 +816,8 @@ func _flow(t: Vector2i, flip: bool) -> bool:
 			changed = true
 	if changed:
 		_set_water(t, f, s)
+	if _wmom.has(t) and (f + s == 0 or not _falls(t)):
+		_wmom.erase(t)  # landed (or gone): no more slant
 	return changed
 
 
@@ -879,6 +922,9 @@ func _spread(t: Vector2i, f: int, s: int) -> Array:
 			mine = [nf, ns, nf != f or ns != s]
 		elif amounts[i] != targets[i] or salts[i] != ns:
 			_set_water(n, nf, ns)
+			# Phase 106: water spilling onto open space keeps going that way.
+			if amounts[i] == 0 and targets[i] > 0 and momentum_tiles > 0:
+				_wmom[n] = (-1 if i < lefts.size() else 1) * momentum_tiles
 	if not mine[2]:
 		for i in count:
 			if cells[i] != t and (amounts[i] != targets[i] or salts[i] != new_salt[i]):
@@ -1408,27 +1454,34 @@ func _native_water_step() -> void:
 		"sleep_steps": water_sleep_steps, "ocean_endless": ocean_endless,
 		"salt_sink_units": salt_sink_units, "sim_radius_tiles": sim_radius_tiles, "step_budget_ms": step_budget_ms,
 		"passes": water_passes, "reach": water_reach, "settle_max_run": settle_max_run,
+		"momentum_tiles": momentum_tiles, "fringe_px": fringe_px, "view": _view_tiles().grow(2),
+		"flow_min_units": water_fx.flow_min_units if water_fx else 8,
+		"max_flow_events": water_fx.flow_per_step if water_fx else 0,
 	})
 	var at := Vector2i(0, -(1 << 30))
 	if world.player:
 		at = world.wrap_tile(world.world_to_tile(world.player.global_position))
+	var tn := Time.get_ticks_usec()
 	var out: Dictionary = _water_native.call("step", water, tiles, _wactive, at, _tick)
-	var changed: Array = out["changed"]
-	var old: PackedInt64Array = out.get("old", PackedInt64Array())
-	var deltas: Dictionary[Vector2i, int] = {}
-	for i in changed.size():  # woken in C++; repainted here where it shows
-		var t: Vector2i = changed[i]
-		_dirty[_chunk_of(t)] = true
-		var o: int = old[i] if i < old.size() else -1
-		if o >= 0:
-			deltas[t] = _total(water.get(t, 0)) - _total(o)
-		_repaint_water(t, o, water.get(t, 0))
+	PerfStats.add("water step (C++ call)", Time.get_ticks_usec() - tn)
+	for k: String in ["us_loop", "us_settle", "us_write", "us_paint"]:
+		if out.has(k):
+			PerfStats.add("water C++ " + k, int(out[k]))
+	tn = Time.get_ticks_usec()
+	# Phase 106: C++ already drew what changed (WaterStep's picture data); here only the
+	# chunks to save, the streams for droplets and the flow pixels.
+	for c: Vector2i in out.get("chunks", []):
+		_dirty[c] = true
 	if water_fx:
-		water_fx.flow(deltas)
+		for t: Vector2i in out.get("pours", []):
+			water_fx.add_pour(t)
+		water_fx.flow_events(out.get("flow", PackedInt32Array()))
+	PerfStats.add("water step (after C++)", Time.get_ticks_usec() - tn)
 
 
 ## Starts the step's pass over (a load, tests).
 func reset_pass() -> void:
+	_wmom.clear()
 	_pending.clear()
 	_pending_at = 0
 	_wpending.clear()
@@ -1864,6 +1917,11 @@ func _shade_at(index: int, px: Vector2i) -> int:
 ## bulk_paint_ms (chunks that arrive in view are painted at once, see _import_chunk).
 func _flush_paint() -> void:
 	var touched: Dictionary[Vector2i, bool] = {}
+	if native_on() and _water_native:
+		_flush_paint_native(touched)
+		_upload_sand(touched)
+		water_view.flush()
+		return
 	# Phase 97c: changes too have a time budget; the rest is painted next frame.
 	var until := Time.get_ticks_usec() + int(paint_budget_ms * 1000.0)
 	var painted: Array[Vector2i] = []
@@ -1908,6 +1966,41 @@ func _paint_one(t: Vector2i, touched: Dictionary[Vector2i, bool], _urgent: bool)
 			var n := Vector2i(world.data.wrap_x(t.x + d.x), t.y + d.y)
 			if n.y >= 0 and n.y < world.data.height and not water.has(n):
 				_encode_water(n)
+	_paint_sand_tile(t, touched)
+
+
+## Phase 106: with the C++ step, the water is encoded there, all at once (it's fast);
+## only sand pictures are painted here.
+func _flush_paint_native(touched: Dictionary[Vector2i, bool]) -> void:
+	if _paint.is_empty() and _paint_bulk.is_empty():
+		return
+	var list: Array = _paint.keys()
+	_paint.clear()
+	var n := 0
+	for t: Vector2i in _paint_bulk.keys():
+		list.append(t)
+		_paint_bulk.erase(t)
+		n += 1
+		if n >= 8192:
+			break
+	_water_native.call("encode_tiles", water, tiles, list)
+	for t: Vector2i in list:
+		_paint_sand_tile(t, touched)
+
+
+## Sends the sand pictures changed this frame to the GPU.
+func _upload_sand(touched: Dictionary[Vector2i, bool]) -> void:
+	for r: Vector2i in touched:
+		var entry: Array = _regions[r]
+		var img := entry[0] as Image
+		if entry[1] == null:
+			entry[1] = ImageTexture.create_from_image(img)
+		else:
+			(entry[1] as ImageTexture).update(img)
+
+
+## A tile's sand and brick cells, in its region's picture.
+func _paint_sand_tile(t: Vector2i, touched: Dictionary[Vector2i, bool]) -> void:
 	var r := Vector2i(t.x / REGION, t.y / REGION)
 	var entry: Array = _regions.get(r, [])
 	if entry.is_empty():

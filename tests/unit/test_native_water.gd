@@ -5,6 +5,7 @@ extends GutTest
 
 const WORLD_SCENE := preload("res://scenes/world/world.tscn")
 
+const MOM := 0
 var w: World
 var v: VoxelLayer
 var floor_tile: Vector2i
@@ -64,6 +65,7 @@ func _reset(native: bool) -> void:
 	v.water.clear()
 	v._wactive.clear()
 	v.reset_pass()
+	v.momentum_tiles = MOM
 
 
 func test_both_steps_exist() -> void:
@@ -301,3 +303,77 @@ func test_a_little_water_on_a_pool_settles() -> void:
 		for x in 10:
 			assert_lt(v.water_units(floor_tile + Vector2i(x, -4)), 8, "no bump at x %d (native %s)" % [x, native])
 		assert_eq(_units(0, 9, 1, 14), 3 * 10 * VoxelLayer.FULL + 20, "nothing lost (native %s)" % native)
+
+
+## Phase 106: water spilling off a ledge keeps going sideways as it falls (momentum), so
+## it lands farther out; both steps agree.
+func _ledge_spill(native: bool, mom: int) -> Dictionary:
+	_reset(native)
+	v.momentum_tiles = mom
+	_tank(0)
+	for x in range(0, 3):
+		w.request_set_block(floor_tile + Vector2i(x, -8), stone)
+	for y in range(9, 13):
+		for x in 2:
+			v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+	_steps(150)
+	return v.water.duplicate()
+
+
+func _mean_x(water: Dictionary) -> float:
+	var sum := 0.0
+	var n := 0.0
+	for t: Vector2i in water:
+		if t.y > floor_tile.y - 8:  # below the ledge
+			var u := float(VoxelLayer._fresh(water[t]) + VoxelLayer._salt(water[t]))
+			sum += (t.x - floor_tile.x) * u
+			n += u
+	return sum / maxf(n, 1.0)
+
+
+func test_momentum_carries_a_spill_outward() -> void:
+	var still := _mean_x(_ledge_spill(false, 0))
+	var moving := _mean_x(_ledge_spill(false, 3))
+	assert_gt(moving, still, "with momentum the water lands farther from the ledge")
+
+
+func test_both_steps_agree_with_momentum() -> void:
+	if v._water_native == null:
+		pass_test("no C++ step")
+		return
+	v.step_budget_ms = 10000.0
+	var a := _ledge_spill(true, 3)
+	var b := _ledge_spill(false, 3)
+	v.step_budget_ms = 5.0
+	var diff := 0
+	for t: Vector2i in a:
+		if b.get(t, -1) != a[t]:
+			diff += 1
+	assert_eq(diff, 0, "tiles that differ")
+	assert_eq(a.size(), b.size(), "same wet tiles")
+
+
+## Phase 106: a body of water whose floor opens falls as one (no empty rows, stripes).
+func test_a_body_of_water_falls_as_one() -> void:
+	for native in _backends():
+		_reset(native)
+		for x in range(-1, 6):
+			w.request_set_block(floor_tile + Vector2i(x, -30), stone)  # a shelf high up
+		for y in range(31, 37):
+			w.request_set_block(floor_tile + Vector2i(-1, -y), stone)
+			w.request_set_block(floor_tile + Vector2i(5, -y), stone)
+			for x in 5:
+				v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+		_steps(40)  # settles and sleeps
+		for x in range(0, 5):
+			w.request_set_block(floor_tile + Vector2i(x, -30), WorldData.AIR)
+		_steps(6)
+		var rows: Array[int] = []
+		for y in range(0, 40):
+			var n := 0
+			for x in 5:
+				n += v.water_units(floor_tile + Vector2i(x, -y))
+			if n > 0:
+				rows.append(y)
+		assert_gt(rows.size(), 0)
+		assert_eq(rows[rows.size() - 1] - rows[0] + 1, rows.size(), "no empty rows in the falling body (native %s)" % native)

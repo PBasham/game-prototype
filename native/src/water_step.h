@@ -8,6 +8,11 @@
 #include <godot_cpp/variant/callable.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_int64_array.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/color.hpp>
+#include <godot_cpp/variant/rect2i.hpp>
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/vector2i.hpp>
 
 #include <cstdint>
@@ -36,6 +41,19 @@ public:
 	// Starts a new pass next step and forgets every flow (tests; a world reload).
 	void reset_pass();
 
+	// Phase 106: the water picture's data (water.gdshader): per region of 16x16 tiles a
+	// 32x16 RGBA8 image (left half d1, right half d2 per tile), kept here so the step can
+	// draw what it changes without GDScript. VoxelLayer encodes with the same rules
+	// (_encode_water) when the C++ step isn't there.
+	void paint_set(const Vector2i &tile, const Color &d1, const Color &d2);
+	Array paint_get(const Vector2i &tile);
+	// {Vector2i region: PackedByteArray (2048 bytes)} of regions changed since last time.
+	Dictionary paint_take_dirty();
+	void paint_drop(const Rect2i &tiles);
+	void paint_clear();
+	// Encodes these tiles (and the rock beside the ones with water) from `water`.
+	void encode_tiles(Dictionary water, Dictionary tiles, const Array &list);
+
 protected:
 	static void _bind_methods();
 
@@ -60,6 +78,19 @@ private:
 	int reach = 3;
 	int64_t pass_count = 0;
 	int settle_max_run = 512;
+	int momentum_tiles = 3;
+	int fringe_px = 3;
+	int flow_min_units = 8;
+	int max_flow_events = 400;
+	int max_pours = 800;
+	Rect2i view;  // tiles on screen (flow events only there)
+	std::unordered_map<int64_t, int> mom;  // Phase 106 momentum, tile -> dir * tiles left
+
+	struct Region {
+		std::vector<uint8_t> px;
+		bool dirty = false;
+	};
+	std::unordered_map<int64_t, Region> regions;
 
 	Callable kind_fn;
 	std::unordered_map<int64_t, int> kinds;
@@ -93,6 +124,15 @@ private:
 	bool rests(const Vector2i &t);
 	void settle_runs(const std::vector<Vector2i> &done, std::unordered_set<int64_t> &moving);
 	static bool in_shape(int s, double x, double y);
+	// The picture (ports of VoxelLayer._encode_water and friends).
+	bool generated(const Vector2i &t);
+	bool pours(const Vector2i &t);
+	static int fill_rows(int open, int amount);
+	void water_shape(const Vector2i &t, int out[5]);
+	void encode(const Vector2i &t);
+	void encode_fringe(const Vector2i &t);
+	void put(const Vector2i &t, uint8_t a0, uint8_t a1, uint8_t a2, uint8_t a3, uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3);
+	void paint_after(const std::vector<Vector2i> &list, const std::vector<int64_t> &olds, Array &pours_out);
 };
 
 } // namespace godot
