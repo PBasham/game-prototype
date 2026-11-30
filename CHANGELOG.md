@@ -7,6 +7,9 @@ the version also goes in `project.godot` (`application/config/version`).
 ## Unreleased
 
 ### New
+- **Wiring**: a Wrench, copper Wire, Actuators, Levers and Buttons (Anvil and
+  Workbench). Wire a Lever to actuated blocks and flip it: the blocks switch off (you and
+  water pass through) and back on.
 - **Wooden Crossbow** and **Wooden Bolts**: craft them at the workbench (Rope can now be
   crafted too). Left click shoots a bolt; some can be picked up again.
 - **Floating Crossbow** spell: your crossbow floats beside you and fires your bolts.
@@ -69,6 +72,7 @@ the version also goes in `project.godot` (`application/config/version`).
 - Water settling into staircase slopes instead of spreading flat after an explosion.
 
 ### Try this
+- Build a water gate: actuated glass under a pond, wired to a Lever.
 - Cannonball into a pond and watch the ripples spread.
 - Float your crossbow with Multishot and Homing and clear a cave of slimes.
 - Dig a long tunnel off the bottom of a lake and watch it rush in.

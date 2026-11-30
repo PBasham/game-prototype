@@ -356,3 +356,5 @@ or .ogg); the generator never overwrites without `--force`.
 | `items/{icons,held}/{wooden_crossbow,wooden_bolt}.png`, `items/icons/floating_crossbow.png` | **Placeholder** (`tools/make_crossbow_art_101.py`, Phase 101) |
 | `items/icons/{scroll,page}_floating_crossbow.png` | **Placeholder** (`tools/make_item_art.gd --scrolls`) |
 | `sounds/{crossbow_shot,cast_crossbow}.wav` | **Placeholder** (`tools/make_sounds.gd`, Phase 101) |
+| `items/{icons,held}/{wrench,wire,actuator,lever,button}.png`, `objects/{lever,lever_on,button}.png` | **Placeholder** (`tools/make_wiring_art_105.py`, Phase 105) |
+| `sounds/{lever,wire_trigger,wire_place}.wav` | **Placeholder** (`tools/make_sounds.gd`, Phase 105) |

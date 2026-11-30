@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/button.png" id="1_2yb3k"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_t6yyn"]
+
+[resource]
+script = ExtResource("2_t6yyn")
+frames = ExtResource("1_2yb3k")
+style = 2
+floor_or_wall = true
+wire_trigger = true
+flips = false
+health = 1.0
+drop_item = &"button"
+id = &"button"
+display_name = "Button"

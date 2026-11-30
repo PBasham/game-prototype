@@ -588,8 +588,10 @@ world line. You arrive with the dev character and the dev cheats on (Phase 104b:
 infinite mana, no enemies, unlimited reach; `World._water_test_perks`).
 
 Flat ground at row 200 (`ground`), and eight rigs left to right, each with a label over
-it (`WaterTestLabels`) and sealed by **glass plugs**: mine a plug to start a rig, or
-console `plugs` to open them all. The seed varies each rig's sizes (`_rng`).
+it (`WaterTestLabels`) and sealed by **glass plugs**. Phase 105: each plug is actuated
+and wired to a **Lever** on the ground beside its rig (`_wire_plug`): flip it to open the
+plug and flip again to close it. Mining a plug or console `plugs` (mines them all) also
+work. The seed varies each rig's sizes (`_rng`).
 
 1. **Lake over a tunnel:** a lake (26 to 40 wide, 10 to 16 deep) walled off from a long
    tunnel (40 to 60, stepping down partway): water floods sideways.

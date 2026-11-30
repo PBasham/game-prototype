@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_vfwnc"]
+
+[resource]
+script = ExtResource("1_vfwnc")
+station = &"anvil"
+tab = "Wiring"
+inputs = Dictionary[StringName, int]({
+&"copper_bar": 1,
+&"stone": 1
+})
+unlock_items = Array[StringName]([&"copper_bar"])
+output = &"actuator"
+output_count = 5
+id = &"actuator"
+display_name = "Actuator"

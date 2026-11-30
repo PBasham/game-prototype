@@ -50,6 +50,9 @@ const META_VOXELS := "voxels"
 ## so a changed chunk still knows where its sea and ponds were: {"x,y": PackedByteArray}.
 const META_CHUNK_WATER := "chunk_water"
 const META_LIQUIDS := "liquids"
+## Phase 105: wiring of saved chunks: {"x,y": [PackedByteArray wiring, PackedInt32Array
+## held blocks]}, only chunks with any.
+const META_WIRING := "wiring"
 ## Rain (Weather.to_dict): {"raining": bool, "left": seconds}.
 const META_WEATHER := "weather"
 ## Kelp cut down (SeaFlora.cut): {"x": the day it was cut}.

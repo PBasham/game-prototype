@@ -602,6 +602,17 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 105: wiring
+
+| Change | Where |
+| --- | --- |
+| Wire, actuators, firing, inactive blocks | `src/world/wiring.gd` (`Wiring`: `request_wire`, `request_actuator`, `trigger`, `toggle_block`, `request_break_held`, drawing); `ChunkData.wiring`, `ChunkData.held` |
+| World hooks | `World.wiring`; `request_set_block` (no placing in an inactive tile), `_damage_tile` (mining one), `_interact_object` and `_usable` (`ObjectDef.wire_trigger`), save/load `_wiring_to_dict`, `WorldSave.META_WIRING` |
+| Tools | `ItemData.wiring_tool`; `ItemUser` `Mode.WIRE`, `wire_use`, `_return_item` |
+| Content | `tools/make_items.gd` (wrench, wire, actuator, lever, button, objects lever / lever_on / button, recipes); art `tools/make_wiring_art_105.py`; sounds `lever`, `wire_trigger`, `wire_place`; anvil tab Wiring (`Hud`) |
+| Water Test World levers | `WaterTestGenerator` (`wiring`, `levers`, `lever_id`, `_wire_plug`) |
+| Tests | `tests/unit/test_wiring.gd` |
+
 ## Phase 104b: test world cheats, slower water
 
 | Change | Where |

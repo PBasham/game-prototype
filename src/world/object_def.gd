@@ -55,6 +55,9 @@ enum Style {
 @export var anchors_building := false
 ## Right click / E swaps it for this object (a door opening or closing).
 @export var toggles_to: StringName = &""
+## Phase 105: right click (or E) fires the wire through it (a Lever also flips through
+## toggles_to; a Button just fires).
+@export var wire_trigger := false
 ## Used instead of toggles_to when the player is on the right (a door then swings open
 ## to the left, away from them). Empty = always toggles_to.
 @export var toggles_to_left: StringName = &""

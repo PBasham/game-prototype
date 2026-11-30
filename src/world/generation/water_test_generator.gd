@@ -19,6 +19,12 @@ var shapes: Array[Array] = []
 ## [Vector2i tile, String] for the labels over each rig.
 var labels: Array[Array] = []
 var _rng := RandomNumberGenerator.new()
+## Phase 105: every plug is actuated glass wired to a Lever on the ground beside its rig.
+## Wire bits by tile (Wiring.WIRE | Wiring.ACTUATOR) and the levers' tiles. World sets
+## lever_id (the Lever object's index) before any chunk is made.
+var wiring: Dictionary[Vector2i, int] = {}
+var levers: Array[Vector2i] = []
+var lever_id := -1
 
 
 func _init(tiles: TileTypes, walls: TileTypes, world_width: int, world_height: int, world_seed: int) -> void:
@@ -35,6 +41,8 @@ func _init(tiles: TileTypes, walls: TileTypes, world_width: int, world_height: i
 	x = _salt_fresh(x) + 20
 	x = _ocean_edge(x) + 20
 	x = _flood_tank(x)
+	for r in plug_rects():
+		_wire_plug(r)
 
 
 ## Every plug's tiles (console `plugs` mines them all).
@@ -80,6 +88,13 @@ func generate_chunk(chunk: ChunkData) -> void:
 			chunk.blocks[i] = _block_for(op, x, y)
 			# No back walls in the rigs, so daylight reaches into them.
 			chunk.walls[i] = WorldData.AIR if op in [&"air", &"fresh", &"salt"] else _wall(y)
+			var bits: int = wiring.get(Vector2i(x, y), 0)
+			if bits != 0:
+				if chunk.wiring.is_empty():
+					chunk.wiring.resize(ChunkData.AREA)
+				chunk.wiring[i] = bits
+			if lever_id > 0 and Vector2i(x, y) in levers:
+				chunk.objects[i] = lever_id
 			if op == &"fresh" or op == &"salt":
 				if chunk.water.is_empty():
 					chunk.water.resize(ChunkData.AREA)
@@ -131,6 +146,32 @@ func _wall(y: int) -> int:
 
 func _add(r: Rect2i, op: StringName) -> void:
 	shapes.append([r, op])
+
+
+## A Lever on the ground beside the plug (the nearest uncarved spot to its right, else
+## left) and wire from it down and across to the plug, whose tiles all get actuators.
+func _wire_plug(r: Rect2i) -> void:
+	var lx := -1
+	for dx in range(1, 200):
+		for x: int in [r.end.x + dx, r.position.x - 1 - dx]:
+			if lx < 0 and _op_at(x, ground, shapes) == &"" and _op_at(x, ground - 1, shapes) == &"" \
+					and not Vector2i(x, ground - 1) in levers:
+				lx = x
+		if lx >= 0:
+			break
+	if lx < 0:
+		return
+	var lever := Vector2i(lx, ground - 1)
+	levers.append(lever)
+	var target := Vector2i(r.position.x if lx < r.position.x else r.end.x - 1, r.position.y)
+	for y in range(lever.y, target.y + 1):
+		wiring[Vector2i(lx, y)] = Wiring.WIRE
+	var step := 1 if target.x >= lx else -1
+	for x in range(lx, target.x + step, step):
+		wiring[Vector2i(x, target.y)] = Wiring.WIRE
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			wiring[Vector2i(x, y)] = Wiring.WIRE | Wiring.ACTUATOR
 
 
 func _label(x: int, text: String) -> void:

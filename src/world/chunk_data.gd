@@ -20,6 +20,11 @@ var shapes := PackedByteArray()
 ## Tiles the generator filled with water (1), empty when none. Read once by the voxel
 ## layer when the chunk is first made (VoxelLayer.import_generated).
 var water := PackedByteArray()
+## Phase 105 wiring, empty when none: bit 0 a wire, bit 1 an actuator.
+var wiring := PackedByteArray()
+## Phase 105: blocks switched off by an actuator (the tile is air meanwhile), empty when
+## none: the block id to bring back, 0 for none.
+var held := PackedInt32Array()
 ## Set when anything changes after generation (for saving in Phase 5).
 var modified := false
 ## Bumped by every edit, so background work can tell its copy of the tiles is stale.

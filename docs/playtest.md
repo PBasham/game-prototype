@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 105: wiring (branch phase-105-wiring)**
+- [ ] Water Test World: a Lever beside each rig; flip it and the glass plug goes dim and lets the water through; flip again and it's solid.
+- [ ] Hold the Wrench (`give wrench`, `give wire 50`): wire shows; left click and drag lays copper wire, right click takes it up (wire comes back).
+- [ ] `give actuator 10`: put one on a block, wire it to a Lever or Button (`give lever`, `give button`), fire it: the block toggles. Walk and swim through it while it's off.
+- [ ] Mine an inactive block: it and its actuator drop. You can't place a block into an inactive tile.
+- [ ] Save, quit and reload: wiring and inactive blocks are still there.
+
 **Phase 104b: slower water, test world cheats (branch phase-104b-test-world-perks)**
 - [ ] Water Test World: you start with no damage, infinite mana, no enemies, unlimited reach.
 - [ ] Waterfall rig: the jet arcs and falls instead of shooting across. Try `waterspeed 1 1` and `2 2` too if it's off.

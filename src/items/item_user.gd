@@ -19,7 +19,7 @@ extends Node2D
 ## the edge of reach. Ctrl + mouse wheel changes the area.
 
 enum Mode { NONE, MINE, CHOP, PLACE_BLOCK, PLACE_WALL, PLACE_OBJECT, PLANT_TREE, PLANT_GRASS, CAST, TOGGLE, EAT,
-	CHARGE, SCROLL, THROW, PAGE, GRAB, SHAPE, SIPHON, FILL, POUR, SHOOT }
+	CHARGE, SCROLL, THROW, PAGE, GRAB, SHAPE, SIPHON, FILL, POUR, SHOOT, WIRE }
 
 const TILE := World.TILE
 
@@ -404,6 +404,9 @@ func can_use(on_back: bool = false) -> bool:
 			return false
 		Mode.CHARGE:
 			return false  # charged in _update_charge, no swing
+		Mode.WIRE:
+			wire_use(world.world_to_tile(cursor()), on_back)
+			return false  # no swing; it works every frame the button is held (drag)
 		Mode.SHOOT:
 			if on_back or shot_cooldown_left(_item) > 0.0:
 				return false
@@ -916,6 +919,8 @@ func _on_area_scrolled(step: int) -> void:
 func _mode_for(item: ItemData, on_back: bool) -> Mode:
 	if item == null:
 		return Mode.NONE
+	if item.wiring_tool in [&"wrench", &"actuator"]:
+		return Mode.WIRE
 	if item is SpellData:
 		match (item as SpellData).cast:
 			SpellData.Cast.CHARGED:
@@ -1213,6 +1218,52 @@ func cast(spell: SpellData) -> bool:
 		SpellData.Cast.ANIMATE, SpellData.Cast.DANCE, SpellData.Cast.CROSSBOW:
 			return animate_arms(spell)
 	return true
+
+
+## Wiring (Phase 105) ----------------------------------------------------------------------
+
+## The Wrench lays wire from your Wire (left) or takes it up (right); an Actuator goes on
+## a block (left) or comes off it (right). Within reach. True if something changed.
+func wire_use(t: Vector2i, take: bool) -> bool:
+	var p := world.player
+	_item = p.use_item() if not p.stowed else null
+	if _item == null or p.character == null:
+		return false
+	var tile_mid := Vector2((t.x + 0.5) * TILE, (t.y + 0.5) * TILE)
+	if tile_mid.distance_to(p.chest()) > reach():
+		return false
+	var inv := p.character.inventory
+	var w := world.wiring
+	match _item.wiring_tool:
+		&"wrench":
+			if take:
+				if w.request_wire(t, false):
+					_return_item(&"wire", tile_mid)
+					return true
+			elif not w.wire_at(t) and (world.infinite_items or inv.count_of(&"wire") > 0):
+				if w.request_wire(t, true):
+					if not world.infinite_items:
+						inv.remove(&"wire", 1)
+					EventBus.sound_requested.emit(&"wire_place", tile_mid)
+					return true
+		&"actuator":
+			if take:
+				if w.request_actuator(t, false):
+					_return_item(&"actuator", tile_mid)
+					return true
+			elif w.request_actuator(t, true):
+				p.take_held()
+				EventBus.sound_requested.emit(&"wire_place", tile_mid)
+				return true
+	return false
+
+
+## An item back to your inventory, or dropped where you are when it's full.
+func _return_item(id: StringName, at: Vector2) -> void:
+	var p := world.player
+	var left := p.character.inventory.add(id, 1)
+	if left > 0:
+		world.request_spawn_drop(id, left, at)
 
 
 ## Ranged weapons (Phase 101) ---------------------------------------------------------

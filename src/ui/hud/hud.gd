@@ -64,7 +64,7 @@ const STATION_TABS := { &"alchemy": ["Potions", "Coatings", "Flasks"],
 	&"spell_weaving": ["Learn", "Empower"],
 	&"workbench": ["Stations", "Furniture", "Storage", "Building", "Items"],
 	&"furnace": ["Smelting", "Bottles", "Bricks"],
-	&"anvil": ["Weapons", "Armor"]}
+	&"anvil": ["Weapons", "Armor", "Wiring"]}
 ## Stations that also make everything you can make by hand (Phase 71).
 const HAND_TOO: Array[StringName] = [&"workbench"]
 const TAB_H := 14

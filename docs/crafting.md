@@ -507,6 +507,35 @@ and the new `ObjectDef.bed` flag; what it does is in [combat.md](combat.md).
 Workbench, Items tab: **Rope** (2 Wood = 3 Rope, a placeholder cost; rope had no recipe
 before), **Wooden Crossbow** (8 Wood, 2 Rope), **Wooden Bolt** (1 Wood, 1 Stone = 10).
 
+## Phase 105: wiring
+
+Terraria-style wiring (`Wiring`, src/world/wiring.gd, a child of World). Placeholder
+costs: Anvil, Wiring tab: **Wire** (1 Copper Bar = 10), **Wrench** (5 Copper Bars),
+**Actuator** (1 Copper Bar + 1 Stone = 5). Workbench, Items tab: **Lever** (1 Stone + 1
+Wood), **Button** (1 Stone).
+
+- **Wire:** one color, copper (`wire_color`). The **Wrench** (`ItemData.wiring_tool`
+  &"wrench") lays it on the tile under the cursor from your Wire items, left click (hold
+  and drag to run it); right click takes it up and gives the Wire back. Within your
+  reach. Wire goes anywhere, through blocks too.
+- **Actuator:** hold it, left click a solid block to put one on it; right click takes it
+  off. When its wire fires, the block toggles **inactive**: the tile becomes air (you,
+  water and light pass through), the block is kept (`ChunkData.held`) and drawn see-
+  through and darkened (`inactive_alpha` 0.4, `inactive_tint`). Fire again and it's back
+  (not while something solid is in the tile). Nothing can be placed in an inactive tile;
+  mining it breaks it (it drops, with its actuator). Mining an actuated block drops the
+  actuator too.
+- **Lever** and **Button:** 1x1 objects on a floor or a back wall (`ObjectDef.
+  wire_trigger`). Right click (or E): a Lever flips (lever / lever_on) and fires, a
+  Button fires. Firing follows every wire tile joined side by side to the trigger's tile
+  (`trigger`, at most `max_circuit` 20,000) and toggles every actuator on it.
+- **Seeing it:** wire and actuators show only while you hold a Wrench, Wire or Actuator;
+  inactive blocks always show.
+- **Saved** per chunk (`WorldSave.META_WIRING`: wire bits and held blocks). Host-
+  authoritative like blocks.
+- In the **Water Test World** every plug is actuated glass wired to a Lever on the ground
+  beside its rig.
+
 ## Spell scrolls (placeholder chain, will change)
 
 Not playtested yet.

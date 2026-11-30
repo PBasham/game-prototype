@@ -485,6 +485,24 @@ func _items() -> Array[ItemData]:
 	cdagger.melee_reach = 3.5
 	cdagger.knockback = 6.0
 	out.append(cdagger)
+	# Phase 105: wiring.
+	var wrench := _tool(&"wrench", "Wrench", "Left click lays Wire from your inventory, tile by tile (drag to run it); right click takes it up. Wire joins Levers and Buttons to Actuators.", &"tool")
+	wrench.wiring_tool = &"wrench"
+	out.append(wrench)
+	var wire := _small(&"wire", "Wire", "Copper wire. Lay it with a Wrench. Holding it shows the wiring.")
+	wire.wiring_tool = &"wire"
+	out.append(wire)
+	var act := _small(&"actuator", "Actuator", "Put it on a block (left click). When its wire fires, the block switches off (you and water pass through it) or back on. Right click takes it off.")
+	act.wiring_tool = &"actuator"
+	out.append(act)
+	for v: Array in [[&"lever", "Lever", "Right click (or E) to flip it: fires the wire through it."],
+			[&"button", "Button", "Right click (or E) to press it: fires the wire through it."]]:
+		var trig := _small(v[0], v[1], v[2])
+		trig.kind = ItemData.Kind.FURNITURE
+		trig.places_object = v[0]
+		trig.place_area_max = 1
+		trig.max_stack = 99
+		out.append(trig)
 	# Phase 101: the Wooden Crossbow and its bolts.
 	var xbow := _weapon(&"wooden_crossbow", "Wooden Crossbow", "A weak crossbow of wood and rope. Left click shoots a Wooden Bolt from your inventory.")
 	xbow.held = _look(&"wooden_crossbow", &"crossbow", Vector2(5, 9))
@@ -1275,6 +1293,21 @@ func _objects() -> Array[ObjectDef]:
 	bed.bed = true
 	bed.frames = load("res://assets/objects/bed.png") as Texture2D
 	out.append(bed)
+	# Phase 105: Lever (off and on) and Button: 1x1, on a floor or a back wall; they
+	# fire the wire through them.
+	for v: Array in [[&"lever", "Lever", &"lever_on"], [&"lever_on", "Lever", &"lever"], [&"button", "Button", &""]]:
+		var o := ObjectDef.new()
+		o.id = v[0]
+		o.display_name = v[1]
+		o.style = ObjectDef.Style.FURNITURE
+		o.floor_or_wall = true
+		o.health = 1.0
+		o.drop_item = &"button" if v[0] == &"button" else &"lever"
+		o.frames = load("res://assets/objects/%s.png" % v[0]) as Texture2D
+		o.wire_trigger = true
+		o.toggles_to = v[2]
+		o.flips = false
+		out.append(o)
 	return out
 
 
@@ -1503,6 +1536,12 @@ func _recipes() -> Array[RecipeData]:
 		# Phase 7: combat and beds.
 		[&"torch_from_slime", &"", {&"slime": 1, &"wood": 1}, &"torch", 5, []],
 		[&"wooden_sword", &"workbench", {&"wood": 10}, &"wooden_sword", 1, []],
+		# Phase 105: wiring (placeholder costs).
+		[&"wire", &"anvil", {&"copper_bar": 1}, &"wire", 10, []],
+		[&"wrench", &"anvil", {&"copper_bar": 5}, &"wrench", 1, []],
+		[&"actuator", &"anvil", {&"copper_bar": 1, &"stone": 1}, &"actuator", 5, []],
+		[&"lever", &"workbench", {&"stone": 1, &"wood": 1}, &"lever", 1, []],
+		[&"button", &"workbench", {&"stone": 1}, &"button", 1, []],
 		# Phase 101: rope (placeholder cost), the Wooden Crossbow and its bolts.
 		[&"rope", &"workbench", {&"wood": 2}, &"rope", 3, []],
 		[&"wooden_crossbow", &"workbench", {&"wood": 8, &"rope": 2}, &"wooden_crossbow", 1, []],
@@ -1695,6 +1734,11 @@ const RECIPE_TABS := {
 	&"copper_chestplate": "Armor",
 	&"copper_dagger": "Weapons",
 	&"wooden_crossbow": "Items",
+	&"lever": "Items",
+	&"wire": "Wiring",
+	&"wrench": "Wiring",
+	&"actuator": "Wiring",
+	&"button": "Items",
 	&"wooden_bolt": "Items",
 	&"rope": "Items",
 	&"copper_greaves": "Armor",

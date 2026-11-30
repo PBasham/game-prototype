@@ -100,6 +100,8 @@ var objects: TileTypes
 var generator: WorldGenerator
 var renderer: ChunkRenderer
 var voxels: VoxelLayer
+## Phase 105: wire, actuators, levers and buttons.
+var wiring: Wiring
 var sea_flora: SeaFlora
 ## Water in Liquid Barrels: wrapped anchor -> voxel cells.
 var liquids: Dictionary[Vector2i, int] = {}
@@ -182,6 +184,7 @@ func _ready() -> void:
 	generator = WorldGenerator.create(info.kind, blocks, walls, size.x, size.y, info.seed)
 	data.generator = generator.generate_chunk
 	if generator is WaterTestGenerator:
+		(generator as WaterTestGenerator).lever_id = objects.index_of(&"lever")
 		var tags := WaterTestLabels.new()
 		tags.name = "WaterTestLabels"
 		tags.world = self
@@ -205,6 +208,19 @@ func _ready() -> void:
 			var marks: Variant = saved_water[key]
 			if data.saved.has(wc) and marks is PackedByteArray and (marks as PackedByteArray).size() == ChunkData.AREA:
 				data.saved[wc].water = marks
+		var saved_wiring := WorldSave.read_extra(info.path, WorldSave.META_WIRING)
+		for key: String in saved_wiring:
+			var kp := key.split(",")
+			var kc := Vector2i(int(kp[0]), int(kp[1]))
+			var pair: Variant = saved_wiring[key]
+			if not data.saved.has(kc) or not pair is Array or (pair as Array).size() != 2:
+				continue
+			var wbytes: Variant = pair[0]
+			var held: Variant = pair[1]
+			if wbytes is PackedByteArray and (wbytes as PackedByteArray).size() == ChunkData.AREA:
+				data.saved[kc].wiring = wbytes
+			if held is PackedInt32Array and (held as PackedInt32Array).size() == ChunkData.AREA:
+				data.saved[kc].held = held
 
 	clock = WorldClock.new()
 	clock.name = "Clock"
@@ -232,6 +248,10 @@ func _ready() -> void:
 	voxels.z_index = VoxelLayer.Z  # over you, enemies and drops: you're in the water
 	add_child(voxels)
 	voxels.setup(self)
+	wiring = Wiring.new()
+	wiring.name = "Wiring"
+	wiring.world = self
+	add_child(wiring)
 	sea_flora = SeaFlora.new()
 	sea_flora.name = "SeaFlora"
 	sea_flora.z_index = VoxelLayer.Z - 1  # behind the water: it tints them (Phase 99b)
@@ -579,7 +599,7 @@ func save() -> Error:
 			WorldSave.META_FLIPPED: _flipped_to_dict(), WorldSave.META_CHEST_NAMES: _names_to_dict(),
 			WorldSave.META_BAGS: {"list": bags_to_list()}, WorldSave.META_TIME: clock.to_dict(),
 			WorldSave.META_SPAWNS: _spawns_to_dict(), WorldSave.META_KILLS: _kills_to_dict(),
-			WorldSave.META_POSITIONS: _spots_to_dict(), WorldSave.META_SHAPES: _shapes_to_dict(modified), WorldSave.META_CHUNK_WATER: _chunk_water_to_dict(modified), WorldSave.META_VOXELS: voxels.to_dict(), WorldSave.META_LIQUIDS: _liquids_to_dict(),
+			WorldSave.META_POSITIONS: _spots_to_dict(), WorldSave.META_SHAPES: _shapes_to_dict(modified), WorldSave.META_CHUNK_WATER: _chunk_water_to_dict(modified), WorldSave.META_WIRING: _wiring_to_dict(modified), WorldSave.META_VOXELS: voxels.to_dict(), WorldSave.META_LIQUIDS: _liquids_to_dict(),
 			WorldSave.META_SEA_PLANTS: sea_flora.to_dict(), WorldSave.META_WEATHER: weather.to_dict(),
 			WorldSave.META_MAP: world_map.to_dict() if world_map else {}}, objects)
 	PerfStats.add("world save (main)", Time.get_ticks_usec() - t)
@@ -1442,6 +1462,17 @@ func _shapes_to_dict(chunks: Array[ChunkData]) -> Dictionary:
 	return out
 
 
+func _wiring_to_dict(chunks: Array[ChunkData]) -> Dictionary:
+	var out := {}
+	for c in chunks:
+		var has_wire := c.wiring.size() == ChunkData.AREA and c.wiring.count(0) < ChunkData.AREA
+		var has_held := c.held.size() == ChunkData.AREA and c.held.count(0) < ChunkData.AREA
+		if has_wire or has_held:
+			out["%d,%d" % [c.coord.x, c.coord.y]] = [c.wiring if has_wire else PackedByteArray(),
+				c.held if has_held else PackedInt32Array()]
+	return out
+
+
 func _chunk_water_to_dict(chunks: Array[ChunkData]) -> Dictionary:
 	var out := {}
 	for c in chunks:
@@ -1953,6 +1984,9 @@ func request_set_block(tile: Vector2i, id: int, quiet := false) -> bool:
 	var old := data.get_block(tile.x, tile.y)
 	if old == id:
 		return false
+	# Phase 105: an inactive block keeps its tile (nothing can be placed there).
+	if old == WorldData.AIR and id != WorldData.AIR and wiring and not wiring.toggling and wiring.held_at(tile) > 0:
+		return false
 	data.set_block(tile.x, tile.y, id)
 	renderer.refresh_tile(tile)
 	block_changed.emit(wrap_tile(tile), old, id)
@@ -1989,6 +2023,8 @@ func _damage_tile(tile: Vector2i, amount: float, wall: bool) -> bool:
 	# (rope on a platform, a torch). Objects break in one hit.
 	if not wall and data.get_object(tile.x, tile.y) > 0 and not is_solid(tile):
 		return request_remove_object(tile)
+	if not wall and id == WorldData.AIR and wiring and wiring.held_at(tile) > 0:
+		return wiring.request_break_held(tile)  # Phase 105: an inactive block
 	if not wall and id == WorldData.AIR and voxels.has_minable(tile):
 		return voxels.request_damage(tile, INF if instant_break else amount)
 	if not wall and id == WorldData.AIR and sea_flora and sea_flora.kelp_at(tile):
@@ -2224,7 +2260,7 @@ func try_interact_near(who: Player) -> bool:
 
 
 static func _usable(def: ObjectDef) -> bool:
-	return def.toggles_to != &"" or def.container_slots > 0 or def.station != &"" or def.bed or def.display \
+	return def.wire_trigger or def.toggles_to != &"" or def.container_slots > 0 or def.station != &"" or def.bed or def.display \
 		or def.right_click_takes or def.seat or def.liquid_capacity > 0
 
 
@@ -2232,7 +2268,13 @@ func _interact_object(anchor: Vector2i) -> bool:
 	var def := object_at(anchor)
 	if def == null or not _usable(def):
 		return false
-	if def.right_click_takes:
+	if def.wire_trigger:
+		# Phase 105: a Lever flips, a Button presses; either fires its wire.
+		if def.toggles_to != &"":
+			request_toggle_object(anchor)
+		EventBus.sound_requested.emit(&"lever", tile_to_world(anchor))
+		wiring.trigger(anchor)
+	elif def.right_click_takes:
 		request_remove_object(anchor)  # a torch: off the wall, it drops
 	elif def.display:
 		request_take_display(anchor, player)

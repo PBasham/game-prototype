@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 105, wiring
+
+- **Patrick:** wants electrical components and automation later; for now Terraria-style
+  wire, a wrench, a switch and a button, and actuators, so the test world's plugs open
+  with a switch. Inactive blocks dimmed and see-through: yes. One wire color, copper.
+- **Decided (Claude's brief, Patrick's picks):** Wrench lays wire from Wire items (right
+  click takes it up, no separate cutter); Actuator on a block; Lever and Button fire the
+  circuit; every fire toggles every actuator on it (Terraria's way). Placeholder costs.
+  The Water Test World's plugs get levers.
+
 ## 2026-11-29: Phase 104b, slower water, test world cheats
 
 - **Patrick:** the waterfall rig shot water sideways and dropped it far too fast; the test

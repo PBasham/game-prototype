@@ -226,6 +226,11 @@ enum BottleShape { NONE, CLAY_THIN, CLAY_REGULAR, CLAY_LARGE, GLASS_THIN, GLASS_
 ## second, for this many seconds.
 @export var poison_dps := 0.0
 @export var poison_seconds := 0.0
+@export_group("Wiring (Phase 105)")
+## &"wrench" (left click lays wire, right click takes it up), &"actuator" (left click puts
+## one on a block, right click takes it off) or &"wire" (just shows the wiring). Holding
+## any of them shows the wiring.
+@export var wiring_tool: StringName = &""
 @export_group("Ranged (Phase 101)")
 ## A ranged weapon (the Wooden Crossbow): left click shoots one of this ammo item from
 ## your inventory. Empty = not ranged.
