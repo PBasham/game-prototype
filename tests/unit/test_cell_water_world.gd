@@ -77,10 +77,15 @@ func test_the_window_follows_and_keeps_what_left() -> void:
 		return
 	var pw: CellWaterWorld = await _start()
 	var before := pw.origin
+	# Change the lake (a hole in its floor), so its chunk is worth keeping.
+	var lake0 := _lake()
+	w.request_set_block(Vector2i(lake0.get_center().x, lake0.end.y), 0)
+	await wait_physics_frames(10)
 	w.teleport_player(w.player.global_position + Vector2(5 * 32 * World.TILE, 0))
 	await wait_physics_frames(5)
 	assert_ne(pw.origin, before, "the window moved")
-	assert_gt(pw._store.size(), 0, "chunks that left are kept")
+	assert_gt(pw._store.size(), 0, "chunks whose water changed are kept")
+	assert_lt(pw._store.size(), 10, "untouched ones aren't")
 	w.teleport_player(w.player.global_position - Vector2(5 * 32 * World.TILE, 0))
 	await wait_physics_frames(30)
 	var lake := _lake()

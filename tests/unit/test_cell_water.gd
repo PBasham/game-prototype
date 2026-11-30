@@ -112,43 +112,115 @@ func test_tiles_rects_and_shift() -> void:
 	sim.call("setup", Vector2i(256, 128))
 	# One tile of each: solid, 8 cells of salt, a full sea tile, air.
 	sim.call("put_tiles", 0, 0, 4, 1, PackedByteArray([255, 8 | 32, 16 | 32 | 64, 0]))
-	var cells: PackedByteArray = sim.call("get_rect", 0, 0, 16, 4, 0)
+	var cells: PackedByteArray = sim.call("get_rect", 0, 0, 16, 4)
 	assert_eq(cells[0], 255, "solid")
 	assert_eq(cells[4], 0, "half a tile of water: top rows empty")
 	assert_eq(cells[3 * 16 + 4], 2, "bottom rows salt")
-	assert_eq(cells[8], 2, "the sea tile is full")
-	var sea: PackedByteArray = sim.call("get_rect", 0, 0, 16, 4, 1)
-	assert_eq(sea[8], 1, "and marked as sea")
+	assert_eq(cells[8], 3, "the sea tile is full of sea water")
 	sim.call("shift", -32, 0)  # the window moves left: contents move right
 	assert_eq(int(sim.call("get_cell", 32, 0)), 255, "moved with the shift")
 	assert_eq(int(sim.call("get_cell", 0, 0)), 255, "new area is solid")
 
 
-func test_the_sea_refills() -> void:
-	if sim == null:
-		return
+## A sea (tiles rows 0 to 7) over a stone floor (row 8) with a room under it (rows 9 to
+## 13), walls round it all; sea level at the top.
+func _sea_over_room() -> void:
 	sim.call("setup", Vector2i(32, 64))
 	var kinds := PackedByteArray()
 	for ty in 16:
 		for tx in 8:
-			kinds.append(255 if ty >= 14 or tx == 0 or tx == 7 else (16 | 32 | 64 if ty < 8 else 0))
-	# Sea above, a dry room below it with a wall between.
-	for tx in range(1, 7):
-		kinds[8 * 8 + tx] = 255
+			kinds.append(255 if ty >= 14 or ty == 8 or tx == 0 or tx == 7 else (16 | 32 | 64 if ty < 8 else 0))
 	sim.call("put_tiles", 0, 0, 8, 16, kinds)
+	sim.call("set_sea_level", 0)
+
+
+func test_the_sea_fills_an_opening_and_stays_full() -> void:
+	if sim == null:
+		return
+	_sea_over_room()
 	var before: int = sim.call("water_count")
-	sim.call("set_cell", 12, 35, 0)  # a hole in the wall
-	sim.call("set_cell", 13, 35, 0)
-	sim.call("set_cell", 12, 34, 0)
-	sim.call("set_cell", 13, 34, 0)
-	sim.call("set_cell", 12, 33, 0)
-	sim.call("set_cell", 13, 33, 0)
-	sim.call("set_cell", 12, 32, 0)
-	sim.call("set_cell", 13, 32, 0)
-	for i in 400:
+	sim.call("fill_rect", 12, 32, 2, 4, 0)  # a hole in the floor
+	for i in 200:
 		sim.call("step")
-	assert_gt(int(sim.call("water_count")), before + 200, "the room filled from the sea")
-	assert_eq(int(sim.call("get_cell", 10, 0)), 2, "and the sea is still full to the top")
+	assert_eq(int(sim.call("get_cell", 20, 55)), 3, "the room filled with sea")
+	assert_eq(int(sim.call("get_cell", 20, 36)), 3, "right up to its ceiling")
+	assert_eq(int(sim.call("get_cell", 10, 0)), 3, "and the sea is still full to the top")
+	assert_gt(int(sim.call("water_count")), before + 400)
+
+
+func test_the_sea_fills_a_side_tunnel_to_the_top() -> void:
+	if sim == null:
+		return
+	# Sea on the left (tiles 1 to 3), a tunnel to the right at rows 6 to 7 through rock.
+	sim.call("setup", Vector2i(64, 64))
+	var kinds := PackedByteArray()
+	for ty in 12:
+		for tx in 16:
+			var sea := tx >= 1 and tx <= 3 and ty >= 1 and ty <= 10
+			var tunnel := tx >= 4 and tx <= 14 and (ty == 6 or ty == 7)
+			kinds.append(16 | 32 | 64 if sea else (0 if tunnel else 255))
+	sim.call("put_tiles", 0, 0, 16, 12, kinds)
+	sim.call("set_sea_level", 4)
+	for i in 120:
+		sim.call("step")
+	for x in range(16, 60):
+		assert_eq(int(sim.call("get_cell", x, 24)), 3, "top row of the tunnel at x %d" % x)
+
+
+func test_the_sea_doesnt_climb_a_shaft() -> void:
+	if sim == null:
+		return
+	# A flooded sea cave (rows 8 to 11) with a dry shaft up from it (rows 2 to 7); sea level
+	# at row 0: the shaft is below sea level but nothing pushes water up it.
+	sim.call("setup", Vector2i(64, 64))
+	var kinds := PackedByteArray()
+	for ty in 13:
+		for tx in 16:
+			var cave := tx >= 1 and tx <= 14 and ty >= 8 and ty <= 11
+			var shaft := tx >= 7 and tx <= 8 and ty >= 2 and ty <= 7
+			kinds.append(16 | 32 | 64 if cave else (0 if shaft else 255))
+	sim.call("put_tiles", 0, 0, 16, 13, kinds)
+	sim.call("set_sea_level", 0)
+	for i in 200:
+		sim.call("step")
+	assert_eq(int(sim.call("get_cell", 30, 20)), 0, "the shaft stays dry")
+
+
+func test_fresh_water_blends_into_the_sea() -> void:
+	if sim == null:
+		return
+	_sea_over_room()
+	var sea_cells: int = sim.call("water_count")
+	sim.call("fill_rect", 8, 0, 16, 4, 0)  # room on top: the sea's top tile row empty
+	sim.call("set_sea_level", 4)
+	sim.call("fill_rect", 10, 0, 6, 3, 1)  # fresh water poured in above it
+	for i in 200:
+		sim.call("step")
+	var fresh := 0
+	for b in sim.call("bytes"):
+		if b == 1:
+			fresh += 1
+	assert_eq(fresh, 0, "no fresh water left")
+	assert_eq(int(sim.call("get_cell", 12, 3)), 0, "nothing stays above sea level")
+	assert_eq(int(sim.call("get_cell", 12, 4)), 3, "the sea's surface is where it was")
+
+
+func test_touched_tracks_changed_water() -> void:
+	if sim == null:
+		return
+	sim.call("setup", Vector2i(256, 128))
+	var blocks := PackedInt32Array()
+	blocks.resize(32 * 32)
+	var water := PackedInt32Array()
+	water.resize(32 * 32)
+	water[20 * 32 + 5] = 256  # one full tile of fresh water, in the air
+	var sand := PackedByteArray()
+	sand.resize(32 * 32)
+	sim.call("put_chunk", 0, 0, 32, blocks, PackedByteArray([0]), PackedByteArray(), water, sand)
+	assert_false(sim.call("touched_in", 0, 0, 128, 128), "made, not changed")
+	assert_eq(int(sim.call("get_cell", 21, 83)), 1, "its water is there")
+	sim.call("step")
+	assert_true(sim.call("touched_in", 0, 0, 128, 128), "the water moved")
 
 
 func test_salt_sinks_under_fresh() -> void:

@@ -8,7 +8,9 @@ extends Node2D
 ## The pixels live in a window of world chunks that follows the player. A chunk coming
 ## into it is made from the world (blocks, sand as solid, the tile water, the sea) or from
 ## what it held when it last left; a chunk leaving is kept in memory until you leave the
-## world. Swimming reads the pixels (VoxelLayer.liquid_at). Buckets, bottles, the siphon,
+## world, if its water changed (Phase 108b; otherwise it's made again). Swimming reads
+## the pixels (VoxelLayer.liquid_at). Phase 108b: the sea fills openings at or below sea
+## level (sideways and down, not up), and takes in fresh water and what rests on it. Buckets, bottles, the siphon,
 ## fish, rain and splashes still read the tile water (so they find none here).
 
 const CELLS := 4  # cells per tile side
@@ -37,8 +39,12 @@ var world: World
 var sim: RefCounted
 ## The window's top-left world chunk (x not wrapped).
 var origin := Vector2i.ZERO
-## Chunks that left the window: wrapped chunk -> [cells, sea flags].
-var _store: Dictionary[Vector2i, Array] = {}
+## Chunks that left the window with changed water: wrapped chunk -> cells.
+var _store: Dictionary[Vector2i, PackedByteArray] = {}
+## Sea level (tile row), -1 none: the generator's, else the highest sea tile seen.
+var _sea_tile := -1
+## Block id -> 1 when solid (for CellWater.put_chunk).
+var _solid := PackedByteArray()
 ## Window chunks (local) not made yet (their cells are solid meanwhile).
 var _pending: Dictionary[Vector2i, bool] = {}
 var _sprite: Sprite2D
@@ -59,6 +65,11 @@ func start(w: World) -> void:
 	sim.call("set_big_hold", big_hold)
 	var cells_size := window_chunks * CH * CELLS
 	sim.call("fill_rect", 0, 0, cells_size.x, cells_size.y, 255)  # solid until made
+	_solid.resize(world.blocks.size())
+	for id in range(1, world.blocks.size()):
+		_solid[id] = 1 if world.blocks.collision(id) == TileDef.Collision.SOLID else 0
+	if world.voxels.ocean_endless and world.generator and world.generator.has_method(&"sea_row"):
+		_sea_tile = int(world.generator.call(&"sea_row"))
 	origin = _wanted_origin()
 	for y in window_chunks.y:
 		for x in window_chunks.x:
@@ -76,14 +87,20 @@ func start(w: World) -> void:
 	_sprite.z_index = VoxelLayer.Z
 	add_child(_sprite)
 	world.voxels.set_pixel_world(self)
+	_send_sea_level()
 	# The chunks around the player first, all of them now (one hitch at the start).
 	for i in 6:
 		_convert_some(1000)
 
 
 func stop() -> void:
+	DebugOverlay.unwatch("cell water")
 	if world and world.voxels.pixel_world == self:
 		world.voxels.set_pixel_world(null)
+
+
+func _send_sea_level() -> void:
+	sim.call("set_sea_level", _sea_tile * CELLS - origin.y * CH * CELLS if _sea_tile >= 0 else -1)
 
 
 func _exit_tree() -> void:
@@ -104,7 +121,7 @@ func liquid_at(p: Vector2) -> bool:
 	if l.x < 0:
 		return false
 	var c: int = sim.call("get_cell", l.x, l.y)
-	return c == 1 or c == 2
+	return c >= 1 and c <= 3
 
 
 func _world_chunks() -> Vector2i:
@@ -170,7 +187,8 @@ func _follow() -> void:
 				continue  # never made: nothing to keep
 			var o := l * CH * CELLS
 			var s := CH * CELLS
-			_store[_wrapped_chunk(l)] = [sim.call("get_rect", o.x, o.y, s, s, 0), sim.call("get_rect", o.x, o.y, s, s, 1)]
+			if sim.call("touched_in", o.x, o.y, s, s):
+				_store[_wrapped_chunk(l)] = sim.call("get_rect", o.x, o.y, s, s)
 	sim.call("shift", d.x * CH * CELLS, d.y * CH * CELLS)
 	var moved: Dictionary[Vector2i, bool] = {}
 	for l: Vector2i in _pending:
@@ -179,6 +197,7 @@ func _follow() -> void:
 			moved[n] = true
 	_pending = moved
 	origin += d
+	_send_sea_level()
 	for y in window_chunks.y:
 		for x in window_chunks.x:
 			var l := Vector2i(x, y)
@@ -213,36 +232,32 @@ func _convert(l: Vector2i) -> bool:
 	var o := l * CH * CELLS
 	var s := CH * CELLS
 	if _store.has(wc):
-		var kept: Array = _store[wc]
-		sim.call("set_rect", o.x, o.y, s, s, kept[0], 0)
-		sim.call("set_rect", o.x, o.y, s, s, kept[1], 1)
+		sim.call("set_rect", o.x, o.y, s, s, _store[wc])
 		_store.erase(wc)
 		return true
 	var chunk := world.data.peek_chunk(wc)
 	var v := world.voxels
 	if chunk == null or not v.water_ready(wc):
 		return false
-	var kinds := PackedByteArray()
-	kinds.resize(CH * CH)
-	var sea_here := v.ocean_endless and not chunk.water.is_empty()
+	var water := PackedInt32Array()
+	water.resize(CH * CH)
+	var sand := PackedByteArray()
+	sand.resize(CH * CH)
+	var base := wc * CH
 	for ty in CH:
 		for tx in CH:
-			var i := ty * CH + tx
-			var t := wc * CH + Vector2i(tx, ty)
-			var b := chunk.blocks[i]
-			if (b > 0 and world.blocks.collision(b) == TileDef.Collision.SOLID) or v.tiles.has(t):
-				kinds[i] = 255
-				continue
-			var packed: int = v.water.get(t, 0)
-			var units := VoxelLayer._fresh(packed) + VoxelLayer._salt(packed)
-			var cells := clampi(roundi(units / float(VoxelLayer.UNIT)), 0, 16)
-			var k := cells
-			if cells > 0 and VoxelLayer._salt(packed) * 2 > units:
-				k |= 32
-			if sea_here and chunk.water[i] == 2:
-				k |= 64 | 32  # the sea (an emptied sea tile refills from the water beside it)
-			kinds[i] = k
-	sim.call("put_tiles", l.x * CH, l.y * CH, CH, CH, kinds)
+			var t := base + Vector2i(tx, ty)
+			water[ty * CH + tx] = v.water.get(t, 0)
+			if v.tiles.has(t):
+				sand[ty * CH + tx] = 1
+	var sea := chunk.water if v.ocean_endless else PackedByteArray()
+	if not world.generator or not world.generator.has_method(&"sea_row"):
+		# No sea level from the generator: the highest sea tile seen.
+		var top := sea.find(2)
+		if top >= 0 and (_sea_tile < 0 or base.y + top / CH < _sea_tile):
+			_sea_tile = base.y + top / CH
+			_send_sea_level()
+	sim.call("put_chunk", l.x * CH, l.y * CH, CH, chunk.blocks, _solid, sea, water, sand)
 	return true
 
 
@@ -275,7 +290,7 @@ func _process(_delta: float) -> void:
 		return
 	_sprite.visible = true
 	var rs := Vector2i(x1 - x0, y1 - y0)
-	var img := Image.create_from_data(rs.x, rs.y, false, Image.FORMAT_R8, sim.call("get_rect", x0, y0, rs.x, rs.y, 0))
+	var img := Image.create_from_data(rs.x, rs.y, false, Image.FORMAT_R8, sim.call("get_rect", x0, y0, rs.x, rs.y))
 	if _tex == null or rs != _tex_size:
 		_tex = ImageTexture.create_from_image(img)
 		_tex_size = rs

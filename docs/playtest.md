@@ -358,6 +358,16 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 108b: the sea fills openings (branch phase-108b-sea-fills, dev only)**
+- [ ] `cellwater world` by the ocean, dig a tunnel sideways off the sea floor: it fills
+      quickly, right up to its ceiling.
+- [ ] Dig a shaft up from a flooded sea cave: it stays dry.
+- [ ] Pour fresh water (a bucket or bottle won't work yet: use `water 4 4` at the cursor
+      over the sea, before turning pixel water on, or mine into a lake that drains in):
+      it blends in, the sea stays at its level.
+- [ ] Fly far and back: changed spots kept, memory (F3 mem) grows much less than before.
+- [ ] `cellwater world off`: the F3 "cell water" line disappears.
+
 **Phase 109: ocean frame drops (branch phase-109-ocean-perf)**
 - [ ] Stand at the same ocean spot as before (pixel water off): FPS steadier, F3
       "frame ... >50ms" barely climbs, "chunk generate (main)" stays low.

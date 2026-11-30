@@ -2,6 +2,23 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-30: Phase 108b, the sea fills openings (pixel water, dev)
+
+- **Patrick:** a tunnel off the sea filled slowly and never to the top (the ocean is too
+  big for pressure). His idea: the sea spawns water into openings instead of moving it.
+  Not upward ("no" for now). Fresh water poured into the sea: blend in and go away.
+- **Built:** sea water is its own cell value (3, drawn like salt). Near what changed, an
+  empty cell at or below sea level with sea water beside or above it fills with sea
+  water, and so does the run after it on its row (up to `disperse`, 5): openings fill at
+  flow speed, never upward, so a shaft dug up from a flooded cave stays dry. Fresh water
+  touching the sea becomes sea; water resting on the sea's surface is taken in. Sea level:
+  the generator's `sea_row()` (else the highest sea tile seen).
+- **Note:** sea water that flows into a cave below sea level keeps filling it even if
+  the cave is walled off from the sea later (it's still sea water). Dev toggle only.
+- **Also:** chunks leaving the window are kept only if their water changed (the rest
+  are made again from the world), and making a chunk is C++ (`put_chunk`). The F3 "cell
+  water" line goes away when pixel water is turned off.
+
 ## 2026-11-30: Phase 109, ocean frame drops (profiled)
 
 - **Patrick:** FPS swings 52 to 126 standing in the ocean, with or without pixel water.

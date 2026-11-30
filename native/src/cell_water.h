@@ -2,7 +2,7 @@
 // rectangle of the world, to see how a real pixel-level liquid looks and costs. Not the
 // game's water (WaterStep): a dev lab, started from the console (`cellwater`).
 //
-// A cell is empty (0), fresh water (1), salt water (2) or solid (255). Each step, bottom
+// A cell is empty (0), fresh water (1), salt water (2), sea water (3) or solid (255). Each step, bottom
 // row first, a water cell falls (up to `fall` cells), else slides down a diagonal, else
 // runs sideways up to `disperse` cells toward a drop it can see within `look`
 // cells (Noita's dispersion); with no drop in sight it rests, so still water sleeps.
@@ -20,14 +20,16 @@
 // layer, so water only gets higher where it pours in from above (Terraria-like).
 //
 // Phase 108, a whole world (dev toggle): the grid is a window that follows the player
-// (`shift` moves it by whole 32-cell steps), filled a world chunk at a time (`put_tiles`)
-// and saved back (`get_rect`/`set_rect`) as it leaves. Cells of the sea (source) refill
-// with salt whenever they're empty next to water, so the sea stays full (endless). The
+// (`shift` moves it by whole 32-cell steps), filled a world chunk at a time (`put_chunk`)
+// and kept (`get_rect`/`set_rect`) as it leaves if its water changed (`touched_in`). The
 // chunks of a body too big for pressure are skipped for `big_hold` passes, not re-scanned.
+// Phase 108b: sea water is its own value (3, drawn like salt): it fills openings below
+// sea level sideways and down, takes in fresh water and what rests on its surface (sea()).
 #pragma once
 
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/vector2i.hpp>
 
 #include <cstdint>
@@ -59,12 +61,19 @@ public:
 	// Tiles to cells: one byte a tile, 0 air, 255 solid, otherwise bits 0-4 the water's
 	// cells (0 to 16, filled from the bottom), bit 5 salt, bit 6 the sea (keeps full).
 	void put_tiles(int tx, int ty, int tw, int th, const PackedByteArray &kinds);
-	// A rectangle of cells (which 0) or sea flags (which 1), row by row.
-	PackedByteArray get_rect(int x, int y, int rw, int rh, int which) const;
-	void set_rect(int x, int y, int rw, int rh, const PackedByteArray &data, int which);
+	// A rectangle of cells, row by row.
+	PackedByteArray get_rect(int x, int y, int rw, int rh) const;
+	void set_rect(int x, int y, int rw, int rh, const PackedByteArray &data);
 	// Moves the contents by (dx, dy) cells, multiples of 32; what comes in is solid.
 	void shift(int dx, int dy);
 	void set_big_hold(int passes) { big_hold = passes; }
+	// Phase 108b: the sea's surface row (cells, window), -1: no sea.
+	void set_sea_level(int y) { sea_y = y; }
+	// True when water moved in that area since it was made (or cleared).
+	bool touched_in(int x, int y, int rw, int rh) const;
+	void clear_touched(int x, int y, int rw, int rh);
+	void put_chunk(int tx, int ty, int size, const PackedInt32Array &blocks, const PackedByteArray &solid,
+			const PackedByteArray &sea_tiles, const PackedInt32Array &water, const PackedByteArray &sand);
 
 protected:
 	static void _bind_methods();
@@ -101,9 +110,11 @@ private:
 	bool too_big = false;  // the last body hit pmax: it gets no pressure
 	int big_hold = 120;
 	std::vector<uint32_t> big_chunk;  // pass until which a chunk counts as part of a too-big body
-	std::vector<uint8_t> source;  // 1: a sea cell (refills with salt)
+	std::vector<uint8_t> touched;  // per 32-cell chunk: water changed since made
+	int sea_y = -1;
+	inline void touch(int x, int y) { if (inside(x, y)) touched[size_t(y / CH) * cw + x / CH] = 1; }
 	std::vector<int> visited;
-	int refill();
+	int sea();
 	std::vector<int> stack;
 	std::vector<int> tops;
 	std::vector<int> opens;
