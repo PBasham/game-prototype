@@ -15,6 +15,16 @@ extends Node2D
 ## one, so it can go still and sleep; past this it keeps a step of a cell or two.
 @export var look := 128
 @export var steps_per_second := 60.0
+## Phase 107b pressure: a body of water moves up to this many of its top cells into its
+## lowest open spots each pressure pass (0 = no pressure). Higher drains and fills faster.
+@export var pressure_rate := 24
+## Steps between pressure passes.
+@export var pressure_every := 2
+## Pressure may raise water (up a shaft, the far side of a U-tube) to the body's top.
+## Off (default): water only spreads along floors and out through holes.
+@export var climb := false
+## Bodies bigger than this many cells get no pressure (cost guard).
+@export var pressure_max_body := 200000
 
 const CELLS := 4  # cells per tile side
 
@@ -38,6 +48,7 @@ func start(w: World, rect: Rect2i) -> void:
 	sim = ClassDB.instantiate(&"CellWater")
 	sim.call("setup", size_tiles * CELLS)
 	sim.call("configure", fall, disperse, look)
+	sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
 	var v := world.voxels
 	for ty in size_tiles.y:
 		for tx in size_tiles.x:
@@ -98,8 +109,17 @@ func _physics_process(delta: float) -> void:
 		_moved = int(sim.call("step"))
 		_last_us = Time.get_ticks_usec() - t0
 		PerfStats.add("cell water step", _last_us)
-	DebugOverlay.watch("cell water", "%dx%d tiles, %d cells moved, %d dirty chunks, step %.2f ms" % [
-		size_tiles.x, size_tiles.y, _moved, int(sim.call("dirty_chunks")), _last_us / 1000.0])
+	DebugOverlay.watch("cell water", "%dx%d tiles, %d cells moved (%d by pressure, climb %s), %d dirty chunks, step %.2f ms" % [
+		size_tiles.x, size_tiles.y, _moved, int(sim.call("pressure_moved")), "on" if climb else "off",
+		int(sim.call("dirty_chunks")), _last_us / 1000.0])
+
+
+## Console `cellwater climb on|off`, `cellwater pressure N`.
+func set_pressure(rate: int, climbs: bool) -> void:
+	pressure_rate = rate
+	climb = climbs
+	if sim:
+		sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
 
 
 func _process(_delta: float) -> void:

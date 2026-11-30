@@ -8,6 +8,16 @@
 // cells (Noita's dispersion); with no drop in sight it rests, so still water sleeps.
 // Salt sinks through fresh. The grid is split into 32x32-cell chunks, each with a dirty
 // rect: only chunks where something moved last step are looked at.
+//
+// Phase 107b, pressure: water touching what moved is grouped into bodies (connected
+// cells). If a body has an open spot (an empty cell beside or under it) lower than its
+// highest surface cell, up to `pressure_rate` top cells jump to the lowest open spots each
+// pressure pass (every `pressure_every` steps). So tanks drain through a hole as a full
+// stream and rooms fill fast. Spots: beside the body (widening a layer, even on its own
+// water), or past a hole or ledge from water standing on solid ground. With `climb` on,
+// also the spot on top of a surface cell: then water rises up shafts and the far side of
+// a U-tube to the body's top (Starbound). Off (default): pressure never starts a new
+// layer, so water only gets higher where it pours in from above (Terraria-like).
 #pragma once
 
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -36,6 +46,10 @@ public:
 	int water_count() const;
 	int dirty_chunks() const;
 	void wake_all();
+	void configure_pressure(int rate, int every, bool climb, int max_body);
+	// Cells moved by pressure in the last step; cells in the bodies it looked at.
+	int pressure_moved() const { return last_pmoved; }
+	int pressure_scanned() const { return last_pscanned; }
 
 protected:
 	static void _bind_methods();
@@ -61,11 +75,25 @@ private:
 	int fall = 2;
 	int disperse = 5;
 	int look = 128;
+	int prate = 24;
+	int pevery = 2;
+	bool climb = false;
+	int pmax = 200000;
+	int last_pmoved = 0;
+	int last_pscanned = 0;
+	std::vector<uint32_t> seen;  // pressure pass number a cell was last grouped in
+	uint32_t pass = 0;
+	std::vector<int> stack;
+	std::vector<int> tops;
+	std::vector<int> opens;
+	int pressure();
+	void body(int start);
 	uint32_t tick = 0;
 	std::vector<uint8_t> cells;
 	std::vector<uint16_t> stamp;  // tick & 65535 of the step a cell last moved into
 	std::vector<Rect> cur;
 	std::vector<Rect> next;
+	std::vector<Rect> pdirty;  // touched since the last pressure pass
 
 	inline bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
 	inline uint8_t at(int x, int y) const { return inside(x, y) ? cells[size_t(y) * w + x] : 255; }

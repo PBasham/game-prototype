@@ -358,6 +358,14 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 107b: pressure for the pixel water (branch phase-107b-cell-water-pressure, dev only)**
+- [ ] Water Test World, `cellwater` by the lake over caves, pull the lever: the caves
+      fill much faster than before, and settle flat.
+- [ ] `cellwater climb on`, then dig a shaft up from a flooded cave: water follows up to
+      the lake's level. `cellwater climb off`: it stays at the cave.
+- [ ] `cellwater pressure 0` turns pressure off (compare), `cellwater pressure 60` is faster.
+- [ ] F3 "cell water" shows how many cells pressure moved and the step ms.
+
 **Phase 107: pixel water prototype (branch phase-107-cell-water-prototype, dev only)**
 - [ ] Water Test World, stand by a rig, console `cellwater` (or `cellwater 160 100` for a
       bigger box): the tile water in the box turns into pixel water. Pull the rig's lever.

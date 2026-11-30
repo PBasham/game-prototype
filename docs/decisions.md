@@ -2,6 +2,22 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 107b, pressure for the pixel water (dev only)
+
+- **Patrick:** pixel water flows nicely but takes extremely long to fill; asked for
+  pressure. Picked body pressure; water must NOT rise up shafts by default, as a toggle.
+- **Built:** connected water is grouped into bodies; each pass (every 2 steps) up to 24
+  of a body's top cells jump to its lowest open spots, if lower. Open spots: beside the
+  body (widening a layer that's already there) or past a hole or ledge from water
+  standing on solid ground. `climb` (off by default) also allows the spot on top of a
+  surface cell, so water rises up shafts and U-tubes to its source's level (Starbound).
+- **What "climb off" means:** pressure never starts a new layer, so water only gets
+  higher where it pours in from above. A room under a lake fills fast; a shaft dug up
+  out of a flooded cave stays dry; a U-tube doesn't level. (A rule for "fill rooms
+  but not shafts" can't be told apart locally; this is the one that works.)
+- **Measured:** a tank drains to its hole in 220 steps instead of 538; the flood tank
+  settles at about 1,400 steps (never did before); average step 0.05 to 0.5 ms.
+
 ## 2026-11-29: Phase 107, pixel water prototype (dev only)
 
 - **Patrick:** asked how Noita does a fully pixel world, then "try it out" on option B

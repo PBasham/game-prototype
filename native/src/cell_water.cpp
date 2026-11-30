@@ -17,6 +17,9 @@ void CellWater::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("water_count"), &CellWater::water_count);
 	ClassDB::bind_method(D_METHOD("dirty_chunks"), &CellWater::dirty_chunks);
 	ClassDB::bind_method(D_METHOD("wake_all"), &CellWater::wake_all);
+	ClassDB::bind_method(D_METHOD("configure_pressure", "rate", "every", "climb", "max_body"), &CellWater::configure_pressure);
+	ClassDB::bind_method(D_METHOD("pressure_moved"), &CellWater::pressure_moved);
+	ClassDB::bind_method(D_METHOD("pressure_scanned"), &CellWater::pressure_scanned);
 }
 
 void CellWater::setup(const Vector2i &size) {
@@ -26,8 +29,10 @@ void CellWater::setup(const Vector2i &size) {
 	chh = (h + CH - 1) / CH;
 	cells.assign(size_t(w) * h, 0);
 	stamp.assign(size_t(w) * h, 0);
+	seen.assign(size_t(w) * h, 0);
 	cur.assign(size_t(cw) * chh, Rect());
 	next.assign(size_t(cw) * chh, Rect());
+	pdirty.assign(size_t(cw) * chh, Rect());
 }
 
 void CellWater::configure(int f, int d, int l) {
@@ -36,12 +41,20 @@ void CellWater::configure(int f, int d, int l) {
 	look = std::max(l, disperse);
 }
 
+void CellWater::configure_pressure(int rate, int every, bool c, int max_body) {
+	prate = std::max(rate, 0);
+	pevery = std::max(every, 1);
+	climb = c;
+	pmax = std::max(max_body, 1);
+}
+
 void CellWater::mark(int x, int y) {
 	for (int dy = -1; dy <= 1; dy++) {
 		for (int dx = -1; dx <= 1; dx++) {
 			int px = x + dx, py = y + dy;
 			if (!inside(px, py)) continue;
 			next[size_t(py / CH) * cw + px / CH].add(px, py);
+			pdirty[size_t(py / CH) * cw + px / CH].add(px, py);
 		}
 	}
 }
@@ -68,6 +81,7 @@ void CellWater::wake_all() {
 		int cx = (i % cw) * CH, cy = (i / cw) * CH;
 		r.add(cx, cy);
 		r.add(std::min(cx + CH - 1, w - 1), std::min(cy + CH - 1, h - 1));
+		pdirty[size_t(i)] = r;
 	}
 }
 
@@ -93,6 +107,9 @@ void CellWater::wake_span(int x0, int x1, int y) {
 		Rect &r = next[size_t(cy) * cw + cx];
 		r.add(std::max(x0, cx * CH), y);
 		r.add(std::min(x1, cx * CH + CH - 1), y);
+		Rect &p = pdirty[size_t(cy) * cw + cx];
+		p.add(std::max(x0, cx * CH), y);
+		p.add(std::min(x1, cx * CH + CH - 1), y);
 	}
 }
 
@@ -143,6 +160,103 @@ int CellWater::step() {
 			}
 		}
 	}
+	last_pmoved = 0;
+	last_pscanned = 0;
+	if (prate > 0 && tick % uint32_t(pevery) == 0) moved += pressure();
+	return moved;
+}
+
+// Groups the body around `start` (4-connected water), collecting its surface cells
+// (empty above) into `tops` and the empty cells beside or under it (and above it, with
+// `climb`) into `opens`. Stops growing past `pmax` cells (then it is left alone).
+void CellWater::body(int start) {
+	tops.clear();
+	opens.clear();
+	stack.clear();
+	stack.push_back(start);
+	seen[size_t(start)] = pass;
+	int count = 0;
+	while (!stack.empty()) {
+		int i = stack.back();
+		stack.pop_back();
+		count++;
+		int x = i % w, y = i / w;
+		const int nx[4] = { x - 1, x + 1, x, x };
+		const int ny[4] = { y, y, y + 1, y - 1 };
+		for (int k = 0; k < 4; k++) {
+			if (!inside(nx[k], ny[k])) continue;
+			int j = ny[k] * w + nx[k];
+			uint8_t c = cells[size_t(j)];
+			if (c == 1 || c == 2) {
+				if (seen[size_t(j)] != pass && count + int(stack.size()) < pmax) {
+					seen[size_t(j)] = pass;
+					stack.push_back(j);
+				}
+			} else if (c == 0) {
+				if (k == 3) {
+					tops.push_back(i);  // a surface cell
+					if (climb && seen[size_t(j)] != pass) {
+						seen[size_t(j)] = pass;
+						opens.push_back(j);  // rising: the spot on top
+					}
+					continue;
+				}
+				// Only spots beside the body: one under it is a drop, which falling already
+				// handles. A spot beside it on the same row widens a layer that's already
+				// there, so water that pours in from above fills a room fast; only `climb`
+				// may start a new layer on top (the spot above a surface cell, above).
+				if (k == 2 || seen[size_t(j)] == pass) continue;
+				uint8_t below = at(nx[k], ny[k] + 1);
+				// Air under the spot: only a spill, from a body cell standing on solid
+				// ground (water at a hole or a ledge's edge; never a falling stream).
+				if (below == 0 && at(x, y + 1) != 255) continue;
+				seen[size_t(j)] = pass;
+				opens.push_back(j);
+			}
+		}
+	}
+	last_pscanned += count;
+}
+
+int CellWater::pressure() {
+	pass++;
+	if (pass == 0) {
+		std::fill(seen.begin(), seen.end(), 0u);
+		pass = 1;
+	}
+	int moved = 0;
+	for (int ci = 0; ci < cw * chh; ci++) {
+		Rect r = pdirty[size_t(ci)];
+		pdirty[size_t(ci)].clear();
+		if (!r.any()) continue;
+		for (int y = r.y0; y <= r.y1; y++) {
+			for (int x = r.x0; x <= r.x1; x++) {
+				int i = y * w + x;
+				uint8_t c = cells[size_t(i)];
+				if ((c != 1 && c != 2) || seen[size_t(i)] == pass) continue;
+				body(i);
+				if (opens.empty() || tops.empty()) continue;
+				// Highest tops first, lowest open spots first.
+				std::sort(tops.begin(), tops.end());
+				std::sort(opens.begin(), opens.end(), [](int a, int b) { return a > b; });
+				int n = std::min({ prate, int(tops.size()), int(opens.size()) });
+				for (int k = 0; k < n; k++) {
+					int t = tops[size_t(k)], o = opens[size_t(k)];
+					if (o / w <= t / w) break;  // not lower than this top: level
+					if (cells[size_t(o)] != 0 || cells[size_t(t)] == 0) continue;
+					cells[size_t(o)] = cells[size_t(t)];
+					cells[size_t(t)] = 0;
+					stamp[size_t(o)] = uint16_t(tick);
+					mark(t % w, t / w);
+					mark(o % w, o / w);
+					wake_span(t % w - look, t % w + look, t / w - 1);
+					wake_span(t % w - look, t % w + look, t / w);
+					moved++;
+				}
+			}
+		}
+	}
+	last_pmoved = moved;
 	return moved;
 }
 

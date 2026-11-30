@@ -684,8 +684,19 @@ func _register() -> void:
 					if world.request_set_block(Vector2i(x, y), WorldData.AIR):
 						n += 1
 		_print("Opened %d plug tiles." % n))
-	_add("cellwater", "cellwater [w h] | cellwater off", "Phase 107 prototype: Noita-style pixel water in a box around you (default 120 x 80 tiles); its tile water turns into cells. F3 shows its cost.", func(a: PackedStringArray) -> void:
+	_add("cellwater", "cellwater [w h] | off | climb on|off | pressure N", "Phase 107 prototype: Noita-style pixel water in a box around you (default 120 x 80 tiles); its tile water turns into cells. climb: pressure raises water to its top; pressure N: cells per pass (0 = none). F3 shows its cost.", func(a: PackedStringArray) -> void:
 		var old := world.get_node_or_null(^"CellWaterLab")
+		if a.size() >= 2 and (a[0] == "climb" or a[0] == "pressure"):
+			if old == null:
+				_print("Start it first: cellwater")
+				return
+			var lab_now := old as CellWaterLab
+			if a[0] == "climb":
+				lab_now.set_pressure(lab_now.pressure_rate, a[1] == "on")
+			else:
+				lab_now.set_pressure(int(a[1]), lab_now.climb)
+			_print("Pressure %d a pass, climb %s." % [lab_now.pressure_rate, "on" if lab_now.climb else "off"])
+			return
 		if old:
 			old.queue_free()
 		if a.size() > 0 and a[0] == "off":

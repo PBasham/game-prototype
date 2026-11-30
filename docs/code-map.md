@@ -608,8 +608,9 @@ saves still load.
 | --- | --- |
 | Simulation (C++) | `native/src/cell_water.{h,cpp}` (`CellWater`: `setup`, `set_cell`, `fill_rect`, `configure(fall, disperse, look)`, `step`, `bytes`, `dirty_chunks`, `wake_all`; registered in `register_types.cpp`) |
 | In the world | `src/world/cell_water_lab.gd` (`CellWaterLab`: converts a box of tile water, follows `block_changed`, steps, draws; exports `fall`, `disperse`, `look`, `steps_per_second`), `src/world/cell_water.gdshader` |
-| Console | `cellwater [w h]`, `cellwater off` (`dev_console.gd`) |
-| Tests and pictures | `tests/unit/test_cell_water.gd` (prints flood cost), `tools/cell_water_strip.gd` (filmstrip PNG) |
+| Pressure (107b) | C++ `configure_pressure(rate, every, climb, max_body)`, `pressure`, `body`, `pdirty`, `pressure_moved/scanned`; lab exports `pressure_rate`, `pressure_every`, `climb`, `pressure_max_body`, `set_pressure` |
+| Console | `cellwater [w h]`, `cellwater off`, `cellwater climb on/off`, `cellwater pressure N` (`dev_console.gd`) |
+| Tests and pictures | `tests/unit/test_cell_water.gd` (prints flood cost), `tools/cell_water_strip.gd` (filmstrip PNG of a tank, a lake over a tunnel and a U-tube; `--climb`, `--nopressure`) |
 
 ## Phase 106: water rework (speed, falling as one, momentum)
 

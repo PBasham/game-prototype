@@ -4,6 +4,21 @@ extends GutTest
 var sim: RefCounted
 
 
+func _u_tube(climb: bool) -> void:
+	# Two legs joined at the bottom, left one full: pressure with climb levels them.
+	sim.call("setup", Vector2i(64, 64))
+	sim.call("configure", 2, 5, 128)
+	sim.call("configure_pressure", 24, 2, climb, 200000)
+	sim.call("fill_rect", 0, 0, 64, 64, 255)
+	sim.call("fill_rect", 4, 0, 8, 60, 0)
+	sim.call("fill_rect", 4, 52, 56, 8, 0)
+	sim.call("fill_rect", 52, 0, 8, 60, 0)
+	sim.call("fill_rect", 4, 4, 8, 56, 1)
+	sim.call("fill_rect", 4, 52, 56, 8, 1)
+	for i in 1500:
+		sim.call("step")
+
+
 func before_each() -> void:
 	if not ClassDB.class_exists(&"CellWater"):
 		pending("native library missing")
@@ -33,6 +48,62 @@ func test_water_is_kept_and_settles_flat() -> void:
 	for x in 64:
 		assert_eq(int(sim.call("get_cell", x, 55)), 0)
 	assert_eq(int(sim.call("dirty_chunks")), 0, "settled water sleeps")
+
+
+func test_climb_levels_a_u_tube() -> void:
+	if sim == null:
+		return
+	_u_tube(true)
+	# 448 + 384 cells over two 8-wide legs and the 8-row bottom: legs end level, near row 30.
+	var left := 0
+	var right := 0
+	for y in 52:
+		if int(sim.call("get_cell", 6, y)) == 1:
+			left += 1
+		if int(sim.call("get_cell", 56, y)) == 1:
+			right += 1
+	assert_almost_eq(left, right, 1)
+	assert_eq(int(sim.call("water_count")), 448 + 384)
+
+
+func test_without_climb_water_does_not_rise() -> void:
+	if sim == null:
+		return
+	_u_tube(false)
+	var right := 0
+	for y in 52:
+		if int(sim.call("get_cell", 56, y)) == 1:
+			right += 1
+	assert_eq(right, 0, "nothing rises up the right leg")
+
+
+func test_pressure_drains_a_tank_through_a_hole() -> void:
+	if sim == null:
+		return
+	var steps := []
+	for rate in [0, 24]:
+		sim = ClassDB.instantiate(&"CellWater")
+		sim.call("setup", Vector2i(128, 96))
+		sim.call("configure", 2, 5, 128)
+		sim.call("configure_pressure", rate, 2, false, 200000)
+		sim.call("fill_rect", 0, 92, 128, 4, 255)
+		sim.call("fill_rect", 0, 60, 40, 4, 255)  # tank floor
+		sim.call("fill_rect", 36, 0, 4, 60, 255)  # wall, hole low in it
+		sim.call("fill_rect", 36, 52, 4, 8, 0)
+		sim.call("fill_rect", 0, 10, 36, 50, 1)
+		var n := 0
+		while n < 6000:
+			sim.call("step")
+			n += 1
+			var left := 0
+			for y in range(10, 52):
+				if int(sim.call("get_cell", 18, y)) == 1:
+					left += 1
+			if left == 0:
+				break
+		steps.append(n)
+	gut.p("tank drained to the hole: %d steps without pressure, %d with" % steps)
+	assert_lt(steps[1], steps[0])
 
 
 func test_salt_sinks_under_fresh() -> void:
