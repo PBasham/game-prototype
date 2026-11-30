@@ -2,6 +2,21 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 107c, can pixel water carry an ocean? (benchmark)
+
+- **Patrick:** testing `cellwater` on a real ocean didn't work (the box takes the tile
+  water out, so the tile sea poured in and lagged). Picked a benchmark first.
+- **Tool:** `tools/cell_water_bench.gd`: an 800 x 220 tile ocean (2.8 M pixels, 1.5 M of
+  water, about 20 MB), timed still and disturbed. Fix found on the way: a body bigger
+  than `pressure_max_body` used to get pressure from the part it had looked at; now none.
+- **Results here, one thread:** still ocean: 0.00 ms (it sleeps). Disturbed (channel,
+  breached cave, bomb crater): 2.5 to 6 ms a step on average, worst 9 to 18 ms; pressure
+  roughly doubles it (it keeps re-scanning the ocean up to the cap). Drawing all of it:
+  1.5 to 2.6 ms (the game would draw only the screen).
+- **Read:** workable but not free; for 60 steps a second it needs: pressure remembering
+  too-big bodies instead of re-scanning, the sea edge holding the level (endless sea) so
+  the whole surface doesn't re-level, and Noita's threading. Waiting on Patrick.
+
 ## 2026-11-29: Phase 107b, pressure for the pixel water (dev only)
 
 - **Patrick:** pixel water flows nicely but takes extremely long to fill; asked for

@@ -173,6 +173,7 @@ void CellWater::body(int start) {
 	tops.clear();
 	opens.clear();
 	stack.clear();
+	too_big = false;
 	stack.push_back(start);
 	seen[size_t(start)] = pass;
 	int count = 0;
@@ -188,7 +189,11 @@ void CellWater::body(int start) {
 			int j = ny[k] * w + nx[k];
 			uint8_t c = cells[size_t(j)];
 			if (c == 1 || c == 2) {
-				if (seen[size_t(j)] != pass && count + int(stack.size()) < pmax) {
+				if (seen[size_t(j)] != pass) {
+					if (count + int(stack.size()) >= pmax) {
+						too_big = true;
+						continue;
+					}
 					seen[size_t(j)] = pass;
 					stack.push_back(j);
 				}
@@ -235,7 +240,7 @@ int CellWater::pressure() {
 				uint8_t c = cells[size_t(i)];
 				if ((c != 1 && c != 2) || seen[size_t(i)] == pass) continue;
 				body(i);
-				if (opens.empty() || tops.empty()) continue;
+				if (too_big || opens.empty() || tops.empty()) continue;
 				// Highest tops first, lowest open spots first.
 				std::sort(tops.begin(), tops.end());
 				std::sort(opens.begin(), opens.end(), [](int a, int b) { return a > b; });

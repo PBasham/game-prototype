@@ -83,6 +83,7 @@ private:
 	int last_pscanned = 0;
 	std::vector<uint32_t> seen;  // pressure pass number a cell was last grouped in
 	uint32_t pass = 0;
+	bool too_big = false;  // the last body hit pmax: it gets no pressure
 	std::vector<int> stack;
 	std::vector<int> tops;
 	std::vector<int> opens;
