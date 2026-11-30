@@ -1,6 +1,7 @@
 #include "voxel_step.h"
 #include "water_step.h"
 #include "light_step.h"
+#include "cell_water.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -16,6 +17,7 @@ static void initialize_voxel_native(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(VoxelStep);
 	GDREGISTER_CLASS(WaterStep);
 	GDREGISTER_CLASS(LightStep);
+	GDREGISTER_CLASS(CellWater);
 }
 
 static void uninitialize_voxel_native(ModuleInitializationLevel level) {}

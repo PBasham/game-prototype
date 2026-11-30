@@ -602,6 +602,15 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 107: pixel water prototype (dev only)
+
+| Change | Where |
+| --- | --- |
+| Simulation (C++) | `native/src/cell_water.{h,cpp}` (`CellWater`: `setup`, `set_cell`, `fill_rect`, `configure(fall, disperse, look)`, `step`, `bytes`, `dirty_chunks`, `wake_all`; registered in `register_types.cpp`) |
+| In the world | `src/world/cell_water_lab.gd` (`CellWaterLab`: converts a box of tile water, follows `block_changed`, steps, draws; exports `fall`, `disperse`, `look`, `steps_per_second`), `src/world/cell_water.gdshader` |
+| Console | `cellwater [w h]`, `cellwater off` (`dev_console.gd`) |
+| Tests and pictures | `tests/unit/test_cell_water.gd` (prints flood cost), `tools/cell_water_strip.gd` (filmstrip PNG) |
+
 ## Phase 106: water rework (speed, falling as one, momentum)
 
 | Change | Where |

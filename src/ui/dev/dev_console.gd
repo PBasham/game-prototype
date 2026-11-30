@@ -684,6 +684,23 @@ func _register() -> void:
 					if world.request_set_block(Vector2i(x, y), WorldData.AIR):
 						n += 1
 		_print("Opened %d plug tiles." % n))
+	_add("cellwater", "cellwater [w h] | cellwater off", "Phase 107 prototype: Noita-style pixel water in a box around you (default 120 x 80 tiles); its tile water turns into cells. F3 shows its cost.", func(a: PackedStringArray) -> void:
+		var old := world.get_node_or_null(^"CellWaterLab")
+		if old:
+			old.queue_free()
+		if a.size() > 0 and a[0] == "off":
+			_print("Cell water off.")
+			return
+		if not ClassDB.class_exists(&"CellWater"):
+			_print("Needs the native library.")
+			return
+		var size := Vector2i(int(a[0]), int(a[1])) if a.size() >= 2 and a[0].is_valid_int() and a[1].is_valid_int() else Vector2i(120, 80)
+		var c := world.world_to_tile(world.player.global_position)
+		var lab := CellWaterLab.new()
+		lab.name = "CellWaterLab"
+		world.add_child(lab)
+		lab.start(world, Rect2i(c - size / 2, size))
+		_print("Cell water: %d x %d tiles around you." % [size.x, size.y]))
 	_add("ripple", "ripple [strength]", "Push the water surface at the cursor (Phase 102 ripples; default 40).", func(a: PackedStringArray) -> void:
 		var k := float(a[0]) if a.size() > 0 and a[0].is_valid_float() else 40.0
 		world.voxels.water_ripples.disturb(world.item_user.cursor(), k, 6.0)

@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 107: pixel water prototype (branch phase-107-cell-water-prototype, dev only)**
+- [ ] Water Test World, stand by a rig, console `cellwater` (or `cellwater 160 100` for a
+      bigger box): the tile water in the box turns into pixel water. Pull the rig's lever.
+- [ ] Watch it pour: pixel-level streams, splash spread, salt sinking under fresh.
+- [ ] F3 "cell water": step ms stays under a few ms with a big flood moving.
+- [ ] `cellwater off` ends it (the water in the box is gone). Not saved; no swimming in it.
+
 **Phase 106: water rework (branch phase-106-water-rework)**
 - [ ] Water Test World, Flood tank lever: the tank drops as one body (no stripes), FPS stays up (F3 "water ... step" a few ms).
 - [ ] Waterfall rig lever: the jet arcs out of the window and splashes, then falls.

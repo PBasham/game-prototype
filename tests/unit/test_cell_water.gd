@@ -1,0 +1,83 @@
+extends GutTest
+## Phase 107 prototype: CellWater (C++) rules and cost.
+
+var sim: RefCounted
+
+
+func before_each() -> void:
+	if not ClassDB.class_exists(&"CellWater"):
+		pending("native library missing")
+		return
+	sim = ClassDB.instantiate(&"CellWater")
+
+
+func _count(id: int) -> int:
+	var n := 0
+	for b in sim.call("bytes"):
+		if b == id:
+			n += 1
+	return n
+
+
+func test_water_is_kept_and_settles_flat() -> void:
+	if sim == null:
+		return
+	sim.call("setup", Vector2i(64, 64))
+	sim.call("configure", 2, 5, 128)
+	sim.call("fill_rect", 0, 60, 64, 4, 255)
+	sim.call("fill_rect", 20, 0, 10, 20, 1)
+	for i in 600:
+		sim.call("step")
+	assert_eq(_count(1), 200, "no water lost or made")
+	# 200 cells over a 64-wide floor: rows 58 and 59 hold it, nothing above row 57.
+	for x in 64:
+		assert_eq(int(sim.call("get_cell", x, 55)), 0)
+	assert_eq(int(sim.call("dirty_chunks")), 0, "settled water sleeps")
+
+
+func test_salt_sinks_under_fresh() -> void:
+	if sim == null:
+		return
+	sim.call("setup", Vector2i(8, 32))
+	sim.call("configure", 2, 5, 128)
+	sim.call("fill_rect", 0, 28, 8, 4, 255)
+	sim.call("fill_rect", 0, 20, 8, 4, 1)
+	sim.call("fill_rect", 0, 16, 8, 4, 2)
+	for i in 400:
+		sim.call("step")
+	assert_eq(int(sim.call("get_cell", 3, 27)), 2)
+	assert_eq(int(sim.call("get_cell", 3, 20)), 1)
+
+
+func test_flood_cost() -> void:
+	if sim == null:
+		return
+	# The flood tank rig, in cells: 30 x 60 tiles of water = 120 x 240 cells
+	# (28,800 cells) dropped into a 120 x 80 tile box.
+	sim.call("setup", Vector2i(480, 320))
+	sim.call("configure", 2, 5, 128)
+	sim.call("fill_rect", 0, 316, 480, 4, 255)
+	sim.call("fill_rect", 0, 0, 4, 320, 255)
+	sim.call("fill_rect", 476, 0, 4, 320, 255)
+	sim.call("fill_rect", 10, 20, 120, 240, 1)
+	var worst := 0
+	var total := 0
+	var n := 0
+	var settled_at := -1
+	for i in 3000:
+		var t0 := Time.get_ticks_usec()
+		var moved: int = sim.call("step")
+		var dt := Time.get_ticks_usec() - t0
+		worst = maxi(worst, dt)
+		total += dt
+		n += 1
+		if moved == 0 and settled_at < 0:
+			settled_at = i
+			break
+	var t1 := Time.get_ticks_usec()
+	var b: PackedByteArray = sim.call("bytes")
+	var up := Time.get_ticks_usec() - t1
+	gut.p("cell water flood: %d steps, avg %.2f ms, worst %.2f ms, bytes() %.2f ms, settled at %d" % [
+		n, total / 1000.0 / n, worst / 1000.0, up / 1000.0, settled_at])
+	assert_eq(_count(1), 28800)
+	assert_eq(b.size(), 480 * 320)

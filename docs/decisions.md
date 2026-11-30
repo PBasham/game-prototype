@@ -2,6 +2,26 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 107, pixel water prototype (dev only)
+
+- **Patrick:** asked how Noita does a fully pixel world, then "try it out" on option B
+  (water as real pixel cells instead of tile amounts) for one test area, measured.
+- **Built:** `CellWater` (C++): cells of 2x2 world pixels (16 a tile), one byte each
+  (empty, fresh, salt, solid), 32x32-cell chunks that sleep with a dirty rectangle, Noita's
+  rules (fall, slide diagonally, run sideways, salt sinks through fresh). Console
+  `cellwater [w h]` turns the tile water in a box around you into cells; the game's water
+  is untouched outside it. Dev only: not saved, no swimming, no multiplayer.
+- **My call (tell Patrick):** sideways runs only go toward a drop the cell can see
+  (`look`, 128 cells), so still water stops and its chunks sleep. Noita's water jitters
+  forever instead. The cost: a slope of one cell (2 px) can stay on a pool's top.
+- **Measured** (single thread, this machine): a 28,800-cell flood (the flood tank, 30 x
+  60 tiles of water) steps in about 0.15 to 0.35 ms on average, 2 to 4 ms at worst (the
+  first steps, when all of it is moving). The tile water took about 4 ms for a similar
+  flood after Phase 106.
+- **What it can't do (by nature):** no pressure: water never rises up a pipe or levels
+  two pools joined at the bottom; while flowing it heaps under a stream and flattens a
+  cell per row per step. Waiting on Patrick: keep tile water, move to cells, or mix.
+
 ## 2026-11-29: Phase 106, water rework
 
 - **Patrick:** huge lag when a lot of water drops at once; falling water in stripes;
