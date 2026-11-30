@@ -718,6 +718,8 @@ static func load_file(path: String) -> CharacterData:
 		for it: String in d["seen_drops"][id]:
 			items[StringName(it)] = true
 		c.seen_drops[StringName(id)] = items
+	if OS.is_debug_build():
+		DevHeldItems.items()  # registers the dev weapons, so a saved one isn't dropped as unknown
 	c.inventory.from_dict(d.get("inventory", {}))
 	if d.has("trash"):
 		c.trash.from_dict(d["trash"])

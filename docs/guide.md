@@ -416,7 +416,9 @@ Dev console: `emote sit | wave | cheer | stand | chair`.
 **World map (N):** a full screen map of what you've explored, like Terraria's
 (`WorldMap`, src/world/world_map.gd; the screen is `MapView`, src/ui/hud/map_view.gd).
 Everything within `reveal_tiles` (48) of you fills in as you go (checked every
-`reveal_every`, 0.4 s, and redrawn, so digging shows), one pixel per 2x2 tiles. Block
+`reveal_every`, 0.4 s, and redrawn, so digging shows), one pixel per 2x2 tiles. Phase
+109: a look around is colored `budget_ms` (1 ms) a frame, and places whose land isn't
+made yet wait for a later look (the map never makes land itself). Block
 colors are the average of their terrain texture, walls darker, open air sky blue above
 the original surface and dark below. Wheel zooms at the cursor, drag pans, N or Esc
 closes; it wraps sideways like the world. Markers: you (blue dot) and your respawn

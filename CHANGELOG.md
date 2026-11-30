@@ -56,6 +56,10 @@ the version also goes in `project.godot` (`application/config/version`).
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- Big frame drops while exploring, worst by the ocean: the world map was building the
+  land ahead of you all at once to color it. It now fills in a little each frame and
+  waits for the land to be ready.
+- The sea plants cost less every frame (they sway the same).
 - Big floods no longer lag, and falling water drops as one body instead of in stripes.
 - Less lag when a lot of water falls at once; ripples settle sooner.
 - Dancing Daggers cast from a quick key no longer ends the moment it starts.

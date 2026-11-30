@@ -2,6 +2,22 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-30: Phase 109, ocean frame drops (profiled)
+
+- **Patrick:** FPS swings 52 to 126 standing in the ocean, with or without pixel water.
+  He ran Godot's Profiler and Visual Profiler (pixel water off).
+- **Found:** drawing is cheap (under 1 ms CPU, 0.2 ms GPU). The spikes (80 ms frames)
+  were the world map: each look around (every 0.4 s, about 1,800 cells) colored every
+  cell at once, and a cell in land not made yet made it on the main thread (about 33 ms
+  a chunk). Steady cost: SeaFlora redrew every plant every frame for the sway (2 to 3.5
+  ms).
+- **Done:** the map colors `budget_ms` (1 ms) a frame and never makes chunks (those
+  cells wait for a later look); surface heights are cached. Sea plants are drawn once
+  for the view plus 24 tiles and only redrawn when the view leaves that, a block
+  changes there, or kelp is cut or regrows; the sway is a shader. The look is the same.
+- **Also:** loading a character registers the dev weapons first, so saved ones aren't
+  dropped with a warning each load.
+
 ## 2026-11-29: Phase 108, pixel water on real worlds (dev toggle)
 
 - **Patrick:** "do it" on the brief: console toggle, window following the player, the

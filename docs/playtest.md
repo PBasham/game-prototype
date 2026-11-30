@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 109: ocean frame drops (branch phase-109-ocean-perf)**
+- [ ] Stand at the same ocean spot as before (pixel water off): FPS steadier, F3
+      "frame ... >50ms" barely climbs, "chunk generate (main)" stays low.
+- [ ] Fly fast over land and sea: the map (N) still fills in around where you went.
+- [ ] Kelp and seagrass sway like before; cut kelp disappears and regrows.
+- [ ] No "unknown item 'dev_...'" warnings when your character loads.
+
 **Phase 108: pixel water on real worlds (branch phase-108-pixel-water-world, dev only)**
 - [ ] A fresh world, at the ocean: console `cellwater world`. A short hitch, then the sea
       is pixels. F3 "cell water" starts with WORLD.
