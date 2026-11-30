@@ -14,6 +14,9 @@ extends Node2D
 ## How far (cells) resting water looks sideways for a drop. Water only spreads toward
 ## one, so it can go still and sleep; past this it keeps a step of a cell or two.
 @export var look := 128
+## Phase 108c: how far (cells) water under weight (water or rock above it) is pushed
+## sideways a step: 16 = 2 tiles, the tile water's reach. Fills rooms and tunnels.
+@export var weight_reach := 16
 @export var steps_per_second := 60.0
 ## Phase 107b pressure: a body of water moves up to this many of its top cells into its
 ## lowest open spots each pressure pass (0 = no pressure). Higher drains and fills faster.
@@ -48,6 +51,7 @@ func start(w: World, rect: Rect2i) -> void:
 	sim = ClassDB.instantiate(&"CellWater")
 	sim.call("setup", size_tiles * CELLS)
 	sim.call("configure", fall, disperse, look)
+	sim.call("set_weight_reach", weight_reach)
 	sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
 	var v := world.voxels
 	for ty in size_tiles.y:

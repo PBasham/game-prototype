@@ -9,8 +9,8 @@ extends Node2D
 ## into it is made from the world (blocks, sand as solid, the tile water, the sea) or from
 ## what it held when it last left; a chunk leaving is kept in memory until you leave the
 ## world, if its water changed (Phase 108b; otherwise it's made again). Swimming reads
-## the pixels (VoxelLayer.liquid_at). Phase 108b: the sea fills openings at or below sea
-## level (sideways and down, not up), and takes in fresh water and what rests on it. Buckets, bottles, the siphon,
+## the pixels (VoxelLayer.liquid_at). Phase 108c: the generator's sea stays full and
+## takes in what runs into it or lands on it; water under weight fills spaces sideways. Buckets, bottles, the siphon,
 ## fish, rain and splashes still read the tile water (so they find none here).
 
 const CELLS := 4  # cells per tile side
@@ -27,6 +27,9 @@ const CH := ChunkData.SIZE  # tiles per world chunk side
 @export var fall := 2
 @export var disperse := 5
 @export var look := 128
+## Phase 108c: how far (cells) water under weight (water or rock above it) is pushed
+## sideways a step: 16 = 2 tiles, the tile water's reach. Fills rooms and tunnels.
+@export var weight_reach := 16
 @export var pressure_rate := 24
 @export var pressure_every := 2
 @export var climb := false
@@ -41,8 +44,6 @@ var sim: RefCounted
 var origin := Vector2i.ZERO
 ## Chunks that left the window with changed water: wrapped chunk -> cells.
 var _store: Dictionary[Vector2i, PackedByteArray] = {}
-## Sea level (tile row), -1 none: the generator's, else the highest sea tile seen.
-var _sea_tile := -1
 ## Block id -> 1 when solid (for CellWater.put_chunk).
 var _solid := PackedByteArray()
 ## Window chunks (local) not made yet (their cells are solid meanwhile).
@@ -61,6 +62,7 @@ func start(w: World) -> void:
 	sim = ClassDB.instantiate(&"CellWater")
 	sim.call("setup", window_chunks * CH * CELLS)
 	sim.call("configure", fall, disperse, look)
+	sim.call("set_weight_reach", weight_reach)
 	sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
 	sim.call("set_big_hold", big_hold)
 	var cells_size := window_chunks * CH * CELLS
@@ -68,8 +70,6 @@ func start(w: World) -> void:
 	_solid.resize(world.blocks.size())
 	for id in range(1, world.blocks.size()):
 		_solid[id] = 1 if world.blocks.collision(id) == TileDef.Collision.SOLID else 0
-	if world.voxels.ocean_endless and world.generator and world.generator.has_method(&"sea_row"):
-		_sea_tile = int(world.generator.call(&"sea_row"))
 	origin = _wanted_origin()
 	for y in window_chunks.y:
 		for x in window_chunks.x:
@@ -87,7 +87,6 @@ func start(w: World) -> void:
 	_sprite.z_index = VoxelLayer.Z
 	add_child(_sprite)
 	world.voxels.set_pixel_world(self)
-	_send_sea_level()
 	# The chunks around the player first, all of them now (one hitch at the start).
 	for i in 6:
 		_convert_some(1000)
@@ -97,10 +96,6 @@ func stop() -> void:
 	DebugOverlay.unwatch("cell water")
 	if world and world.voxels.pixel_world == self:
 		world.voxels.set_pixel_world(null)
-
-
-func _send_sea_level() -> void:
-	sim.call("set_sea_level", _sea_tile * CELLS - origin.y * CH * CELLS if _sea_tile >= 0 else -1)
 
 
 func _exit_tree() -> void:
@@ -197,7 +192,6 @@ func _follow() -> void:
 			moved[n] = true
 	_pending = moved
 	origin += d
-	_send_sea_level()
 	for y in window_chunks.y:
 		for x in window_chunks.x:
 			var l := Vector2i(x, y)
@@ -234,6 +228,9 @@ func _convert(l: Vector2i) -> bool:
 	if _store.has(wc):
 		sim.call("set_rect", o.x, o.y, s, s, _store[wc])
 		_store.erase(wc)
+		var kept_chunk := world.data.peek_chunk(wc)
+		if kept_chunk and world.voxels.ocean_endless:
+			sim.call("set_sea_tiles", l.x * CH, l.y * CH, CH, kept_chunk.water)
 		return true
 	var chunk := world.data.peek_chunk(wc)
 	var v := world.voxels
@@ -251,12 +248,6 @@ func _convert(l: Vector2i) -> bool:
 			if v.tiles.has(t):
 				sand[ty * CH + tx] = 1
 	var sea := chunk.water if v.ocean_endless else PackedByteArray()
-	if not world.generator or not world.generator.has_method(&"sea_row"):
-		# No sea level from the generator: the highest sea tile seen.
-		var top := sea.find(2)
-		if top >= 0 and (_sea_tile < 0 or base.y + top / CH < _sea_tile):
-			_sea_tile = base.y + top / CH
-			_send_sea_level()
 	sim.call("put_chunk", l.x * CH, l.y * CH, CH, chunk.blocks, _solid, sea, water, sand)
 	return true
 
@@ -265,9 +256,12 @@ func _on_block_changed(t: Vector2i, _old: int, _new: int) -> void:
 	var l := _local_cell(t * CELLS)
 	if l.x < 0 or _pending.has(l / (CH * CELLS)):
 		return
-	var kinds := PackedByteArray([255 if world.is_solid(t) else 0])
-	if kinds[0] == 0 and int(sim.call("get_cell", l.x, l.y)) != 255:
+	var solid := world.is_solid(t)
+	if not solid and int(sim.call("get_cell", l.x, l.y)) != 255:
 		return  # was open already: keep its water
+	var kinds := PackedByteArray([255 if solid else 0])
+	if not solid and world.voxels.ocean_endless and world.voxels.is_sea_source(t):
+		kinds[0] = 64 | 32  # mined out of the sea: a sea cell again (refills)
 	sim.call("put_tiles", l.x / CELLS, l.y / CELLS, 1, 1, kinds)
 
 

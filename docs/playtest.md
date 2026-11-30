@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 108c: weight (branch phase-108c-water-weight, dev only)**
+- [ ] `cellwater world` in the deep: dig a tunnel sideways off the sea: water pours in as
+      a jet and fills it to its ceiling in a few seconds. A shaft dug up stays dry.
+- [ ] Water Test World, `cellwater world`, `plugs`: the ocean's dry cave pours full
+      (no instant fill); salt meets fresh mixes over time instead of flipping at once.
+- [ ] Lakes and the flood tank pour out of holes faster than before, then go still.
+
 **Phase 108b: the sea fills openings (branch phase-108b-sea-fills, dev only)**
 - [ ] `cellwater world` by the ocean, dig a tunnel sideways off the sea floor: it fills
       quickly, right up to its ceiling.

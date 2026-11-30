@@ -25,7 +25,8 @@ void CellWater::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_rect", "x", "y", "w", "h", "data"), &CellWater::set_rect);
 	ClassDB::bind_method(D_METHOD("shift", "dx", "dy"), &CellWater::shift);
 	ClassDB::bind_method(D_METHOD("set_big_hold", "passes"), &CellWater::set_big_hold);
-	ClassDB::bind_method(D_METHOD("set_sea_level", "y"), &CellWater::set_sea_level);
+	ClassDB::bind_method(D_METHOD("set_weight_reach", "cells"), &CellWater::set_weight_reach);
+	ClassDB::bind_method(D_METHOD("set_sea_tiles", "tx", "ty", "size", "sea"), &CellWater::set_sea_tiles);
 	ClassDB::bind_method(D_METHOD("touched_in", "x", "y", "w", "h"), &CellWater::touched_in);
 	ClassDB::bind_method(D_METHOD("clear_touched", "x", "y", "w", "h"), &CellWater::clear_touched);
 	ClassDB::bind_method(D_METHOD("put_chunk", "tx", "ty", "size", "blocks", "solid", "sea", "water", "sand"), &CellWater::put_chunk);
@@ -41,6 +42,7 @@ void CellWater::setup(const Vector2i &size) {
 	seen.assign(size_t(w) * h, 0);
 	big_chunk.assign(size_t(cw) * chh, 0);
 	touched.assign(size_t(cw) * chh, 0);
+	source.assign(size_t(w) * h, 0);
 	cur.assign(size_t(cw) * chh, Rect());
 	next.assign(size_t(cw) * chh, Rect());
 	pdirty.assign(size_t(cw) * chh, Rect());
@@ -154,18 +156,34 @@ int CellWater::step() {
 					int d = (hash(uint32_t(x) * 73856093u ^ uint32_t(y) * 19349663u ^ tick) & 1) ? 1 : -1;
 					if (empty(x + d, y + 1)) { move(x, y, x + d, y + 1); moved++; continue; }
 					if (empty(x - d, y + 1)) { move(x, y, x - d, y + 1); moved++; continue; }
-					// Sideways: only toward a drop (an empty cell below) within `look`
-					// cells, moving at most `disperse` a step. No drop in reach: the
-					// cell rests, so a flat surface goes still and its chunk sleeps.
+					// Phase 108c, weight: water with water or rock right above it is
+					// pushed sideways into empty space on its own row (as far as
+					// `weight_reach`), drop or not, before it looks for a drop: a hole in
+					// the side of a body pours out as a jet, and rooms, tunnels and gaps
+					// under ceilings fill. Never up: a shaft stays dry. Surface water (air
+					// above) has no weight, so a still surface stays still.
 					int best = 0;
 					int bd = 0;
-					int bdist = look + 1;
-					for (int s : { d, -d }) {
-						for (int n = 1; n <= look; n++) {
-							if (!empty(x + s * n, y)) break;
-							if (empty(x + s * n, y + 1)) {
-								if (n < bdist) { bdist = n; bd = s; best = std::min(n, disperse); }
-								break;
+					uint8_t above = at(x, y - 1);
+					if ((above >= 1 && above <= 3) || above == 255) {
+						for (int s : { d, -d }) {
+							int n = 0;
+							while (n < weight_reach && empty(x + s * (n + 1), y)) n++;
+							if (n > 0) { bd = s; best = n; break; }
+						}
+					}
+					// Otherwise sideways only toward a drop (an empty cell below) within
+					// `look` cells, moving at most `disperse` a step. No drop in reach: the
+					// cell rests, so a flat surface goes still and its chunk sleeps.
+					if (best == 0) {
+						int bdist = look + 1;
+						for (int s : { d, -d }) {
+							for (int n = 1; n <= look; n++) {
+								if (!empty(x + s * n, y)) break;
+								if (empty(x + s * n, y + 1)) {
+									if (n < bdist) { bdist = n; bd = s; best = std::min(n, disperse); }
+									break;
+								}
 							}
 						}
 					}
@@ -286,58 +304,78 @@ int CellWater::pressure() {
 	return moved;
 }
 
-// Phase 108b, the sea (cells of value 3, drawn like salt water). Near what changed:
-// - an empty cell at or below sea level (`sea_y`) with sea water beside it or above it gets
-//   sea water, and so does the run of empty cells after it on its row (up to
-//   `disperse`): openings in the sea fill at the speed water flows, never upward;
-// - fresh water touching the sea becomes sea;
-// - water resting on the sea's surface (the row above sea level, on sea water) is
+// Phase 108c, the sea (cells of value 3, drawn like salt water), near what changed:
+// - a sea cell (`source`: the generator's sea) that's empty next to water, or at the
+//   window's side, fills with sea water: the sea stays full (endless);
+// - other water in a sea cell becomes sea water (fresh water that runs into the sea
+//   blends in as it goes);
+// - water resting on top of the sea (not a sea cell, on a sea cell full of sea water) is
 //   taken in, so the sea stays at its level.
 int CellWater::sea() {
-	if (sea_y < 0) return 0;
 	int n = 0;
 	for (int ci = 0; ci < cw * chh; ci++) {
+		// What changed this step and what was due to be looked at (cells marked at the end
+		// of the last step, by pressure or by this: they'd be missed otherwise).
 		Rect r = next[size_t(ci)];
+		const Rect &c0 = cur[size_t(ci)];
+		if (c0.any()) {
+			r.add(c0.x0, c0.y0);
+			r.add(c0.x1, c0.y1);
+		}
 		if (!r.any()) continue;
-		for (int y = std::max(r.y0, sea_y - 1); y <= r.y1; y++) {
+		for (int y = r.y0; y <= r.y1; y++) {
 			for (int x = r.x0; x <= r.x1; x++) {
 				size_t i = size_t(y) * w + x;
 				uint8_t c = cells[i];
-				if (y == sea_y - 1) {
-					if (c >= 1 && c <= 3 && at(x, y + 1) == 3) {
+				if (source[i]) {
+					if (c == 1 || c == 2) {
+						cells[i] = 3;
+						touch(x, y);
+						mark(x, y);
+						n++;
+					} else if (c == 0) {
+						bool wet = false;
+						const int nx[4] = { x - 1, x + 1, x, x };
+						const int ny[4] = { y, y, y + 1, y - 1 };
+						for (int k = 0; k < 4 && !wet; k++) {
+							if (!inside(nx[k], ny[k])) { wet = k < 2; continue; }
+							uint8_t o = cells[size_t(ny[k]) * w + nx[k]];
+							wet = o >= 1 && o <= 3;
+						}
+						if (wet) {
+							cells[i] = 3;
+							stamp[i] = uint16_t(tick);
+							touch(x, y);
+							mark(x, y);
+							n++;
+						} else {
+							mark(x, y);  // look again next step, until water reaches it
+						}
+					}
+				} else if (c == 0) {
+					// A gap under a ceiling in sea water (an empty cell with water under
+					// it, rock or water over it and sea water beside it) fills: the gaps a
+					// flow leaves along a tunnel's ceiling would otherwise wander back and
+					// forth. Needs water under it and a ceiling, so the sea never grows a
+					// layer on its surface and a shaft never fills this way.
+					uint8_t l = at(x - 1, y), rr = at(x + 1, y), b = at(x, y + 1), u = at(x, y - 1);
+					if (b >= 1 && b <= 3 && (u == 255 || (u >= 1 && u <= 3)) && (l == 3 || rr == 3)) {
+						cells[i] = 3;
+						stamp[i] = uint16_t(tick);
+						touch(x, y);
+						mark(x, y);
+						n++;
+					}
+				} else if (c >= 1 && c <= 3 && inside(x, y + 1)) {
+					size_t b = i + size_t(w);
+					// Only surface water (air above), so water filling a hole inside the
+					// sea (a mined block) isn't taken in and refilled over and over.
+					if (source[b] && cells[b] == 3 && at(x, y - 1) == 0) {
 						cells[i] = 0;
 						touch(x, y);
 						mark(x, y);
 						n++;
 					}
-					continue;
-				}
-				if (c == 1) {
-					if (at(x - 1, y) == 3 || at(x + 1, y) == 3 || at(x, y - 1) == 3 || at(x, y + 1) == 3) {
-						cells[i] = 3;
-						touch(x, y);
-						mark(x, y);
-						n++;
-					}
-					continue;
-				}
-				if (c != 0 || y < sea_y) continue;
-				int from = 0;
-				if (at(x - 1, y) == 3) from = 1;
-				else if (at(x + 1, y) == 3) from = -1;
-				else if (at(x, y - 1) != 3) continue;
-				// Fill this cell, and on along the row away from the sea beside it.
-				int dir = from == 0 ? 1 : from;
-				for (int k = 0; k < disperse; k++) {
-					int fx = x + dir * k;
-					if (!empty(fx, y)) break;
-					size_t fi = size_t(y) * w + fx;
-					cells[fi] = 3;
-					stamp[fi] = uint16_t(tick);
-					touch(fx, y);
-					mark(fx, y);
-					n++;
-					if (from == 0) break;
 				}
 			}
 		}
@@ -354,11 +392,13 @@ void CellWater::put_tiles(int tx, int ty, int tw, int th, const PackedByteArray 
 			int x0 = (tx + i) * 4, y0 = (ty + j) * 4;
 			int water = 0;
 			uint8_t kind = 0;
+			bool sea = false;
 			if (v == 255) {
 				kind = 255;
 			} else if (v != 0) {
 				water = std::min(int(v & 31), 16);
 				kind = (v & 64) ? 3 : ((v & 32) ? 2 : 1);
+				sea = (v & 64) != 0;
 			}
 			int rows = (water + 3) / 4;
 			for (int cy = 0; cy < 4; cy++) {
@@ -368,6 +408,7 @@ void CellWater::put_tiles(int tx, int ty, int tw, int th, const PackedByteArray 
 					size_t idx = size_t(y) * w + x;
 					uint8_t c = kind == 255 ? 255 : (cy >= 4 - rows ? kind : 0);
 					cells[idx] = c;
+					source[idx] = sea ? 1 : 0;
 					mark(x, y);
 				}
 			}
@@ -421,6 +462,7 @@ static void shift_grid(std::vector<T> &g, int w, int h, int dx, int dy, T fill) 
 void CellWater::shift(int dx, int dy) {
 	shift_grid<uint8_t>(cells, w, h, dx, dy, 255);
 	shift_grid<uint8_t>(touched, cw, chh, dx / CH, dy / CH, 0);
+	shift_grid<uint8_t>(source, w, h, dx, dy, 0);
 	shift_grid<uint16_t>(stamp, w, h, dx, dy, 0);
 	std::fill(seen.begin(), seen.end(), 0u);
 	std::fill(big_chunk.begin(), big_chunk.end(), 0u);
@@ -444,6 +486,22 @@ void CellWater::shift(int dx, int dy) {
 	move_rects(next);
 	move_rects(pdirty);
 	for (Rect &r : cur) r.clear();
+}
+
+// Marks the sea cells of a world chunk (generator water 2) again, for one restored from
+// what was kept (its cells came back, its sea flags didn't).
+void CellWater::set_sea_tiles(int tx, int ty, int size, const PackedByteArray &sea_tiles) {
+	if (sea_tiles.size() < int64_t(size) * size) return;
+	const uint8_t *se = sea_tiles.ptr();
+	for (int j = 0; j < size; j++)
+		for (int i = 0; i < size; i++) {
+			uint8_t v = se[size_t(j) * size + i] == 2 ? 1 : 0;
+			for (int cy = 0; cy < 4; cy++)
+				for (int cx = 0; cx < 4; cx++) {
+					int x = (tx + i) * 4 + cx, y = (ty + j) * 4 + cy;
+					if (inside(x, y)) source[size_t(y) * w + x] = v;
+				}
+		}
 }
 
 bool CellWater::touched_in(int x, int y, int rw, int rh) const {
@@ -486,7 +544,7 @@ void CellWater::put_chunk(int tx, int ty, int size, const PackedInt32Array &bloc
 		int c = std::min((units + 8) / 16, 16);
 		uint8_t v = uint8_t(c);
 		if (c > 0 && salt * 2 > units) v |= 32;
-		if (has_sea && se[i] == 2) v |= 64 | 32;
+		if (has_sea && se[i] == 2) v |= 64 | 32 | 16;  // the sea: a full tile, always
 		k[i] = v;
 	}
 	put_tiles(tx, ty, size, size, kinds);

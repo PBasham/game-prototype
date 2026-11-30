@@ -23,8 +23,9 @@
 // (`shift` moves it by whole 32-cell steps), filled a world chunk at a time (`put_chunk`)
 // and kept (`get_rect`/`set_rect`) as it leaves if its water changed (`touched_in`). The
 // chunks of a body too big for pressure are skipped for `big_hold` passes, not re-scanned.
-// Phase 108b: sea water is its own value (3, drawn like salt): it fills openings below
-// sea level sideways and down, takes in fresh water and what rests on its surface (sea()).
+// Phase 108c: sea water is its own value (3, drawn like salt); the generator's sea cells
+// stay full and take in what lands on them (sea()). Weight: water under water or rock is
+// pushed sideways with no drop needed, so spaces fill to their ceilings, never upward.
 #pragma once
 
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -67,8 +68,10 @@ public:
 	// Moves the contents by (dx, dy) cells, multiples of 32; what comes in is solid.
 	void shift(int dx, int dy);
 	void set_big_hold(int passes) { big_hold = passes; }
-	// Phase 108b: the sea's surface row (cells, window), -1: no sea.
-	void set_sea_level(int y) { sea_y = y; }
+	// How far (cells) water under weight is pushed sideways a step.
+	void set_weight_reach(int cells) { weight_reach = std::max(cells, 1); }
+	// Phase 108c: the sea cells of a chunk again (generator water 2), after set_rect.
+	void set_sea_tiles(int tx, int ty, int size, const PackedByteArray &sea_tiles);
 	// True when water moved in that area since it was made (or cleared).
 	bool touched_in(int x, int y, int rw, int rh) const;
 	void clear_touched(int x, int y, int rw, int rh);
@@ -109,9 +112,10 @@ private:
 	uint32_t pass = 0;
 	bool too_big = false;  // the last body hit pmax: it gets no pressure
 	int big_hold = 120;
+	int weight_reach = 16;  // 2 tiles: the tile water's reach a step
 	std::vector<uint32_t> big_chunk;  // pass until which a chunk counts as part of a too-big body
 	std::vector<uint8_t> touched;  // per 32-cell chunk: water changed since made
-	int sea_y = -1;
+	std::vector<uint8_t> source;  // 1: a cell of the generator's sea (keeps full)
 	inline void touch(int x, int y) { if (inside(x, y)) touched[size_t(y / CH) * cw + x / CH] = 1; }
 	std::vector<int> visited;
 	int sea();

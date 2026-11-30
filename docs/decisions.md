@@ -2,6 +2,30 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-30: Phase 108c, weight instead of the sea spawning (pixel water, dev)
+
+- **Patrick:** a real tunnel off the sea still filled slowly; in the Water Test World
+  the sea rigs filled instantly with no flow and fresh water turned to sea at once.
+  Asked for weight that moves water sideways "matching the same speed as regular
+  water". Pixel water stays a dev toggle (not the default yet).
+- **Found:** sea level was relative to the window, so under deep water it went negative,
+  which meant "no sea": the 108b rules never ran there. In the test world one sea level
+  for all rigs made every basin below it fill from nothing. Spawning isn't flow.
+- **Built:** no sea level. Weight: water with water or rock right above it is pushed
+  sideways into empty space on its row, drop or not, up to `weight_reach` 16 cells (2
+  tiles: the tile water's reach a step); a hole in a body's side pours out as a jet,
+  rooms and tunnels fill to their ceilings, never upward (shafts stay dry), surface water
+  has no weight so still water stays still. The generator's sea cells stay full (refill,
+  108 style), turn water in them to sea water, take in water resting on top of them,
+  and a gap under a ceiling in sea water fills (gaps would wander). A sea cell mined out
+  of rock is a sea cell again.
+- **Measured:** a 25 x 6 tile tunnel off the sea fills in about 140 steps (about 2.3 s),
+  was about 1,500 (25 s); a tank drains to its hole in about 300 steps without pressure
+  (was 538). The flood tank settles in about 980 steps (was about 1,400), 1.4 ms a step
+  on average (busier, shorter). Ocean benchmark (no endless sea in it): a breached cave
+  now costs about 6 ms a step on average, worst 17 (was 2.5 and 9): more water moves at
+  once. Threading would be the fix if it shows in play.
+
 ## 2026-11-30: Phase 108b, the sea fills openings (pixel water, dev)
 
 - **Patrick:** a tunnel off the sea filled slowly and never to the top (the ocean is too
