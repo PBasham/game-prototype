@@ -514,10 +514,14 @@ costs: Anvil, Wiring tab: **Wire** (1 Copper Bar = 10), **Wrench** (5 Copper Bar
 **Actuator** (1 Copper Bar + 1 Stone = 5). Workbench, Items tab: **Lever** (1 Stone + 1
 Wood), **Button** (1 Stone).
 
-- **Wire:** one color, copper (`wire_color`). The **Wrench** (`ItemData.wiring_tool`
-  &"wrench") lays it on the tile under the cursor from your Wire items, left click (hold
-  and drag to run it); right click takes it up and gives the Wire back. Within your
-  reach. Wire goes anywhere, through blocks too.
+- **Wire:** one color, copper (`wire_color`, with a darker edge `wire_edge`, `wire_px` 3
+  thick since Phase 105b). The **Wrench** (`ItemData.wiring_tool` &"wrench"): press where
+  the run starts (within reach), drag, and let go: like Terraria, the run shows first
+  (copper; red when taking up) snapped to two straight legs, the longer one first
+  (`ItemUser.wire_path`, at most `max_wire_run` 400 tiles), and is laid from your Wire
+  items when you let go (left button), as far as your Wire goes; with the right button
+  it's taken up and the Wire comes back (`apply_wire`). Wire goes anywhere, through
+  blocks too; it's drawn fainter over furniture.
 - **Actuator:** hold it, left click a solid block to put one on it; right click takes it
   off. When its wire fires, the block toggles **inactive**: the tile becomes air (you,
   water and light pass through), the block is kept (`ChunkData.held`) and drawn see-
@@ -525,8 +529,9 @@ Wood), **Button** (1 Stone).
   (not while something solid is in the tile). Nothing can be placed in an inactive tile;
   mining it breaks it (it drops, with its actuator). Mining an actuated block drops the
   actuator too.
-- **Lever** and **Button:** 1x1 objects on a floor or a back wall (`ObjectDef.
-  wire_trigger`). Right click (or E): a Lever flips (lever / lever_on) and fires, a
+- **Lever** and **Button:** on a floor or a back wall (`ObjectDef.wire_trigger`). Phase
+  105b art is 2x detail: the Lever is 1 tile wide and 2 tall (a long copper handle, a
+  red knob), the Button a big red button. Sticks and rocks never sit on furniture. Right click (or E): a Lever flips (lever / lever_on) and fires, a
   Button fires. Firing follows every wire tile joined side by side to the trigger's tile
   (`trigger`, at most `max_circuit` 20,000) and toggles every actuator on it.
 - **Seeing it:** wire and actuators show only while you hold a Wrench, Wire or Actuator;

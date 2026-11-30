@@ -95,6 +95,7 @@ func _process(delta: float) -> void:
 	_area_shown = maxf(_area_shown - delta, 0.0)
 	_update_held_light()
 	_update_charge(delta)
+	_update_wiring()
 	var p := world.player
 	# While using, the layer of that use; otherwise preview the back layer while right
 	# click is held.
@@ -405,8 +406,7 @@ func can_use(on_back: bool = false) -> bool:
 		Mode.CHARGE:
 			return false  # charged in _update_charge, no swing
 		Mode.WIRE:
-			wire_use(world.world_to_tile(cursor()), on_back)
-			return false  # no swing; it works every frame the button is held (drag)
+			return false  # no swing: _update_wiring does it (drag and let go)
 		Mode.SHOOT:
 			if on_back or shot_cooldown_left(_item) > 0.0:
 				return false
@@ -1256,6 +1256,94 @@ func wire_use(t: Vector2i, take: bool) -> bool:
 				EventBus.sound_requested.emit(&"wire_place", tile_mid)
 				return true
 	return false
+
+
+const NO_TILE := Vector2i(-2147483648, -2147483648)
+## Phase 105b: where a Wrench drag started (NO_TILE: none), and whether it takes up.
+var _wire_from := NO_TILE
+var _wire_take := false
+## Longest wire run one drag lays.
+@export var max_wire_run := 400
+
+
+## Phase 105b, like Terraria's: hold the Wrench's button and drag; the run shows (snapped
+## to a horizontal and a vertical leg) and is laid (left) or taken up (right) when you
+## let go. Actuators go on or off with a click.
+func _update_wiring() -> void:
+	var p := world.player
+	var item := p.use_item() if p and not p.stowed else null
+	var tool: StringName = item.wiring_tool if item else &""
+	if p == null or p.dead or p.input_blocked or p.mouse_stack != null or not tool in [&"wrench", &"actuator"]:
+		_wire_from = NO_TILE
+		if world.wiring:
+			world.wiring.preview.clear()
+		return
+	var t := world.world_to_tile(cursor())
+	var near := Vector2((t.x + 0.5) * TILE, (t.y + 0.5) * TILE).distance_to(p.chest()) <= reach()
+	if tool == &"actuator":
+		if near and Input.is_action_just_pressed("use_primary"):
+			wire_use(t, false)
+		elif near and Input.is_action_just_pressed("use_secondary"):
+			wire_use(t, true)
+		return
+	if _wire_from == NO_TILE:
+		if near and (Input.is_action_just_pressed("use_primary") or Input.is_action_just_pressed("use_secondary")):
+			_wire_from = t
+			_wire_take = not Input.is_action_pressed("use_primary")
+	elif Input.is_action_pressed("use_secondary" if _wire_take else "use_primary"):
+		world.wiring.preview = wire_path(_wire_from, t)
+		world.wiring.preview_take = _wire_take
+	else:
+		apply_wire(wire_path(_wire_from, t), _wire_take)
+		_wire_from = NO_TILE
+		world.wiring.preview.clear()
+
+
+## The tiles from `a` to `b` in two straight legs (the longer one first), like
+## Terraria's: at most max_wire_run.
+func wire_path(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var d := b - a
+	var corner := Vector2i(b.x, a.y) if absi(d.x) >= absi(d.y) else Vector2i(a.x, b.y)
+	for leg: Array in [[a, corner], [corner, b]]:
+		var from: Vector2i = leg[0]
+		var to: Vector2i = leg[1]
+		var step := (to - from).sign()
+		var at := from
+		while true:
+			if out.is_empty() or out[out.size() - 1] != at:
+				out.append(at)
+			if at == to or out.size() >= max_wire_run:
+				break
+			at += step
+	return out
+
+
+## Lays wire on every tile of `path` from your Wire (until it runs out), or takes it all
+## up. Returns how many tiles changed.
+func apply_wire(path: Array[Vector2i], take: bool) -> int:
+	var p := world.player
+	var inv := p.character.inventory
+	var w := world.wiring
+	var n := 0
+	for t in path:
+		if take:
+			if w.request_wire(t, false):
+				n += 1
+		elif not w.wire_at(t):
+			if not world.infinite_items and inv.count_of(&"wire") <= 0:
+				break
+			if w.request_wire(t, true):
+				if not world.infinite_items:
+					inv.remove(&"wire", 1)
+				n += 1
+	if take and n > 0:
+		var left := inv.add(&"wire", n)
+		if left > 0:
+			world.request_spawn_drop(&"wire", left, p.chest())
+	if n > 0:
+		EventBus.sound_requested.emit(&"wire_place", p.chest())
+	return n
 
 
 ## An item back to your inventory, or dropped where you are when it's full.

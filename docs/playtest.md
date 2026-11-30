@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 105b: wiring fixes (branch phase-105b-wiring-fixes)**
+- [ ] Water Test World: every Lever is easy to see (tall copper handle, red knob) and never hidden by a rock.
+- [ ] Wrench: press, drag, let go: the run shows first in two straight legs, then lays copper wire (thick now); right button drag takes it up.
+
 **Phase 105: wiring (branch phase-105-wiring)**
 - [ ] Water Test World: a Lever beside each rig; flip it and the glass plug goes dim and lets the water through; flip again and it's solid.
 - [ ] Hold the Wrench (`give wrench`, `give wire 50`): wire shows; left click and drag lays copper wire, right click takes it up (wire comes back).

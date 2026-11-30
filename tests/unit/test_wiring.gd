@@ -109,3 +109,26 @@ func test_water_test_plugs_have_levers() -> void:
 	var plug: Rect2i = gen.plug_rects()[0]
 	assert_eq(gen.wiring.get(plug.position, 0), Wiring.WIRE | Wiring.ACTUATOR)
 	assert_eq(gen.wiring.get(gen.levers[0], 0) & Wiring.WIRE, Wiring.WIRE)
+
+
+func test_a_wrench_drag_snaps_to_two_legs() -> void:
+	var iu := w.item_user
+	var path := iu.wire_path(Vector2i(0, 0), Vector2i(5, 2))
+	assert_eq(path[0], Vector2i(0, 0))
+	assert_eq(path[5], Vector2i(5, 0), "across first (the longer leg)")
+	assert_eq(path[path.size() - 1], Vector2i(5, 2), "then down")
+	assert_eq(path.size(), 8, "no tile twice")
+	var up := iu.wire_path(Vector2i(0, 0), Vector2i(1, -4))
+	assert_eq(up[4], Vector2i(0, -4), "up first when that's longer")
+
+
+func test_letting_go_lays_the_run_from_your_wire() -> void:
+	var p := w.player
+	var inv := p.character.inventory
+	inv.add(&"wire", 4)
+	var run := w.item_user.wire_path(spot, spot + Vector2i(9, 0))
+	var have := inv.count_of(&"wire")
+	assert_eq(w.item_user.apply_wire(run, false), have, "as far as the wire goes")
+	assert_eq(inv.count_of(&"wire"), 0)
+	assert_eq(w.item_user.apply_wire(run, true), have, "taken up")
+	assert_eq(inv.count_of(&"wire"), have, "and given back")

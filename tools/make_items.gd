@@ -1307,6 +1307,8 @@ func _objects() -> Array[ObjectDef]:
 		o.wire_trigger = true
 		o.toggles_to = v[2]
 		o.flips = false
+		o.detail = 2  # Phase 105b: bigger, clearer art
+		o.height_tiles = 1 if v[0] == &"button" else 2
 		out.append(o)
 	return out
 

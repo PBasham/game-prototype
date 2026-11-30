@@ -19,9 +19,14 @@ const TILE := World.TILE
 
 ## Most wire tiles one circuit follows (a guard against huge wire nets).
 @export var max_circuit := 20000
-## Wire color (copper) and how thick it's drawn (world pixels).
-@export var wire_color := Color(0.86, 0.52, 0.28, 0.95)
-@export var wire_px := 1.0
+## Wire color (copper), its darker edge, and how thick it's drawn (world pixels;
+## Phase 105b: 3, was 1).
+@export var wire_color := Color(0.93, 0.6, 0.32, 1.0)
+@export var wire_edge := Color(0.5, 0.26, 0.12, 1.0)
+@export var wire_px := 3.0
+## A Wrench drag's run before you let go: laid (copper, see-through) or taken up (red).
+var preview: Array[Vector2i] = []
+var preview_take := false
 @export var actuator_color := Color(0.95, 0.85, 0.6, 1.0)
 ## How an inactive block is drawn: its art at this see-through, darkened.
 @export var inactive_alpha := 0.4
@@ -245,11 +250,25 @@ func _draw() -> void:
 						continue
 					var b := c.wiring[i]
 					if b & WIRE:
-						var mid := p + Vector2(TILE * 0.5, TILE * 0.5)
-						draw_rect(Rect2(mid - Vector2(wire_px, wire_px) * 0.5, Vector2(wire_px, wire_px)), wire_color)
-						for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
-							if wire_at(t + d):
-								var half := Vector2(d) * TILE * 0.5
-								draw_line(mid, mid + half, wire_color, wire_px)
+						# Fainter over furniture (a Lever), so it still shows.
+						var k := 0.4 if c.objects[i] > 0 or (ly > 0 and c.objects[i - ChunkData.SIZE] > 0) else 1.0
+						_draw_wire(p, t, Color(wire_edge, wire_edge.a * k), wire_px + 1.0)
+						_draw_wire(p, t, Color(wire_color, wire_color.a * k), wire_px - 1.0)
 					if b & ACTUATOR:
-						draw_rect(Rect2(p + Vector2(TILE * 0.5 - 1.5, TILE * 0.5 - 1.5), Vector2(3, 3)), actuator_color, false, 1.0)
+						draw_rect(Rect2(p + Vector2(1.5, 1.5), Vector2(TILE - 3, TILE - 3)), actuator_color, false, 1.0)
+	for t in preview:
+		var p := Vector2(world.near_player_x(t.x * TILE), t.y * TILE)
+		var c := Color(1.0, 0.3, 0.25, 0.6) if preview_take else Color(wire_color, 0.55)
+		draw_rect(Rect2(p + Vector2(1, 1), Vector2(TILE - 2, TILE - 2)), c)
+
+
+## One wire tile: a square in the middle and a bar to each wired neighbor.
+func _draw_wire(p: Vector2, t: Vector2i, col: Color, px: float) -> void:
+	var mid := p + Vector2(TILE * 0.5, TILE * 0.5)
+	draw_rect(Rect2(mid - Vector2(px, px) * 0.5, Vector2(px, px)), col)
+	for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+		if wire_at(t + d):
+			var end := mid + Vector2(d) * TILE * 0.5
+			var r := Rect2(mid, Vector2.ZERO).expand(end).grow(px * 0.5)
+			draw_rect(r, col)
+

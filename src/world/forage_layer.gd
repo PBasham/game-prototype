@@ -220,6 +220,9 @@ func _seed(wc: Vector2i, spots: PackedInt32Array, floors: PackedInt32Array) -> v
 
 
 func _seed_one(ground: Vector2i, place: int) -> void:
+	var above := ground + Vector2i.UP
+	if world.data.get_object(above.x, above.y) != WorldData.AIR:
+		return  # Phase 105b: not on furniture (a Lever made with the world)
 	var d := _pick(place, _hash(ground, 23))
 	if d:
 		_add(ground, d, false)

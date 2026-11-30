@@ -25,6 +25,7 @@ var _rng := RandomNumberGenerator.new()
 var wiring: Dictionary[Vector2i, int] = {}
 var levers: Array[Vector2i] = []
 var lever_id := -1
+var filler_id := -1
 
 
 func _init(tiles: TileTypes, walls: TileTypes, world_width: int, world_height: int, world_seed: int) -> void:
@@ -95,6 +96,8 @@ func generate_chunk(chunk: ChunkData) -> void:
 				chunk.wiring[i] = bits
 			if lever_id > 0 and Vector2i(x, y) in levers:
 				chunk.objects[i] = lever_id
+			elif filler_id > 0 and Vector2i(x, y + 1) in levers:
+				chunk.objects[i] = filler_id  # the Lever is 2 tall
 			if op == &"fresh" or op == &"salt":
 				if chunk.water.is_empty():
 					chunk.water.resize(ChunkData.AREA)
@@ -155,7 +158,7 @@ func _wire_plug(r: Rect2i) -> void:
 	for dx in range(1, 200):
 		for x: int in [r.end.x + dx, r.position.x - 1 - dx]:
 			if lx < 0 and _op_at(x, ground, shapes) == &"" and _op_at(x, ground - 1, shapes) == &"" \
-					and not Vector2i(x, ground - 1) in levers:
+					and _op_at(x, ground - 2, shapes) == &"" and not Vector2i(x, ground - 1) in levers:
 				lx = x
 		if lx >= 0:
 			break

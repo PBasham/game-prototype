@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 105b, wiring fixes
+
+- **Patrick:** a test world Lever was hidden behind a rock; Levers too tiny to tell
+  they're usable. Wire should be much thicker; placing it should be a drag that only
+  lays wire when you let go, snapped to right angles, like Terraria.
+- **Decided:** rocks and sticks never spawn on furniture; Lever art 1 x 2 tiles at 2x
+  detail (copper handle, red knob), Button a big red button; wire 3 px with a dark edge;
+  Wrench drags preview two straight legs (longer first) and apply on release.
+
 ## 2026-11-29: Phase 105, wiring
 
 - **Patrick:** wants electrical components and automation later; for now Terraria-style

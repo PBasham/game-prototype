@@ -602,6 +602,16 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 105b: wiring fixes
+
+| Change | Where |
+| --- | --- |
+| Drag, preview, let go | `ItemUser._update_wiring`, `wire_path`, `apply_wire`; `Wiring.preview` |
+| Thicker wire | `Wiring._draw_wire`, `wire_px` 3, `wire_edge` |
+| Lever art 1x2, Button | `tools/make_wiring_art_105.py` (`lever_hd`, `button_hd`), objects `detail` 2 |
+| No rocks on furniture | `ForageLayer._seed_one` |
+| Test world levers 2 tall | `WaterTestGenerator.filler_id`, `_wire_plug` |
+
 ## Phase 105: wiring
 
 | Change | Where |

@@ -94,6 +94,46 @@ def button():
     return im
 
 
+def lever_hd(on):
+    """Phase 105b: 1 tile wide, 2 tall, at 2x detail (16 x 32): a stone base plate, a
+    long copper handle with a red knob, thrown left (off) or right (on)."""
+    im = Image.new("RGBA", (16, 32))
+    px = im.load()
+    for y in range(24, 32):
+        for x in range(1, 15):
+            edge = y in (24, 31) or x in (1, 14)
+            px[x, y] = STONE_D if edge else STONE
+    for x in range(4, 12):
+        px[x, 26] = (160, 156, 150, 255)
+    put(px, [(7, 27), (8, 27), (7, 28), (8, 28)], IRON_D, 32)  # pivot
+    # The handle: from the pivot up and out, 2 pixels thick.
+    for i in range(40):
+        t = i / 39.0
+        x = round(7.5 + (5.5 if on else -5.5) * t)
+        y = round(27 - 20 * t)
+        put(px, [(x - 1, y), (x, y), (x + 1, y)], COPPER_D, 32)
+        put(px, [(x, y)], COPPER_L if i % 8 == 0 else COPPER, 32)
+    kx = 13 if on else 2
+    for dy in range(-2, 2):
+        for dx in range(-2, 2):
+            put(px, [(kx + dx, 6 + dy)], RED if (dx, dy) != (-1, -1) else (250, 140, 120, 255), 32)
+    return im
+
+
+def button_hd():
+    """Phase 105b: 16 x 16 (2x detail): a stone plate with a big red button."""
+    im = Image.new("RGBA", (16, 16))
+    px = im.load()
+    for y in range(9, 16):
+        for x in range(1, 15):
+            px[x, y] = STONE_D if y in (9, 15) or x in (1, 14) else STONE
+    for y in range(4, 10):
+        for x in range(4, 12):
+            px[x, y] = (150, 36, 30, 255) if y == 9 or x in (4, 11) else RED
+    put(px, [(5, 5), (6, 5), (5, 6)], (250, 140, 120, 255), 16)
+    return im
+
+
 def icon_of(tile8):
     im = Image.new("RGBA", (16, 16))
     im.paste(tile8.resize((16, 16), Image.NEAREST), (0, 0))
@@ -105,9 +145,11 @@ if __name__ == "__main__":
         img = fn()
         save(img, f"{ICONS}/{name}.png")
         save(img, f"{HELD}/{name}.png")
-    save(lever(False), f"{OBJ}/lever.png")
-    save(lever(True), f"{OBJ}/lever_on.png")
-    save(button(), f"{OBJ}/button.png")
-    for name, img in (("lever", lever(False)), ("button", button())):
-        save(icon_of(img), f"{ICONS}/{name}.png")
-        save(icon_of(img), f"{HELD}/{name}.png")
+    save(lever_hd(False), f"{OBJ}/lever.png")
+    save(lever_hd(True), f"{OBJ}/lever_on.png")
+    save(button_hd(), f"{OBJ}/button.png")
+    lever_icon = Image.new("RGBA", (16, 16))
+    lever_icon.paste(lever_hd(False).resize((8, 16), Image.NEAREST), (4, 0))
+    for name, img in (("lever", lever_icon), ("button", button_hd())):
+        save(img, f"{ICONS}/{name}.png")
+        save(img, f"{HELD}/{name}.png")

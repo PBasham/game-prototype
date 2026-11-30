@@ -8,6 +8,7 @@ script = ExtResource("2_t6yyn")
 frames = ExtResource("1_2yb3k")
 style = 2
 floor_or_wall = true
+detail = 2
 wire_trigger = true
 flips = false
 health = 1.0

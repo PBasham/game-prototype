@@ -185,6 +185,7 @@ func _ready() -> void:
 	data.generator = generator.generate_chunk
 	if generator is WaterTestGenerator:
 		(generator as WaterTestGenerator).lever_id = objects.index_of(&"lever")
+		(generator as WaterTestGenerator).filler_id = objects.index_of(&"filler")
 		var tags := WaterTestLabels.new()
 		tags.name = "WaterTestLabels"
 		tags.world = self
