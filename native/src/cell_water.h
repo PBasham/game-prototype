@@ -18,6 +18,12 @@
 // also the spot on top of a surface cell: then water rises up shafts and the far side of
 // a U-tube to the body's top (Starbound). Off (default): pressure never starts a new
 // layer, so water only gets higher where it pours in from above (Terraria-like).
+//
+// Phase 108, a whole world (dev toggle): the grid is a window that follows the player
+// (`shift` moves it by whole 32-cell steps), filled a world chunk at a time (`put_tiles`)
+// and saved back (`get_rect`/`set_rect`) as it leaves. Cells of the sea (source) refill
+// with salt whenever they're empty next to water, so the sea stays full (endless). The
+// chunks of a body too big for pressure are skipped for `big_hold` passes, not re-scanned.
 #pragma once
 
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -50,6 +56,15 @@ public:
 	// Cells moved by pressure in the last step; cells in the bodies it looked at.
 	int pressure_moved() const { return last_pmoved; }
 	int pressure_scanned() const { return last_pscanned; }
+	// Tiles to cells: one byte a tile, 0 air, 255 solid, otherwise bits 0-4 the water's
+	// cells (0 to 16, filled from the bottom), bit 5 salt, bit 6 the sea (keeps full).
+	void put_tiles(int tx, int ty, int tw, int th, const PackedByteArray &kinds);
+	// A rectangle of cells (which 0) or sea flags (which 1), row by row.
+	PackedByteArray get_rect(int x, int y, int rw, int rh, int which) const;
+	void set_rect(int x, int y, int rw, int rh, const PackedByteArray &data, int which);
+	// Moves the contents by (dx, dy) cells, multiples of 32; what comes in is solid.
+	void shift(int dx, int dy);
+	void set_big_hold(int passes) { big_hold = passes; }
 
 protected:
 	static void _bind_methods();
@@ -84,6 +99,11 @@ private:
 	std::vector<uint32_t> seen;  // pressure pass number a cell was last grouped in
 	uint32_t pass = 0;
 	bool too_big = false;  // the last body hit pmax: it gets no pressure
+	int big_hold = 120;
+	std::vector<uint32_t> big_chunk;  // pass until which a chunk counts as part of a too-big body
+	std::vector<uint8_t> source;  // 1: a sea cell (refills with salt)
+	std::vector<int> visited;
+	int refill();
 	std::vector<int> stack;
 	std::vector<int> tops;
 	std::vector<int> opens;

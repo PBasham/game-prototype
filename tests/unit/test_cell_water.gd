@@ -106,6 +106,51 @@ func test_pressure_drains_a_tank_through_a_hole() -> void:
 	assert_lt(steps[1], steps[0])
 
 
+func test_tiles_rects_and_shift() -> void:
+	if sim == null:
+		return
+	sim.call("setup", Vector2i(256, 128))
+	# One tile of each: solid, 8 cells of salt, a full sea tile, air.
+	sim.call("put_tiles", 0, 0, 4, 1, PackedByteArray([255, 8 | 32, 16 | 32 | 64, 0]))
+	var cells: PackedByteArray = sim.call("get_rect", 0, 0, 16, 4, 0)
+	assert_eq(cells[0], 255, "solid")
+	assert_eq(cells[4], 0, "half a tile of water: top rows empty")
+	assert_eq(cells[3 * 16 + 4], 2, "bottom rows salt")
+	assert_eq(cells[8], 2, "the sea tile is full")
+	var sea: PackedByteArray = sim.call("get_rect", 0, 0, 16, 4, 1)
+	assert_eq(sea[8], 1, "and marked as sea")
+	sim.call("shift", -32, 0)  # the window moves left: contents move right
+	assert_eq(int(sim.call("get_cell", 32, 0)), 255, "moved with the shift")
+	assert_eq(int(sim.call("get_cell", 0, 0)), 255, "new area is solid")
+
+
+func test_the_sea_refills() -> void:
+	if sim == null:
+		return
+	sim.call("setup", Vector2i(32, 64))
+	var kinds := PackedByteArray()
+	for ty in 16:
+		for tx in 8:
+			kinds.append(255 if ty >= 14 or tx == 0 or tx == 7 else (16 | 32 | 64 if ty < 8 else 0))
+	# Sea above, a dry room below it with a wall between.
+	for tx in range(1, 7):
+		kinds[8 * 8 + tx] = 255
+	sim.call("put_tiles", 0, 0, 8, 16, kinds)
+	var before: int = sim.call("water_count")
+	sim.call("set_cell", 12, 35, 0)  # a hole in the wall
+	sim.call("set_cell", 13, 35, 0)
+	sim.call("set_cell", 12, 34, 0)
+	sim.call("set_cell", 13, 34, 0)
+	sim.call("set_cell", 12, 33, 0)
+	sim.call("set_cell", 13, 33, 0)
+	sim.call("set_cell", 12, 32, 0)
+	sim.call("set_cell", 13, 32, 0)
+	for i in 400:
+		sim.call("step")
+	assert_gt(int(sim.call("water_count")), before + 200, "the room filled from the sea")
+	assert_eq(int(sim.call("get_cell", 10, 0)), 2, "and the sea is still full to the top")
+
+
 func test_salt_sinks_under_fresh() -> void:
 	if sim == null:
 		return

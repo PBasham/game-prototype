@@ -20,6 +20,11 @@ void CellWater::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure_pressure", "rate", "every", "climb", "max_body"), &CellWater::configure_pressure);
 	ClassDB::bind_method(D_METHOD("pressure_moved"), &CellWater::pressure_moved);
 	ClassDB::bind_method(D_METHOD("pressure_scanned"), &CellWater::pressure_scanned);
+	ClassDB::bind_method(D_METHOD("put_tiles", "tx", "ty", "tw", "th", "kinds"), &CellWater::put_tiles);
+	ClassDB::bind_method(D_METHOD("get_rect", "x", "y", "w", "h", "which"), &CellWater::get_rect);
+	ClassDB::bind_method(D_METHOD("set_rect", "x", "y", "w", "h", "data", "which"), &CellWater::set_rect);
+	ClassDB::bind_method(D_METHOD("shift", "dx", "dy"), &CellWater::shift);
+	ClassDB::bind_method(D_METHOD("set_big_hold", "passes"), &CellWater::set_big_hold);
 }
 
 void CellWater::setup(const Vector2i &size) {
@@ -30,6 +35,8 @@ void CellWater::setup(const Vector2i &size) {
 	cells.assign(size_t(w) * h, 0);
 	stamp.assign(size_t(w) * h, 0);
 	seen.assign(size_t(w) * h, 0);
+	big_chunk.assign(size_t(cw) * chh, 0);
+	source.assign(size_t(w) * h, 0);
 	cur.assign(size_t(cw) * chh, Rect());
 	next.assign(size_t(cw) * chh, Rect());
 	pdirty.assign(size_t(cw) * chh, Rect());
@@ -160,6 +167,7 @@ int CellWater::step() {
 			}
 		}
 	}
+	moved += refill();
 	last_pmoved = 0;
 	last_pscanned = 0;
 	if (prate > 0 && tick % uint32_t(pevery) == 0) moved += pressure();
@@ -173,14 +181,14 @@ void CellWater::body(int start) {
 	tops.clear();
 	opens.clear();
 	stack.clear();
+	visited.clear();
 	too_big = false;
 	stack.push_back(start);
 	seen[size_t(start)] = pass;
-	int count = 0;
 	while (!stack.empty()) {
 		int i = stack.back();
 		stack.pop_back();
-		count++;
+		visited.push_back(i);
 		int x = i % w, y = i / w;
 		const int nx[4] = { x - 1, x + 1, x, x };
 		const int ny[4] = { y, y, y + 1, y - 1 };
@@ -190,10 +198,6 @@ void CellWater::body(int start) {
 			uint8_t c = cells[size_t(j)];
 			if (c == 1 || c == 2) {
 				if (seen[size_t(j)] != pass) {
-					if (count + int(stack.size()) >= pmax) {
-						too_big = true;
-						continue;
-					}
 					seen[size_t(j)] = pass;
 					stack.push_back(j);
 				}
@@ -219,21 +223,29 @@ void CellWater::body(int start) {
 				opens.push_back(j);
 			}
 		}
+		if (int(visited.size()) > pmax) {
+			// Too big: no pressure, and the chunks it reached are left alone for
+			// `big_hold` passes (re-scanning an ocean every pass is what costs).
+			too_big = true;
+			for (int v : visited) big_chunk[size_t((v / w) / CH) * cw + (v % w) / CH] = pass + uint32_t(big_hold);
+			break;
+		}
 	}
-	last_pscanned += count;
+	last_pscanned += int(visited.size());
 }
 
 int CellWater::pressure() {
 	pass++;
 	if (pass == 0) {
 		std::fill(seen.begin(), seen.end(), 0u);
+		std::fill(big_chunk.begin(), big_chunk.end(), 0u);
 		pass = 1;
 	}
 	int moved = 0;
 	for (int ci = 0; ci < cw * chh; ci++) {
 		Rect r = pdirty[size_t(ci)];
 		pdirty[size_t(ci)].clear();
-		if (!r.any()) continue;
+		if (!r.any() || big_chunk[size_t(ci)] > pass) continue;
 		for (int y = r.y0; y <= r.y1; y++) {
 			for (int x = r.x0; x <= r.x1; x++) {
 				int i = y * w + x;
@@ -263,6 +275,141 @@ int CellWater::pressure() {
 	}
 	last_pmoved = moved;
 	return moved;
+}
+
+// The sea keeps full: an empty sea cell next to water (or at the window's edge) fills
+// with salt. Only cells near what moved this step are looked at.
+int CellWater::refill() {
+	int n = 0;
+	for (int ci = 0; ci < cw * chh; ci++) {
+		Rect r = next[size_t(ci)];
+		if (!r.any()) continue;
+		for (int y = r.y0; y <= r.y1; y++) {
+			for (int x = r.x0; x <= r.x1; x++) {
+				size_t i = size_t(y) * w + x;
+				if (cells[i] != 0 || !source[i]) continue;
+				bool wet = false;
+				const int nx[4] = { x - 1, x + 1, x, x };
+				const int ny[4] = { y, y, y + 1, y - 1 };
+				for (int k = 0; k < 4 && !wet; k++) {
+					if (!inside(nx[k], ny[k])) { wet = k < 2; continue; }
+					uint8_t c = cells[size_t(ny[k]) * w + nx[k]];
+					wet = c == 1 || c == 2;
+				}
+				if (!wet) continue;
+				cells[i] = 2;
+				stamp[i] = uint16_t(tick);
+				mark(x, y);
+				n++;
+			}
+		}
+	}
+	return n;
+}
+
+void CellWater::put_tiles(int tx, int ty, int tw, int th, const PackedByteArray &kinds) {
+	if (kinds.size() < int64_t(tw) * th) return;
+	const uint8_t *k = kinds.ptr();
+	for (int j = 0; j < th; j++) {
+		for (int i = 0; i < tw; i++) {
+			uint8_t v = k[size_t(j) * tw + i];
+			int x0 = (tx + i) * 4, y0 = (ty + j) * 4;
+			int water = 0;
+			uint8_t kind = 0;
+			bool sea = false;
+			if (v == 255) {
+				kind = 255;
+			} else if (v != 0) {
+				water = std::min(int(v & 31), 16);
+				kind = (v & 32) ? 2 : 1;
+				sea = (v & 64) != 0;
+			}
+			int rows = (water + 3) / 4;
+			for (int cy = 0; cy < 4; cy++) {
+				for (int cx = 0; cx < 4; cx++) {
+					int x = x0 + cx, y = y0 + cy;
+					if (!inside(x, y)) continue;
+					size_t idx = size_t(y) * w + x;
+					uint8_t c = kind == 255 ? 255 : (cy >= 4 - rows ? kind : 0);
+					cells[idx] = c;
+					source[idx] = sea ? 1 : 0;
+					mark(x, y);
+				}
+			}
+		}
+	}
+}
+
+PackedByteArray CellWater::get_rect(int x, int y, int rw, int rh, int which) const {
+	PackedByteArray out;
+	out.resize(int64_t(rw) * rh);
+	uint8_t *o = out.ptrw();
+	const std::vector<uint8_t> &src = which == 1 ? source : cells;
+	for (int j = 0; j < rh; j++) {
+		for (int i = 0; i < rw; i++) {
+			int px = x + i, py = y + j;
+			o[size_t(j) * rw + i] = inside(px, py) ? src[size_t(py) * w + px] : (which == 1 ? 0 : 255);
+		}
+	}
+	return out;
+}
+
+void CellWater::set_rect(int x, int y, int rw, int rh, const PackedByteArray &data, int which) {
+	if (data.size() < int64_t(rw) * rh) return;
+	const uint8_t *d = data.ptr();
+	std::vector<uint8_t> &dst = which == 1 ? source : cells;
+	for (int j = 0; j < rh; j++) {
+		for (int i = 0; i < rw; i++) {
+			int px = x + i, py = y + j;
+			if (!inside(px, py)) continue;
+			dst[size_t(py) * w + px] = d[size_t(j) * rw + i];
+			if (which == 0) mark(px, py);
+		}
+	}
+}
+
+template <typename T>
+static void shift_grid(std::vector<T> &g, int w, int h, int dx, int dy, T fill) {
+	std::vector<T> out(g.size(), fill);
+	for (int y = 0; y < h; y++) {
+		int sy = y + dy;
+		if (sy < 0 || sy >= h) continue;
+		for (int x = 0; x < w; x++) {
+			int sx = x + dx;
+			if (sx < 0 || sx >= w) continue;
+			out[size_t(y) * w + x] = g[size_t(sy) * w + sx];
+		}
+	}
+	g.swap(out);
+}
+
+// New content at (x, y) is what was at (x + dx, y + dy): moving the window right by dx.
+void CellWater::shift(int dx, int dy) {
+	shift_grid<uint8_t>(cells, w, h, dx, dy, 255);
+	shift_grid<uint8_t>(source, w, h, dx, dy, 0);
+	shift_grid<uint16_t>(stamp, w, h, dx, dy, 0);
+	std::fill(seen.begin(), seen.end(), 0u);
+	std::fill(big_chunk.begin(), big_chunk.end(), 0u);
+	pass = 0;
+	int cdx = dx / CH, cdy = dy / CH;
+	auto move_rects = [&](std::vector<Rect> &rs) {
+		std::vector<Rect> out(rs.size());
+		for (int cy = 0; cy < chh; cy++) {
+			for (int cx = 0; cx < cw; cx++) {
+				int sx = cx + cdx, sy = cy + cdy;
+				if (sx < 0 || sy < 0 || sx >= cw || sy >= chh) continue;
+				Rect r = rs[size_t(sy) * cw + sx];
+				if (r.any()) {
+					r.x0 -= dx; r.x1 -= dx; r.y0 -= dy; r.y1 -= dy;
+				}
+				out[size_t(cy) * cw + cx] = r;
+			}
+		}
+		rs.swap(out);
+	};
+	move_rects(next);
+	move_rects(pdirty);
+	for (Rect &r : cur) r.clear();
 }
 
 PackedByteArray CellWater::bytes() const {

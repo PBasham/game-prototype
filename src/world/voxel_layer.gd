@@ -153,6 +153,9 @@ var _regions: Dictionary[Vector2i, Array] = {}  # region -> [Image, ImageTexture
 var _width_cells := 0
 ## Chunks whose generated water is already in `tiles` (saved, so it isn't added twice).
 var _imported: Dictionary[Vector2i, bool] = {}
+## Phase 108 (dev): the pixel water running on this world (CellWaterWorld), or null. While
+## set, the tile water is frozen and hidden and liquid_at asks the pixels.
+var pixel_world: Node = null
 ## Imported chunks whose cells changed since (saved; never dropped).
 var _dirty: Dictionary[Vector2i, bool] = {}
 ## Pristine chunks dropped while far away, put back when the player comes near.
@@ -338,6 +341,8 @@ func solid_at(p: Vector2) -> bool:
 
 ## True when water is at this world point (where its tile's water is drawn).
 func liquid_at(p: Vector2) -> bool:
+	if pixel_world:
+		return pixel_world.liquid_at(p)
 	var c := Vector2i(floori(p.x / CELL_PX), floori(p.y / CELL_PX))
 	var t := _tile_of(c)
 	var v: int = water.get(t, 0)
@@ -628,6 +633,25 @@ func _wake_water(t: Vector2i) -> void:
 		_wactive[t] = 0  # an emptied sea tile too: it fills back up
 
 
+## Phase 108: turns the pixel water on (a CellWaterWorld) or off (null). The tile water
+## stops and hides meanwhile, unchanged.
+func set_pixel_world(node: Node) -> void:
+	pixel_world = node
+	water_view.visible = node == null
+	water_fx.visible = node == null
+
+
+## True once a chunk's water is all in `water`: imported, or never had generated water
+## (and wasn't dropped for being far).
+func water_ready(c: Vector2i) -> bool:
+	if _imported.has(c):
+		return true
+	if _unloaded.has(c):
+		return false
+	var chunk := world.data.peek_chunk(c)
+	return chunk != null and chunk.water.is_empty()
+
+
 ## True for a tile of the sea itself (where the generator put sea water): it stays full.
 func is_sea_source(t: Vector2i) -> bool:
 	if not ocean_endless:
@@ -640,7 +664,7 @@ func is_sea_source(t: Vector2i) -> bool:
 
 ## One water step over the active tiles, bottom up (a pass may take several steps).
 func water_step() -> void:
-	if _wactive.is_empty():
+	if _wactive.is_empty() or pixel_world:
 		return
 	if native_on() and _water_native:
 		_native_water_step()

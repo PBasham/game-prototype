@@ -2,6 +2,30 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-29: Phase 108, pixel water on real worlds (dev toggle)
+
+- **Patrick:** "do it" on the brief: console toggle, window following the player, the
+  endless sea, pressure remembering too-big bodies, swimming reads pixels, the rest of
+  the water features left out for now, never saved.
+- **Built:** `CellWaterWorld`, console `cellwater world` / `cellwater world off`. A window
+  of 10 x 8 world chunks (320 x 256 tiles; the tile water is only loaded within 144 tiles
+  of the player, so a wider window waits at its edges) follows the player in whole
+  chunks: chunks leaving are kept in memory, chunks coming in are made from the world
+  (solid blocks and sand as solid, the tile water, the sea) or from what was kept.
+  Chunks the world hasn't made yet are solid until it does. The tile water is frozen and
+  hidden meanwhile (`VoxelLayer.pixel_world`) and never changed, so it's all back as it
+  was when you turn it off or reload.
+- **Sea:** cells of generator sea tiles refill with salt when empty next to water, so a
+  breach floods the cave without lowering the sea.
+- **Pressure fix:** a too-big body now marks the chunks it reached as skipped for
+  `big_hold` passes (was: re-scanned the ocean, cut off at 200,000 cells, every pass).
+  Ocean benchmark, disturbed: about 2.5 to 3 ms a step on average (was about 5).
+- **Seen, left as is:** a stream pouring out of a wide body through a narrow gap is
+  striped (the gap lets in a row a step, pixels fall 2 a step). Patrick liked the flow
+  in the test world, so not changed without asking.
+- **Not in this phase:** saving, buckets and bottles, the siphon, rain, fish, splashes,
+  ripples, light under water, sand falling into pixel water, multiplayer.
+
 ## 2026-11-29: Phase 107c, can pixel water carry an ocean? (benchmark)
 
 - **Patrick:** testing `cellwater` on a real ocean didn't work (the box takes the tile

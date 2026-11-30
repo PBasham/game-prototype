@@ -358,6 +358,16 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 108: pixel water on real worlds (branch phase-108-pixel-water-world, dev only)**
+- [ ] A fresh world, at the ocean: console `cellwater world`. A short hitch, then the sea
+      is pixels. F3 "cell water" starts with WORLD.
+- [ ] Dig a channel from the beach into the sea, breach a cave under the sea floor, bomb
+      the sea floor: the water pours in and the sea stays full. Watch F3 step ms and FPS.
+- [ ] Swim: you float and lose breath in the pixel water like before.
+- [ ] Fly far left or right and back: the water you changed is still as you left it.
+- [ ] `cellwater world off` (or reload the world): the tile water is back, unchanged.
+- [ ] Known: buckets, bottles, siphon, rain, fish and splashes don't see the pixels yet.
+
 **Phase 107b: pressure for the pixel water (branch phase-107b-cell-water-pressure, dev only)**
 - [ ] Water Test World, `cellwater` by the lake over caves, pull the lever: the caves
       fill much faster than before, and settle flat.

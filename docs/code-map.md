@@ -608,6 +608,7 @@ saves still load.
 | --- | --- |
 | Simulation (C++) | `native/src/cell_water.{h,cpp}` (`CellWater`: `setup`, `set_cell`, `fill_rect`, `configure(fall, disperse, look)`, `step`, `bytes`, `dirty_chunks`, `wake_all`; registered in `register_types.cpp`) |
 | In the world | `src/world/cell_water_lab.gd` (`CellWaterLab`: converts a box of tile water, follows `block_changed`, steps, draws; exports `fall`, `disperse`, `look`, `steps_per_second`), `src/world/cell_water.gdshader` |
+| Pixel water on a world (108) | `src/world/cell_water_world.gd` (`CellWaterWorld`: `start`, `_follow`, `_convert`, `_store`, `_pending`, `liquid_at`, `debug_diff`; exports `window_chunks`, `recenter_chunks`, `converts_per_frame`, `big_hold`, the water ones); `VoxelLayer.pixel_world`, `set_pixel_world`, `water_ready`, `liquid_at` and `water_step` check it; C++ `put_tiles`, `get_rect`, `set_rect`, `shift`, `refill`, `source`, `big_chunk`, `set_big_hold`; console `cellwater world [off]`, `cellwater diff`; `tests/unit/test_cell_water_world.gd` |
 | Ocean benchmark (107c) | `tools/cell_water_bench.gd` (`--tiles=800x220`, `--rate`, `--pmax`, `--steps`); C++ `too_big` (bodies past `pmax` get no pressure) |
 | Pressure (107b) | C++ `configure_pressure(rate, every, climb, max_body)`, `pressure`, `body`, `pdirty`, `pressure_moved/scanned`; lab exports `pressure_rate`, `pressure_every`, `climb`, `pressure_max_body`, `set_pressure` |
 | Console | `cellwater [w h]`, `cellwater off`, `cellwater climb on/off`, `cellwater pressure N` (`dev_console.gd`) |

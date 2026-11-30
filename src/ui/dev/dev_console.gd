@@ -684,18 +684,44 @@ func _register() -> void:
 					if world.request_set_block(Vector2i(x, y), WorldData.AIR):
 						n += 1
 		_print("Opened %d plug tiles." % n))
-	_add("cellwater", "cellwater [w h] | off | climb on|off | pressure N", "Phase 107 prototype: Noita-style pixel water in a box around you (default 120 x 80 tiles); its tile water turns into cells. climb: pressure raises water to its top; pressure N: cells per pass (0 = none). F3 shows its cost.", func(a: PackedStringArray) -> void:
+	_add("cellwater", "cellwater [w h] | off | world [off] | climb on|off | pressure N | diff", "Phase 107 prototype: Noita-style pixel water in a box around you (default 120 x 80 tiles); its tile water turns into cells. world: pixel water on the whole world around you instead (Phase 108, not saved). diff: which window chunks changed since the last diff (debugging). climb: pressure raises water to its top; pressure N: cells per pass (0 = none). F3 shows its cost.", func(a: PackedStringArray) -> void:
 		var old := world.get_node_or_null(^"CellWaterLab")
-		if a.size() >= 2 and (a[0] == "climb" or a[0] == "pressure"):
-			if old == null:
-				_print("Start it first: cellwater")
+		var on_world := world.get_node_or_null(^"CellWaterWorld")
+		if a.size() >= 1 and a[0] == "diff" and on_world:
+			_print(on_world.debug_diff())
+			return
+		if a.size() >= 1 and a[0] == "world":
+			if on_world:
+				on_world.queue_free()
+				world.voxels.set_pixel_world(null)
+			if a.size() >= 2 and a[1] == "off":
+				_print("Pixel water off: the tile water is back as it was.")
 				return
-			var lab_now := old as CellWaterLab
+			if old:
+				old.queue_free()
+			if not ClassDB.class_exists(&"CellWater"):
+				_print("Needs the native library.")
+				return
+			var pw := CellWaterWorld.new()
+			pw.name = "CellWaterWorld"
+			world.add_child(pw)
+			pw.start(world)
+			_print("Pixel water on for this world (not saved; cellwater world off to stop).")
+			return
+		if a.size() >= 2 and (a[0] == "climb" or a[0] == "pressure"):
+			var target: Node = on_world if on_world else old
+			if target == null:
+				_print("Start it first: cellwater or cellwater world")
+				return
+			var lab_now: Variant = target
 			if a[0] == "climb":
 				lab_now.set_pressure(lab_now.pressure_rate, a[1] == "on")
 			else:
 				lab_now.set_pressure(int(a[1]), lab_now.climb)
 			_print("Pressure %d a pass, climb %s." % [lab_now.pressure_rate, "on" if lab_now.climb else "off"])
+			return
+		if on_world:
+			_print("Pixel water is on for the world: cellwater world off first.")
 			return
 		if old:
 			old.queue_free()
