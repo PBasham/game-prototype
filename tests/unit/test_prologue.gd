@@ -73,3 +73,11 @@ func test_normal_worlds_are_never_locked() -> void:
 	await wait_physics_frames(3)
 	assert_null(other.prologue)
 	assert_false(other.locked(other.generator.spawn_tile()))
+
+
+func test_the_test_character_has_no_dev_kit() -> void:
+	var c := Prologue.test_character()
+	assert_true(c.temporary)
+	for e: Array in CharacterData.DEV_KIT:
+		if not e[0] in [&"copper_dagger"]:
+			assert_eq(c.inventory.count_of(e[0]), 0, "no dev kit item %s" % e[0])

@@ -358,6 +358,12 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 114b: prologue F6 and kit (branch phase-114b-prologue-reload)**
+- [ ] Main menu, Dev, Prologue: you have a new character's things (Copper Dagger, the
+      gathering spells), not the dev hotbar.
+- [ ] With the prologue running, change something in prologue.tscn in the editor, save,
+      press F6 in the game: the change shows, and you're where you stood.
+
 **Phase 114: the prologue scene (branch phase-114-prologue-editor)**
 - [ ] Main menu, Dev, Prologue (or console `prologue`): you wake in a ravine by a pond,
       a cliff on the left; the camp to the right (crates, barrel, campfire, table, chair,

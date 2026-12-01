@@ -655,6 +655,9 @@ func _water_test_perks() -> void:
 ## regenerates every chunk the player hasn't edited. For tuning generation while playing:
 ## edit the .tres in the editor, save it, press F6 in the running game.
 func regenerate() -> void:
+	if prologue:
+		prologue.reload()  # Phase 114b: the prologue rebuilds from its saved scene
+		return
 	var size := info.dimensions()
 	lights.wait()
 	renderer.clear()

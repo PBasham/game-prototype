@@ -31,7 +31,8 @@ var ok := false
 
 static func load_scene(path: String = SCENE) -> PrologueMap:
 	var m := PrologueMap.new()
-	var packed := load(path) as PackedScene
+	# Always from disk (F6 rebuilds the prologue from the scene just saved in the editor).
+	var packed := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if packed == null:
 		push_error("PrologueMap: can't load %s" % path)
 		return m
