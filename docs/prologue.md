@@ -36,7 +36,9 @@ characters (skip option) and adds the ruined portal at every world's spawn.
    `godot --path . -- --world=prologue`. You play a fresh character with a new
    character's kit (the gathering spells and the Copper Dagger until Phase 116), not the
    dev kit.
-7. **Editing while playing (Phase 114b):** keep the game running in the prologue. Save the
+7. **Editing while playing (Phase 114b):** run the project (F5 in the editor, not F6:
+   the editor's F6 runs the raw scene on its own, flat icons and no game), go to Dev,
+   Prologue, and keep the game running there. Save the
    scene in the editor, switch to the game and press **F6**: the prologue rebuilds from
    the saved scene in a second or two, and you're back where you stood (with your items).
 

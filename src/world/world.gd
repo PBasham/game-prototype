@@ -552,8 +552,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pause_menu.toggle()
 		get_viewport().set_input_as_handled()
 	elif OS.is_debug_build() and _key_pressed(event, KEY_F6):
+		get_viewport().set_input_as_handled()  # first: in the prologue, F6 leaves this scene
 		regenerate()
-		get_viewport().set_input_as_handled()
 	elif OS.is_debug_build() and _key_pressed(event, KEY_F7):
 		HeldItemLook.reload_types()  # after editing data/item_types/*.tres
 		EventBus.debug_message.emit("Item types reloaded")

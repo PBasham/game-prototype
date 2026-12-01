@@ -7,9 +7,6 @@ extends WorldGenerator
 const ORIGIN := Vector2i(100, 100)
 
 var map: PrologueMap
-var _blocks: TileTypes
-var _walls: TileTypes
-var _objects: TileTypes
 ## Block, wall and decor indices by world tile (worked out once, read on worker threads).
 var _bi: Dictionary[Vector2i, int] = {}
 var _wi: Dictionary[Vector2i, int] = {}
