@@ -49,6 +49,15 @@ func surface_at(x: int) -> int:
 	return _top.get(posmod(x, width), ORIGIN.y + map.bounds.position.y)
 
 
+## Phase 115b: sunlight's ground line is one row for the whole map (the map's GroundLine
+## marker, else where you wake up), not each column's top block: air under an overhang or
+## in a hole in a cliff is open sky when its back wall is gone.
+func light_floor_at(_x: int) -> int:
+	if map.ground_line >= 0:
+		return map.ground_line + ORIGIN.y
+	return spawn_tile().y
+
+
 func tree_at(x: int) -> int:
 	return 0 if _trees.has(posmod(x, width)) else -1
 

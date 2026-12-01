@@ -24,6 +24,10 @@ var objects: Array[Array] = []
 ## [PrologueArea.Kind, Rect2i in scene tiles, entry]
 var areas: Array[Array] = []
 var spawn := Vector2i.ZERO
+## Phase 115b: the ground line for sunlight (scene row): open air (no back wall) down to
+## LightMap.sky_depth_tiles below it is sunlit sky. From an optional Marker2D
+## "GroundLine", else the row you wake up on.
+var ground_line := -1
 ## The painted tiles' bounds (scene tiles).
 var bounds := Rect2i()
 var ok := false
@@ -72,6 +76,9 @@ func _read(root: Node) -> void:
 	var sp := root.get_node_or_null(^"Spawn") as Node2D
 	if sp:
 		spawn = Vector2i(floori(sp.position.x / 8.0), floori(sp.position.y / 8.0))
+	var gl := root.get_node_or_null(^"GroundLine") as Node2D
+	if gl:
+		ground_line = floori(gl.position.y / 8.0)
 	ok = not blocks.is_empty()
 
 

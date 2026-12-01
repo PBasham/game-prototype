@@ -81,3 +81,10 @@ func test_the_test_character_has_no_dev_kit() -> void:
 	for e: Array in CharacterData.DEV_KIT:
 		if not e[0] in [&"copper_dagger"]:
 			assert_eq(c.inventory.count_of(e[0]), 0, "no dev kit item %s" % e[0])
+
+
+func test_sunlight_uses_one_ground_line() -> void:
+	var g := w.generator as PrologueGenerator
+	var line := g.light_floor_at(0)
+	for x in [10, 150, 300]:
+		assert_eq(g.light_floor_at(x), line, "the same row in every column")

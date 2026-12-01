@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 115b: prologue sky line (branch phase-115b-prologue-sky-line)**
+- [ ] The air under your cliff's overhang is sky and sunlit (no shaded gradient).
+- [ ] Optional: add a Marker2D named GroundLine to the prologue scene to move the line.
+
 **Phase 115: sunlight through open air (branch phase-115-sky-light)**
 - [ ] Prologue: the air under the left cliff's overhang shows the sky and is lit (no
       black area); the mine with its back walls stays shaded.
