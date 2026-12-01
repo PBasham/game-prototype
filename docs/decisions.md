@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 115b, the prologue's ground line for sunlight
+
+- **Patrick:** under his cliff's overhang it was still shaded. The 20 tiles counted from
+  each column's top block, so under a tall overhang it was "underground". In the
+  prologue the line is now one row for the whole map (a GroundLine marker, else the
+  ravine floor where you wake). Real worlds keep each column's natural ground (their
+  terrain has no overhangs).
+
 ## 2026-12-01: Phase 115, sunlight through open air
 
 - **Patrick:** air under an overhang went black; open air with no back wall should show

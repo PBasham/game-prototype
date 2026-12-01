@@ -32,6 +32,10 @@ characters (skip option) and adds the ruined portal at every world's spawn.
    - **TRIGGER** (purple): walking in fires `entry` as an event (Phase 115: `fight`,
      `portal`).
 5. **Spawn** (Marker2D): you wake on the ground under it.
+   **GroundLine** (optional Marker2D, Phase 115b): the row sunlight counts as "the
+   ground" for the whole map. Open air with no back wall down to 20 tiles below it
+   (`LightMap.sky_depth_tiles`) shows the sky and is sunlit; deeper is underground.
+   Without it, the row you wake up on.
 6. Save. Try it: main menu, Dev, **Prologue**; or console `prologue`; or
    `godot --path . -- --world=prologue`. You play a fresh character with a new
    character's kit (the gathering spells and the Copper Dagger until Phase 116), not the
