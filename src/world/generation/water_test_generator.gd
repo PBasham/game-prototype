@@ -331,7 +331,7 @@ func _ocean_edge(x: int) -> int:
 
 ## A big full tank over an empty cavern, its floor all plug: a flood, for performance.
 ## Phase 110: two shafts joined at the bottom, the left full, a plug in the joining pipe.
-## Water doesn't climb the right shaft (pixel water: unless `cellwater climb on`).
+## Water doesn't climb the right shaft (tile water never climbs).
 func _u_tube(x: int) -> int:
 	var lw := 4
 	var depth := _rng.randi_range(26, 32)

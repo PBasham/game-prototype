@@ -31,3 +31,15 @@ brief and his go. Newest at the bottom of each section.
   blocks. Each is its own weapon plus spell, about the size of Phase 101; brief one at
   a time. Also Patrick's first idea: Animate Weapon cast on a crossbow, shooting on its own.
 - Dancing Daggers: whether its throws count as projectiles (Storm Charm and the like).
+
+## Water
+
+- **Pixel water rework (option B, Patrick, Phase 111):** water as pixels everywhere,
+  like Noita, instead of tile amounts. Tried as a prototype in Phases 107 to 110b and
+  removed in 111. Lessons: pixels need pressure to fill tunnels and U-tubes (otherwise
+  slow and uneven); a pressure that moves surface pixels straight to lower rooms looks
+  like teleporting; a falling stream must not block sideways moves; momentum must stop
+  on water; draining rooms heaped to one side and waterfalls hugged walls; an ocean is
+  hundreds of thousands of pixels, so only a window round the player can run, and the
+  edges of that window (sea refill, saving back to tiles) were the hardest part. The
+  code is in git history (Phase 110b, branch phase-110b-pixel-water-fixes).

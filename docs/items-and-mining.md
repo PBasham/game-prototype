@@ -749,6 +749,16 @@ a 16-tile region's edge.
   that way for `momentum_tiles` (3) tiles while it falls: each step it falls on a slant
   (`_wmom`, C++ `mom`). A jet out of a window arcs and splashes out; it stops when it
   lands. Pools still level Terraria's way. 0 = pure Terraria.
+- **Falling water as drops (Phase 111, `pour_pixels`, console `pourpixels on|off`):**
+  water that falls (or arcs) into open air leaves its tile as drops of up to 16 units,
+  drawn 2x2 pixels in the water's color. They fly with gravity (`drop_gravity` 0.12
+  px a step, top speed `drop_max_speed` 4), pushed sideways by the water beside them
+  (`drop_launch_speed` 1.5 at a full tile), slide down walls, and land in the tile they
+  hit (a splash when fast). Past `max_drops` (20000) water falls as tiles again. Drops
+  only exist in the C++ step, near the player, and don't count for swimming; saving lands
+  them all. Clients see the tile water only.
+- **Easing (Phase 111, `water_ease_units` 32):** a tile's drawn amount moves at most that
+  many units a step toward the real one, so pools rise and sink smoothly. 0 = draw at once.
 
 **Flow (Phase 98, Terraria's rules):** each step runs `water_passes` (1 since Phase 104b;
 it was 4, which shot waterfalls sideways and dropped them far too fast) passes over the

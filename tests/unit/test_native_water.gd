@@ -62,6 +62,7 @@ func _backends() -> Array[bool]:
 
 func _reset(native: bool) -> void:
 	v.use_native = native
+	v.pour_pixels = false  # these compare tile rules; Phase 111 drops have their own tests
 	v.water.clear()
 	v._wactive.clear()
 	v.reset_pass()
@@ -377,3 +378,81 @@ func test_a_body_of_water_falls_as_one() -> void:
 				rows.append(y)
 		assert_gt(rows.size(), 0)
 		assert_eq(rows[rows.size() - 1] - rows[0] + 1, rows.size(), "no empty rows in the falling body (native %s)" % native)
+
+
+## Phase 111: water falling into open air leaves as drops, lands back in tiles, and none is lost.
+func _drop_total() -> int:
+	return int(v._water_native.call("drops_units"))
+
+
+func _all_units() -> int:
+	var n := 0
+	for t: Vector2i in v.water:
+		n += VoxelLayer._fresh(v.water[t]) + VoxelLayer._salt(v.water[t])
+	return n
+
+
+## A full tile on a shelf next to a drop: it falls as drops, they land on the floor below.
+func _ledge_drop() -> void:
+	_reset(true)
+	v.pour_pixels = true
+	v.step_budget_ms = 10000.0
+	for x in range(0, 4):
+		w.request_set_block(floor_tile + Vector2i(x, -20), stone)  # the shelf
+	for x in range(-20, 40):
+		w.request_set_block(floor_tile + Vector2i(x, 0), stone)  # the floor
+	for y in range(1, 4):
+		w.request_set_block(floor_tile + Vector2i(-21, -y), stone)  # its walls
+		w.request_set_block(floor_tile + Vector2i(40, -y), stone)
+	for y in range(21, 23):
+		for x in range(0, 4):
+			v.request_fill(floor_tile + Vector2i(x, -y), &"water")
+
+
+func test_falling_water_becomes_drops_and_lands() -> void:
+	if v._water_native == null:
+		pass_test("no C++ step")
+		return
+	_ledge_drop()
+	var start := _all_units()
+	var most := 0
+	for i in 400:
+		v.step()
+		most = maxi(most, int(v._water_native.call("drops_count")))
+		assert_eq(_all_units() + _drop_total(), start, "water in tiles plus drops stays the same")
+		if _all_units() + _drop_total() != start:
+			break
+	if int(v._water_native.call("drops_count")) > 0:
+		var buf: PackedFloat32Array = v._water_native.call("drops_buffer", 4, 0.0, 0.0, Color.WHITE, Color.WHITE)
+		gut.p("left in the air, at %s,%s (floor at %s)" % [buf[3], buf[7], floor_tile * World.TILE])
+	assert_gt(most, 0, "the spill flew as drops")
+	assert_eq(int(v._water_native.call("drops_count")), 0, "every drop landed")
+	assert_gt(_units(-20, 39, 1, 2), 0, "the water reached the floor")
+	v.step_budget_ms = 5.0
+
+
+func test_saving_lands_the_drops() -> void:
+	if v._water_native == null:
+		pass_test("no C++ step")
+		return
+	_ledge_drop()
+	var start := _all_units()
+	for i in 12:
+		v.step()
+	assert_gt(int(v._water_native.call("drops_count")), 0, "drops in the air when saving")
+	v.to_dict()
+	assert_eq(int(v._water_native.call("drops_count")), 0, "saving put them in tiles")
+	assert_eq(_all_units(), start, "nothing lost")
+	v.step_budget_ms = 5.0
+
+
+func test_drops_off_falls_as_tiles() -> void:
+	if v._water_native == null:
+		pass_test("no C++ step")
+		return
+	_ledge_drop()
+	v.pour_pixels = false
+	for i in 30:
+		v.step()
+		assert_eq(int(v._water_native.call("drops_count")), 0)
+	v.step_budget_ms = 5.0

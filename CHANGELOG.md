@@ -27,6 +27,9 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Water falling through the air now falls as a stream of droplets that arc out, speed
+  up as they fall and splash back into the water where they land.
+- Water fills and drains smoothly instead of jumping a tile at a time.
 - Water spilling off an edge arcs out a little before it falls.
 - Water flows and falls slower and more naturally (it shot across and dropped too fast).
 - Flowing water sheds pixels as it pours and spreads, like the old pixel water.
@@ -84,6 +87,7 @@ the version also goes in `project.godot` (`application/config/version`).
 - Water settling into staircase slopes instead of spreading flat after an explosion.
 
 ### Try this
+- Mine the side of a pond or lake high up and watch the water pour out and splash below.
 - Make a new character, switch the Body to Feminine and cycle through the hairstyles.
 - Put copper or iron armor on a feminine character and check how it fits while running
   and jumping.

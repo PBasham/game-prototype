@@ -10,6 +10,7 @@
 #include <godot_cpp/variant/packed_int64_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/rect2i.hpp>
 #include <godot_cpp/variant/array.hpp>
@@ -54,6 +55,28 @@ public:
 	// Encodes these tiles (and the rock beside the ones with water) from `water`.
 	void encode_tiles(Dictionary water, Dictionary tiles, const Array &list);
 
+	// Phase 111: falling water as drops. Water falling into open air (an empty tile with
+	// room under it) leaves the tiles as drops (`unit` water each, a 2x2-pixel pixel) that
+	// fly with gravity and go back into the tile they land in (on water or ground). They
+	// live in step() (configure: drops, drop_gravity, drop_max_speed, drop_launch_speed,
+	// max_drops). Also there: drawn water eases toward the real amount (`ease_units` a
+	// step), so tiles fill and empty smoothly instead of popping.
+	int drops_count() const { return int(drops.size()); }
+	int drops_units() const {
+		int n = 0;
+		for (const Drop &d : drops) {
+			n += d.f + d.s;
+		}
+		return n;
+	}
+	// True while drops fly or drawn water is easing: keep calling step().
+	bool busy() const { return !drops.empty() || !easing.empty(); }
+	// MultiMesh buffer (Transform2D + Color, 12 floats an instance) for `capacity`
+	// instances, drops first; x drawn nearest `center_x` (world pixels, the world wraps).
+	PackedFloat32Array drops_buffer(int capacity, double center_x, double world_w, const Color &fresh, const Color &salt);
+	// Puts every drop into the tile it's in (or the open one above): saving, unloading.
+	void drops_flush(Dictionary water, Dictionary tiles);
+
 protected:
 	static void _bind_methods();
 
@@ -85,6 +108,30 @@ private:
 	int max_pours = 800;
 	Rect2i view;  // tiles on screen (flow events only there)
 	std::unordered_map<int64_t, int> mom;  // Phase 106 momentum, tile -> dir * tiles left
+
+	struct Drop {
+		float x, y, vx, vy;  // world pixels, pixels a step
+		uint16_t f, s;
+	};
+	std::vector<Drop> drops;
+	bool drops_on = true;
+	float drop_gravity = 0.12f;
+	float drop_max_speed = 4.0f;
+	float drop_launch_speed = 1.5f;
+	int max_drops = 20000;
+	int ease_units = 32;
+	struct Ease {
+		int shown;
+		bool salt;
+	};
+	std::unordered_map<int64_t, Ease> easing;  // drawn amount of tiles still easing
+	PackedFloat32Array landed_out;  // x, y, speed of drops that hit water (splashes)
+	bool launch(const Vector2i &from, int f, int s, int dir, float speed);
+	void step_drops();
+	void land(Drop &d, const Vector2i &t);
+	Vector2i tile_at(float x, float y) const;
+	void ease_pass();
+	void encode_shown(const Vector2i &t, const Ease &e);
 
 	struct Region {
 		std::vector<uint8_t> px;

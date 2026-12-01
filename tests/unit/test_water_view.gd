@@ -177,6 +177,7 @@ func test_flowing_water_makes_pixels() -> void:
 
 
 func test_water_steps_feed_flow_pixels() -> void:
+	v.pour_pixels = false  # Phase 111: with drops on, the fall is drops instead
 	v.request_fill(spot, &"water")
 	v.set_physics_process(true)
 	await wait_physics_frames(10)
