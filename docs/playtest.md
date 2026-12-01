@@ -358,6 +358,14 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 115: sunlight through open air (branch phase-115-sky-light)**
+- [ ] Prologue: the air under the left cliff's overhang shows the sky and is lit (no
+      black area); the mine with its back walls stays shaded.
+- [ ] A real world: dig into a hillside, then remove the back walls of the hole: sunlight
+      comes in and you see the sky. Leave the walls: it stays dark like a cave.
+- [ ] Deeper than about 20 tiles below the ground, removing walls doesn't light it.
+- [ ] A house with back walls stays dark inside by day (no change).
+
 **Phase 114c: F6 error fix (branch phase-114c-prologue-f6-fix)**
 - [ ] F6 in the running prologue: no "set_input_as_handled on a null value" error in the
       Debugger.

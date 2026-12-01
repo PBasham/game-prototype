@@ -36,6 +36,9 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Sunlight reaches open air near the surface: a hole dug into a hillside with its back
+  wall removed, or the space under an overhang, now shows the sky and is lit. Back walls
+  still keep rooms and caves shaded.
 - New characters wake up a bit hungry and thirsty.
 - Forest days are calmer (fewer slimes); nights are as dangerous as before.
 - **Water works like Starbound's now:** it has pressure. Water pushes through flooded

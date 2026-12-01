@@ -438,3 +438,42 @@ func test_moving_lights_spread_and_fade_into_blocks() -> void:
 		for i in gd.size():
 			worst = maxi(worst, absi(gd[i] - native[i]))
 		assert_lte(worst, 1, "C++ matches GDScript")
+
+
+## Phase 115: within LightMap.sky_depth_tiles of the surface, air with no back wall is open
+## sky (a hole into a hillside, under an overhang); with a back wall it stays shaded.
+func test_wall_less_air_near_the_surface_is_sky() -> void:
+	var stone := blocks.index_of(&"stone")
+	var dirt_wall := (TileTypes.new(&"walls")).index_of(&"dirt_wall")
+	var sky := PackedInt32Array()
+	sky.resize(ChunkData.AREA)
+	var rock := PackedInt32Array()
+	rock.resize(ChunkData.AREA)
+	rock.fill(stone)
+	var walls := PackedInt32Array()
+	walls.resize(ChunkData.AREA)
+	for y in range(4, 10):
+		for x in range(4, 10):
+			rock[y * ChunkData.SIZE + x] = 0  # an open pocket, no back wall
+		for x in range(14, 20):
+			rock[y * ChunkData.SIZE + x] = 0  # a pocket with a back wall
+			walls[y * ChunkData.SIZE + x] = dirt_wall
+	var no_walls := PackedInt32Array()
+	no_walls.resize(ChunkData.AREA)
+	var job := LightJob.new()
+	job.rect = Rect2i(0, 0, ChunkData.SIZE, ChunkData.SIZE * 2)
+	job.blocks = [sky, rock]
+	job.walls = [no_walls, walls]
+	job.sky_floor.resize(ChunkData.SIZE)
+	var lm := LightMap.new()
+	job.sky_floor.fill(ChunkData.SIZE + lm.sky_depth_tiles)
+	lm.free()
+	var table := blocks.collision_table()
+	job.solid.resize(table.size())
+	for i in table.size():
+		job.solid[i] = 1 if table[i] == TileDef.Collision.SOLID else 0
+	job.run()
+	var w := ChunkData.SIZE
+	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 4 + 3]
+	assert_eq(at.call(6, ChunkData.SIZE + 7), 255, "the wall-less pocket 7 tiles down is sunlit")
+	assert_lt(at.call(16, ChunkData.SIZE + 7), 255, "the walled one is shaded")
