@@ -237,8 +237,8 @@ func sapling_spot(tile: Vector2i) -> Vector2i:
 ## Axe hit. Returns true if a tree was there. `from_x` = where the hit came from (the
 ## tree falls away from it).
 func request_hit_tree(ground: Vector2i, damage: float, from_x: float) -> bool:
-	if not Game.is_authority():
-		return false
+	if not Game.is_authority() or world.locked(ground + Vector2i.UP):
+		return false  # (Phase 114: the prologue's protected trees: their trunk's tile)
 	if world.instant_break:
 		damage = INF
 	ground = world.wrap_tile(ground)

@@ -358,6 +358,23 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 114: the prologue scene (branch phase-114-prologue-editor)**
+- [ ] Main menu, Dev, Prologue (or console `prologue`): you wake in a ravine by a pond,
+      a cliff on the left; the camp to the right (crates, barrel, campfire, table, chair,
+      four pines); 9:00 and the clock doesn't move; no hunger or thirst drain.
+- [ ] Walk right: the mine entrance with beams, the workshop (Spell Weaving Table,
+      bookshelf, Workbench, torches), the rubble (stone) and the passage down to the
+      fight cavern and portal chamber. Journal notes at the camp, the mine, the workshop
+      and the rubble.
+- [ ] Nothing breaks except the rubble (and the copper over it) and the four pines; you
+      can't place blocks, walls or furniture anywhere (only Phase 115 will let you through).
+- [ ] Die after the checkpoint at the top of the passage (console `kill`): you come back
+      there, not at the pond.
+- [ ] In the Godot editor: open scenes/prologue/prologue.tscn, paint some Blocks, move a
+      piece in Objects, resize an Area, save, run the prologue: your change is there.
+- [ ] Beams in a normal world: craft them at a Workbench (2 from a wood), place them,
+      walk through them.
+
 **Phase 113: the first day (branch phase-113-first-day)**
 - [ ] Make a new character and a new world: hunger and thirst start at 60; after a
       moment a journal note appears at the top ("Where am I?...") and then a second one.

@@ -124,6 +124,8 @@ var item_user: ItemUser
 var hud: Hud
 ## Phase 113: the character's journal (thoughts as nudges).
 var journal: Journal
+## Phase 114: the prologue, when this world is it (null otherwise).
+var prologue: Prologue
 ## What you've explored (the map screen, N).
 var world_map: WorldMap
 var _drops: Node2D
@@ -183,8 +185,16 @@ func _ready() -> void:
 		info.temporary = true
 	var size := info.dimensions()
 	data = WorldData.new(size.x, size.y)
-	generator = WorldGenerator.create(info.kind, blocks, walls, size.x, size.y, info.seed)
+	if info.kind == &"prologue":
+		generator = PrologueGenerator.new(blocks, walls, size.x, size.y, info.seed, objects)
+	else:
+		generator = WorldGenerator.create(info.kind, blocks, walls, size.x, size.y, info.seed)
 	data.generator = generator.generate_chunk
+	if generator is PrologueGenerator:
+		prologue = Prologue.new()
+		prologue.name = "Prologue"
+		prologue.setup(self, generator as PrologueGenerator)
+		add_child(prologue)
 	if generator is WaterTestGenerator:
 		(generator as WaterTestGenerator).lever_id = objects.index_of(&"lever")
 		(generator as WaterTestGenerator).filler_id = objects.index_of(&"filler")
@@ -454,6 +464,8 @@ func _ready() -> void:
 	_autosave_left = autosave_minutes * 60.0
 
 	DebugOverlay.watch("world", "%s: %s %dx%d seed %d" % [info.name, info.kind, data.width, data.height, info.seed])
+	if prologue:
+		prologue.start()
 	_load_mark("the rest")
 	Game.set_state(Game.State.PLAYING)
 	EventBus.world_loaded.emit()
@@ -651,6 +663,9 @@ func regenerate() -> void:
 	forage.reset_unchanged()
 	if info.kind == &"forest":
 		generator = ForestGenerator.new(blocks, walls, size.x, size.y, info.seed, ForestGenerator.default_settings(true))
+	elif info.kind == &"prologue":
+		generator = PrologueGenerator.new(blocks, walls, size.x, size.y, info.seed, objects)
+		prologue.setup(self, generator as PrologueGenerator)  # the scene as saved now
 	else:
 		generator = WorldGenerator.create(info.kind, blocks, walls, size.x, size.y, info.seed)
 	data.generator = generator.generate_chunk
@@ -766,8 +781,10 @@ func _spots_to_dict() -> Dictionary:
 
 
 ## Where the player respawns: next to their bed if it's still there, else the world
-## spawn.
+## spawn. In the prologue (Phase 114): its last checkpoint.
 func respawn_position() -> Vector2:
+	if prologue and prologue.checkpoint != Vector2.INF:
+		return prologue.checkpoint
 	var who := character.name if character else ""
 	if spawn_points.has(who):
 		var a: Vector2i = spawn_points[who]
@@ -1499,7 +1516,7 @@ func _chunk_water_to_dict(chunks: Array[ChunkData]) -> Dictionary:
 
 ## The Shaping Spell: sets a tile's shape byte (ChunkData.shapes) and redraws it.
 func request_set_shape(tile: Vector2i, shape: int) -> bool:
-	if not Game.is_authority():
+	if not Game.is_authority() or locked(tile):
 		return false
 	var b := data.get_block(tile.x, tile.y)
 	var bdef := blocks.def(b) if b > 0 else null
@@ -2034,6 +2051,8 @@ func _damage_tile(tile: Vector2i, amount: float, wall: bool) -> bool:
 	# wrapped position, which can be a whole world away from the listener.
 	EventBus.sound_requested.emit(&"mine_hit", tile_to_world(tile))
 	tile = wrap_tile(tile)
+	if locked(tile):
+		return false  # Phase 114: the prologue's protected tiles
 	var id := data.get_wall(tile.x, tile.y) if wall else data.get_block(tile.x, tile.y)
 	# Front-layer mining takes a tile object first when there's no solid block there
 	# (rope on a platform, a torch). Objects break in one hit.
@@ -2158,6 +2177,12 @@ func _drop_for(def: TileDef, tile: Vector2i) -> void:
 
 ## True when something depends on this block (a tree stands on it; chests later), so
 ## it can't be mined.
+## Phase 114: true where nothing may be broken, placed or reshaped by players (the
+## prologue, outside its BREAKABLE areas). Everywhere else in normal worlds: false.
+func locked(tile: Vector2i) -> bool:
+	return prologue != null and prologue.locked(tile)
+
+
 func is_protected(tile: Vector2i) -> bool:
 	if plants != null and plants.supports(tile):
 		return true

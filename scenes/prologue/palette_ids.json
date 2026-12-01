@@ -1,0 +1,61 @@
+{
+	"blocks": {
+		"abyssal_stone": 5,
+		"clay": 11,
+		"copper_ore": 20,
+		"dark_forest_dirt": 10,
+		"dark_forest_grass": 9,
+		"dark_forest_stone": 8,
+		"dark_forest_stone_bricks": 1,
+		"darkwood_log": 13,
+		"darkwood_planks": 19,
+		"dirt": 21,
+		"glass": 4,
+		"grass": 18,
+		"hard_sand": 6,
+		"iron_ore": 12,
+		"log": 0,
+		"reinforced_darkwood": 16,
+		"reinforced_wood": 15,
+		"sand": 7,
+		"sand_bricks": 14,
+		"stone": 3,
+		"stone_bricks": 17,
+		"wood_planks": 2,
+		"wood_platform": 22
+	},
+	"decor": {
+		"beam": 1,
+		"button": 0,
+		"cross_beam": 8,
+		"diagonal_beam": 7,
+		"diagonal_beam_left": 6,
+		"display": 2,
+		"firefly_lamp": 5,
+		"rope": 4,
+		"torch": 3
+	},
+	"walls": {
+		"clay_wall": 12,
+		"dark_forest_dirt_wall": 3,
+		"dark_forest_stone_bricks_wall": 11,
+		"dark_forest_stone_wall": 2,
+		"darkwood_log_wall": 7,
+		"darkwood_wall": 8,
+		"dirt_wall": 6,
+		"glass_wall": 10,
+		"hard_sand_wall": 0,
+		"log_wall": 13,
+		"reinforced_darkwood_wall": 9,
+		"reinforced_wood_wall": 14,
+		"sand_bricks_wall": 15,
+		"sand_wall": 1,
+		"stone_bricks_wall": 16,
+		"stone_wall": 5,
+		"wood_wall": 4
+	},
+	"water": {
+		"salt_water": 1,
+		"water": 0
+	}
+}

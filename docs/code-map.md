@@ -610,6 +610,19 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 114: the prologue scene
+
+| Change | Where |
+| --- | --- |
+| The scene | `scenes/prologue/prologue.tscn` (layers Blocks, Walls, Decor, Water; Objects; Areas; Spawn), `scenes/prologue/palette.tres` + `palette_ids.json` (from `tools/make_prologue_palette.gd`); first layout `tools/make_prologue_layout.gd` |
+| Scene pieces | `src/world/prologue/prologue_object.gd` (`PrologueObject`), `prologue_area.gd` (`PrologueArea`: BREAKABLE, CHECKPOINT, JOURNAL, TRIGGER) |
+| Reading and building | `src/world/prologue/prologue_map.gd` (`PrologueMap`), `src/world/generation/prologue_generator.gd` (`PrologueGenerator`, `ORIGIN`) |
+| Running | `src/world/prologue/prologue.gd` (`Prologue`: furniture, clock, peaceful, areas, `locked`, `checkpoint`, `triggered`); `World.prologue`, `World.locked` (in `_damage_tile`, `request_set_shape`; `PlantLayer.request_hit_tree`; `ItemUser` placing), `respawn_position`; `WorldInfo.prologue()`; `Journal.write_entry`; data/journal `prologue_*` (trigger `area`) |
+| Starting it | main menu Dev "Prologue", console `prologue`, `-- --world=prologue` |
+| Beams | data/objects, data/items, data/recipes `beam`, `cross_beam`, `diagonal_beam`, `diagonal_beam_left`; art `tools/make_item_art.gd -- --beams` |
+| Tests | `tests/unit/test_prologue.gd` |
+| Docs | docs/prologue.md |
+
 ## Phase 113: the first day
 
 | Change | Where |

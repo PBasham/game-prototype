@@ -12,7 +12,8 @@ extends Node
 ##   --log=EVERY             print watched values every EVERY frames
 ##   --spawn=X               spawn the player at tile column X (on the surface)
 ##   --perf                  print PerfStats (frames, chunks, lighting) on quit
-##   --world=KIND            world generator: forest (default) or course (test course)
+##   --world=KIND            world generator: forest (default), course (test course),
+##                           water_test or prologue (Phase 114)
 ##   --seed=N                world seed (default 1337); any word works too
 ##   --size=NAME             tiny, small (default), medium, large
 ##   --console=FRAME:CMD     run a dev console command at a frame (output also printed);
@@ -123,6 +124,8 @@ func character() -> CharacterData:
 func world_info() -> WorldInfo:
 	var size: WorldData.Size = WorldData.Size.get(_size_name.to_upper(), WorldData.Size.SMALL)
 	var info := WorldInfo.create("Scripted run", size, WorldInfo.seed_from_text(_seed_text))
+	if _world_kind == "prologue":
+		return WorldInfo.prologue()
 	info.kind = StringName(_world_kind)
 	info.temporary = true
 	return info

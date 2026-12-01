@@ -463,6 +463,16 @@ func _items() -> Array[ItemData]:
 		furn.max_stack = 99
 		furn.obsolete = furn.id == &"shelf"  # the old display Shelf (Phase 46: the Shelf is potion_shelf)
 		out.append(furn)
+	# Phase 114: support beams, decoration you walk past (in a tile like rope).
+	for f: Array in [[&"beam", "Beam", "A wooden support post. Decoration: you walk past it."],
+			[&"cross_beam", "Cross Beam", "A wooden crosspiece. Decoration: you walk past it."],
+			[&"diagonal_beam", "Diagonal Beam", "A wooden brace rising to the right. Decoration: you walk past it."],
+			[&"diagonal_beam_left", "Diagonal Beam (Left)", "A wooden brace rising to the left. Decoration: you walk past it."]]:
+		var beam := _block(f[0], f[1], f[2])
+		beam.places_block = &""
+		beam.places_object = f[0]
+		beam.place_area_max = 1
+		out.append(beam)
 	var acorn := _small(&"tree_seed", "Sapling", "From pine trees. Plant on grass to grow a pine.")
 	acorn.kind = ItemData.Kind.SEED
 	acorn.plants = &"tree"
@@ -1310,6 +1320,19 @@ func _objects() -> Array[ObjectDef]:
 		o.detail = 2  # Phase 105b: bigger, clearer art
 		o.height_tiles = 1 if v[0] == &"button" else 2
 		out.append(o)
+	# Phase 114: support beams, 1x1 decoration (no floor needed, you walk past them).
+	for id: StringName in [&"beam", &"cross_beam", &"diagonal_beam", &"diagonal_beam_left"]:
+		var b := ObjectDef.new()
+		b.id = id
+		b.display_name = String(id).capitalize()
+		b.style = ObjectDef.Style.FURNITURE
+		b.width_tiles = 1
+		b.height_tiles = 1
+		b.health = 1.0
+		b.drop_item = id
+		b.flips = false
+		b.frames = load("res://assets/objects/%s.png" % id) as Texture2D
+		out.append(b)
 	return out
 
 
@@ -1526,6 +1549,11 @@ func _recipes() -> Array[RecipeData]:
 		[&"poison_coating", &"alchemy", {&"clay_flask": 1, &"duskcap": 2}, &"poison_coating", 1, []],
 		[&"poison_flask", &"alchemy", {&"clay_flask": 1, &"duskcap": 1, &"slime": 1}, &"poison_flask", 2, []],
 		[&"workbench", &"", {&"wood": 10}, &"workbench", 1, []],
+		# Phase 114: support beams (2 from a wood).
+		[&"beam", &"workbench", {&"wood": 1}, &"beam", 2, []],
+		[&"cross_beam", &"workbench", {&"wood": 1}, &"cross_beam", 2, []],
+		[&"diagonal_beam", &"workbench", {&"wood": 1}, &"diagonal_beam", 2, []],
+		[&"diagonal_beam_left", &"workbench", {&"wood": 1}, &"diagonal_beam_left", 2, []],
 		# Workbench.
 		[&"chest", &"workbench", {&"wood": 8, &"copper_bar": 2}, &"chest", 1, []],
 		[&"door", &"workbench", {&"wood": 6}, &"door", 1, []],

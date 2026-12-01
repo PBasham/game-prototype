@@ -14,6 +14,8 @@ the version also goes in `project.godot` (`application/config/version`).
 - **Well Fed, Hungry and Thirsty:** eating and drinking well makes your mana refill
   faster; going hungry or thirsty weakens your spells and slows mining and chopping.
 - A small pond is always near where you start.
+- **Beams:** Beam, Cross Beam and two Diagonal Beams, wooden supports to decorate mines
+  and buildings. You walk past them. Workbench, 2 from a piece of wood.
 - **Body type** on the New Character page: Masculine or Feminine. The feminine Scholar
   has her own drawn body, and copper and iron armor are fitted to it.
 - **Ten new hairstyles:** Buzz, Side Part, Spiky, Curly, Shaggy, Bob, Long, Ponytail,

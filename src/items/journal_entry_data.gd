@@ -4,7 +4,8 @@ extends GameData
 ## character when its trigger happens (src/world/journal.gd lists the triggers). Patrick
 ## edits the words in data/journal/.
 
-## What makes it appear: woke, dusk, hungry, thirsty, found_water, night, morning.
+## What makes it appear: woke, dusk, hungry, thirsty, found_water, night, morning, or
+## area (Phase 114: only a prologue JOURNAL area writes it).
 @export var trigger: StringName
 ## The thought, short enough for one line of the journal page.
 @export_multiline var text: String

@@ -75,6 +75,19 @@ func fire(trigger: StringName) -> int:
 	return entries.size()
 
 
+## Writes one entry by id (Phase 114: the prologue's JOURNAL areas). False if unknown or
+## already written.
+func write_entry(id: StringName) -> bool:
+	var e := Registry.get_def(&"journal", id) as JournalEntryData
+	if e == null:
+		push_warning("Journal: no entry %s" % id)
+		return false
+	if not world.character.write_journal(e.id, e.text, world.clock.label() if world.clock else ""):
+		return false
+	written.emit(e.text)
+	return true
+
+
 func _water_near() -> bool:
 	if world.character.journal_seen.has(&"found_water") or world.voxels == null:
 		return false

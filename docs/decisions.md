@@ -2,6 +2,24 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 114, the prologue scene
+
+- **Patrick:** the opening is its own scene, not part of each world: wake in a ravine
+  (pond left, camp right), a mine with support beams, a workshop with a Spell Weaving Table
+  and bookshelf, stone blocking the tunnel, gather and craft, a fight, a portal. Time
+  paused. Once per character, a skip at character creation. Through the portal: a New or
+  Existing World menu (seed and options), arriving next to a ruined portal that every world
+  has (repairing it is a long-term goal, and it travels between realms). One "Miner's Field
+  Notes" page teaches Mine, Chop and Shape at the table. Everything protected like
+  Terraria's dungeon except breakable spots (the rubble, trees by the camp); checkpoints
+  set by triggers; items carry through; enemies are slimes for now (large bugs later).
+- **He builds it by hand in the Godot editor** (that's why not a PNG map): tile layers
+  painted with our real blocks (a generated palette), furniture and area boxes as nodes.
+- **Beams** (Beam, Cross Beam, Diagonal Beams): 1x1 decoration you walk past, a normal
+  block for players too (2 from a wood at the Workbench).
+- **Claude's defaults:** the broken Workbench in the workshop (repair it, Phase 115)
+  rather than placing one; tents stand in as crates and a barrel until there's tent art.
+
 ## 2026-12-01: Phase 113, the first day (four briefs)
 
 - **Patrick (voice, then "go ahead with those four"):** a magic-first game with survival

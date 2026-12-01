@@ -8,8 +8,9 @@ extends RefCounted
 ##   &"forest"  the real world (ForestGenerator, tuned by data/worldgen/forest.tres)
 ##   &"course"  dev-only movement test course (CourseGenerator)
 ##   &"water_test"  dev-only water test rigs (WaterTestGenerator, Phase 104)
+##   &"prologue"  the hand-built prologue (PrologueGenerator, Phase 114; World makes it)
 
-const KINDS: Array[StringName] = [&"forest", &"course", &"water_test"]
+const KINDS: Array[StringName] = [&"forest", &"course", &"water_test", &"prologue"]
 
 var width: int
 var height: int
