@@ -72,6 +72,8 @@ public:
 	// `depth_full` cells of water over it.
 	void set_weight_reach(int cells) { weight_reach = std::max(cells, 0); }
 	void set_depth_full(int cells) { depth_full = std::max(cells, 1); }
+	// Phase 110b: cells a falling cell runs along a water surface when it lands.
+	void set_land_spread(int cells) { land_spread = std::max(cells, 0); }
 	// Phase 108c: the sea cells of a chunk again (generator water 2), after set_rect.
 	void set_sea_tiles(int tx, int ty, int size, const PackedByteArray &sea_tiles);
 	// True when water moved in that area since it was made (or cleared).
@@ -116,6 +118,8 @@ private:
 	int big_hold = 120;
 	int weight_reach = 16;
 	int depth_full = 16;
+	int land_spread = 3;
+	std::vector<uint16_t> fell;  // step a cell last fell (tick & 65535)
 	std::vector<int8_t> vel;  // sideways momentum (cells a step) of moving water
 	std::vector<uint8_t> pres;  // depth a cell last felt (over it, or passed from beside)  // 2 tiles: the tile water's reach a step
 	std::vector<uint32_t> big_chunk;  // pass until which a chunk counts as part of a too-big body
@@ -139,6 +143,12 @@ private:
 	inline bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
 	inline uint8_t at(int x, int y) const { return inside(x, y) ? cells[size_t(y) * w + x] : 255; }
 	inline bool empty(int x, int y) const { return at(x, y) == 0; }
+	// Water that fell in the last two steps: a pixel of a stream (Phase 110b).
+	inline bool falling(int x, int y) const {
+		uint8_t c = at(x, y);
+		return c >= 1 && c <= 3 && uint16_t(uint16_t(tick) - fell[size_t(y) * w + x]) <= 1;
+	}
+	inline bool passable(int x, int y) const { return empty(x, y) || falling(x, y); }
 	void mark(int x, int y);
 	void wake_span(int x0, int x1, int y);
 	void move(int x, int y, int nx, int ny);

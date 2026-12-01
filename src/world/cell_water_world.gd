@@ -32,6 +32,9 @@ const CH := ChunkData.SIZE  # tiles per world chunk side
 ## water over it, less push: a deep tank jets, a shallow one dribbles.
 @export var weight_reach := 16
 @export var depth_full := 16
+## Phase 110b: cells a falling pixel runs along a water surface when it lands (spreads a
+## stream over the pool it falls into; 0 = it stops where it hits).
+@export var land_spread := 3
 ## Phase 107b pressure: a body of water moves up to this many of its top cells into its
 ## lowest open spots each pressure pass (0 = no pressure). Since Phase 110 it only levels:
 ## the spots it fills stand on something (spilling out is depth's push, as moving water).
@@ -69,6 +72,7 @@ func start(w: World) -> void:
 	sim.call("configure", fall, disperse, look)
 	sim.call("set_weight_reach", weight_reach)
 	sim.call("set_depth_full", depth_full)
+	sim.call("set_land_spread", land_spread)
 	sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
 	sim.call("set_big_hold", big_hold)
 	var cells_size := window_chunks * CH * CELLS
@@ -114,6 +118,7 @@ func set_pressure(rate: int, climbs: bool) -> void:
 	climb = climbs
 	if sim:
 		sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
+		sim.call("wake_all")  # Phase 110b: settled water only feels the change if it's looked at
 
 
 ## True when the point (world pixels) is in pixel water (VoxelLayer.liquid_at).

@@ -19,6 +19,9 @@ extends Node2D
 ## water over it, less push: a deep tank jets, a shallow one dribbles.
 @export var weight_reach := 16
 @export var depth_full := 16
+## Phase 110b: cells a falling pixel runs along a water surface when it lands (spreads a
+## stream over the pool it falls into; 0 = it stops where it hits).
+@export var land_spread := 3
 @export var steps_per_second := 60.0
 ## Phase 107b pressure: a body of water moves up to this many of its top cells into its
 ## lowest open spots each pressure pass (0 = no pressure). Since Phase 110 it only levels:
@@ -56,6 +59,7 @@ func start(w: World, rect: Rect2i) -> void:
 	sim.call("configure", fall, disperse, look)
 	sim.call("set_weight_reach", weight_reach)
 	sim.call("set_depth_full", depth_full)
+	sim.call("set_land_spread", land_spread)
 	sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
 	var v := world.voxels
 	for ty in size_tiles.y:
@@ -128,6 +132,7 @@ func set_pressure(rate: int, climbs: bool) -> void:
 	climb = climbs
 	if sim:
 		sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
+		sim.call("wake_all")  # Phase 110b: settled water only feels the change if it's looked at
 
 
 func _process(_delta: float) -> void:
