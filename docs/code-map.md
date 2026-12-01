@@ -618,7 +618,8 @@ saves still load.
 | Scene pieces | `src/world/prologue/prologue_object.gd` (`PrologueObject`), `prologue_area.gd` (`PrologueArea`: BREAKABLE, CHECKPOINT, JOURNAL, TRIGGER) |
 | Reading and building | `src/world/prologue/prologue_map.gd` (`PrologueMap`), `src/world/generation/prologue_generator.gd` (`PrologueGenerator`, `ORIGIN`) |
 | Running | `src/world/prologue/prologue.gd` (`Prologue`: furniture, clock, peaceful, areas, `locked`, `checkpoint`, `triggered`); `World.prologue`, `World.locked` (in `_damage_tile`, `request_set_shape`; `PlantLayer.request_hit_tree`; `ItemUser` placing), `respawn_position`; `WorldInfo.prologue()`; `Journal.write_entry`; data/journal `prologue_*` (trigger `area`) |
-| Starting it | main menu Dev "Prologue", console `prologue`, `-- --world=prologue` |
+| Starting it | main menu Dev "Prologue", console `prologue`, `-- --world=prologue` (all with `Prologue.test_character()`, a new character's kit) |
+| F6 rebuild (114b) | `World.regenerate` → `Prologue.reload` (restarts with `reload_at`, put back in `start`); `PrologueMap.load_scene` reads from disk (`CACHE_MODE_IGNORE`) |
 | Beams | data/objects, data/items, data/recipes `beam`, `cross_beam`, `diagonal_beam`, `diagonal_beam_left`; art `tools/make_item_art.gd -- --beams` |
 | Tests | `tests/unit/test_prologue.gd` |
 | Docs | docs/prologue.md |

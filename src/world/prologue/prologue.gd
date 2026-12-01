@@ -20,6 +20,24 @@ var breakable: Array[Rect2i] = []
 var _areas: Array[Array] = []
 ## Where you come back after dying (feet), or Vector2.INF for the start.
 var checkpoint := Vector2.INF
+## Phase 114b, F6: where the player stood when the prologue was rebuilt (they come back
+## there), or Vector2.INF.
+static var reload_at := Vector2.INF
+
+
+## A character to try the prologue with (main menu Dev button, console): a new
+## character's kit, not the dev kit. Never saved.
+static func test_character() -> CharacterData:
+	var c := CharacterData.create(CharacterData.DEFAULT_NAME)
+	c.temporary = true
+	return c
+
+
+## Phase 114b, dev (F6): restarts the prologue from the scene as saved now, with the
+## player back where they stand. For editing scenes/prologue/prologue.tscn while playing.
+func reload() -> void:
+	reload_at = world.player.global_position
+	Game.start_world(WorldInfo.prologue(), world.character)
 
 
 func setup(w: World, g: PrologueGenerator) -> void:
@@ -49,6 +67,11 @@ func start() -> void:
 		world.clock.speed = 0.0
 	if world.spawner:
 		world.spawner.peaceful = true
+	if reload_at.is_finite():
+		world.renderer.load_all_now(reload_at)
+		world.teleport_player(reload_at)
+		reload_at = Vector2.INF
+		EventBus.debug_message.emit("Prologue rebuilt from the saved scene")
 
 
 ## True where the player may not break, place or reshape anything (outside every

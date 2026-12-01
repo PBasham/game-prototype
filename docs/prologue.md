@@ -33,7 +33,12 @@ characters (skip option) and adds the ruined portal at every world's spawn.
      `portal`).
 5. **Spawn** (Marker2D): you wake on the ground under it.
 6. Save. Try it: main menu, Dev, **Prologue**; or console `prologue`; or
-   `godot --path . -- --world=prologue`.
+   `godot --path . -- --world=prologue`. You play a fresh character with a new
+   character's kit (the gathering spells and the Copper Dagger until Phase 116), not the
+   dev kit.
+7. **Editing while playing (Phase 114b):** keep the game running in the prologue. Save the
+   scene in the editor, switch to the game and press **F6**: the prologue rebuilds from
+   the saved scene in a second or two, and you're back where you stood (with your items).
 
 Above the painted area is sky; beside and below it, solid stone (protected).
 

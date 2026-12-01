@@ -115,6 +115,8 @@ func wants_world() -> bool:
 
 ## Scripted runs play a throwaway character with the dev kit (never saved).
 func character() -> CharacterData:
+	if _world_kind == "prologue":
+		return Prologue.test_character()  # a new character's kit, not the dev kit
 	var c := CharacterData.create_dev(CharacterData.DEFAULT_NAME)
 	c.temporary = true
 	return c
