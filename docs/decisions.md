@@ -2,6 +2,57 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 114, the prologue scene
+
+- **Patrick:** the opening is its own scene, not part of each world: wake in a ravine
+  (pond left, camp right), a mine with support beams, a workshop with a Spell Weaving Table
+  and bookshelf, stone blocking the tunnel, gather and craft, a fight, a portal. Time
+  paused. Once per character, a skip at character creation. Through the portal: a New or
+  Existing World menu (seed and options), arriving next to a ruined portal that every world
+  has (repairing it is a long-term goal, and it travels between realms). One "Miner's Field
+  Notes" page teaches Mine, Chop and Shape at the table. Everything protected like
+  Terraria's dungeon except breakable spots (the rubble, trees by the camp); checkpoints
+  set by triggers; items carry through; enemies are slimes for now (large bugs later).
+- **He builds it by hand in the Godot editor** (that's why not a PNG map): tile layers
+  painted with our real blocks (a generated palette), furniture and area boxes as nodes.
+- **Beams** (Beam, Cross Beam, Diagonal Beams): 1x1 decoration you walk past, a normal
+  block for players too (2 from a wood at the Workbench).
+- **Claude's defaults:** the broken Workbench in the workshop (repair it, Phase 115)
+  rather than placing one; tents stand in as crates and a barrel until there's tent art.
+
+## 2026-12-01: Phase 113, the first day (four briefs)
+
+- **Patrick (voice, then "go ahead with those four"):** a magic-first game with survival
+  pressure that magic gradually masters; a journal of the character's own thoughts as
+  gentle nudges (no memory fragments); a pond near spawn and a lower start; gentle days,
+  dangerous nights. Running ideas: the "Game design ideas (running)" doc.
+- **Built with Claude's suggested defaults** (change any): Well Fed above 75% (+15% mana
+  regen), Hungry or Thirsty under 25% (-20% mana regen, -15% magic damage, -15% mining
+  and chopping), Starving as before; new characters at 60% hunger and thirst; forest
+  surface days 30 s between spawns, at most 2 (was 10 s, 5), nights unchanged, Dark
+  Forest unchanged; a pond near spawn (about 42 tiles out: the flat spawn area is 30 tiles each way, and the
+  pond's banks can't cut into it; at most 70).
+- **Journal look (Claude's default, Patrick to confirm):** a note with a little book under
+  the top bar, 7 seconds, in ink color; the Catalog's Journal tab, key O. Lines in
+  data/journal (Patrick edits the words). Notes can be turned off in Settings.
+
+## 2026-12-01: Phase 112, Starbound's water
+
+- **Patrick:** start over from what we want; multiplayer will be an option. He likes
+  Starbound's water and asked for it, without carrying over code that doesn't belong.
+- **Researched:** Starbound's liquid rules (read in OpenStarbound, the open fork; our code
+  is written fresh): level and pressure per tile; weight, pressure spreading, sideways
+  push, overfill that leaks (slowly up: climbing), fall, sideways leveling a share at a
+  time; sleeping tiles. The host simulates, players get tile amounts (fits multiplayer).
+- **His picks:** remove the Phase 111 drops; delete the GDScript copy of the water step
+  (C++ only); climbing slow like Starbound; no smooth drawing (easing removed); liquids
+  sort by **density, sinking and never blending** (salt 1.025 under fresh 1.0); water
+  around every player is its own phase next (players near each other share one area).
+- **Done:** the rules above in `WaterStep`, tunables as exports and `watertune`. Added
+  for our world: leveling passes (3) so shallow water spreads in seconds; falling water
+  doesn't spread sideways in the air; the water above a falling tile follows it (no
+  stripes); salt slides under fresh along a row.
+
 ## 2026-11-30: Phase 111, falling water as drops; pixel water dropped (option A)
 
 - **Patrick:** after three days on pixel water (107 to 110b) it still heaped while

@@ -24,6 +24,10 @@ func _init() -> void:
 		_scroll_art()
 		quit()
 		return
+	if OS.get_cmdline_user_args().has("--beams"):
+		_beam_art()
+		quit()
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ICONS))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(HELD))
 	# Blocks: a 16x16 cut of the terrain texture as the icon, an 8x8 cut held in hand.
@@ -1144,3 +1148,44 @@ func _ring(img: Image, c: Vector2, r: float, col: Color) -> void:
 			var d := Vector2(x + 0.5, y + 0.5).distance_to(c)
 			if absf(d - r) <= 0.6:
 				img.set_pixel(x, y, col)
+
+
+## Phase 114: the support beams (placeholders, kept if they exist): an 8x8 object frame
+## each (assets/objects) and an icon. Beam: a post; cross beam: a crosspiece; diagonal
+## beams: braces rising right (diagonal_beam) or left (diagonal_beam_left).
+func _beam_art() -> void:
+	var wood := Color("8a5a33")
+	var dark := Color("5e3b20")
+	var light := Color("a8713f")
+	var shapes := {}
+	var post := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	post.fill_rect(Rect2i(2, 0, 4, 8), wood)
+	post.fill_rect(Rect2i(2, 0, 1, 8), light)
+	post.fill_rect(Rect2i(5, 0, 1, 8), dark)
+	shapes["beam"] = post
+	var cross := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	cross.fill_rect(Rect2i(0, 2, 8, 4), wood)
+	cross.fill_rect(Rect2i(0, 2, 8, 1), light)
+	cross.fill_rect(Rect2i(0, 5, 8, 1), dark)
+	shapes["cross_beam"] = cross
+	for left in [false, true]:
+		var d := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+		for i in 8:
+			var x := 7 - i if left else i
+			var y := 7 - i
+			for k in range(-1, 2):
+				var yy := y + k
+				if yy >= 0 and yy < 8:
+					d.set_pixel(x, yy, light if k < 0 else (dark if k > 0 else wood))
+		shapes["diagonal_beam_left" if left else "diagonal_beam"] = d
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/objects"))
+	for id: String in shapes:
+		var frame: Image = shapes[id]
+		var path := ProjectSettings.globalize_path("res://assets/objects/%s.png" % id)
+		if not FileAccess.file_exists(path):
+			frame.save_png(path)
+		var icon := _canvas()
+		var big := frame.duplicate() as Image
+		big.resize(16, 16, Image.INTERPOLATE_NEAREST)
+		icon.blend_rect(big, Rect2i(0, 0, 16, 16), Vector2i.ZERO)
+		_save_missing(icon, id, true)

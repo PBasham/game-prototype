@@ -668,12 +668,13 @@ tiles whose block is air (`VoxelLayer`, src/world/voxel_layer.gd). Materials are
   active and the last step's time. Console `voxnative on|off` switches.
 - Generated water dropped far away comes back within `water_load_tiles`, checked every
   `stream_interval` (0.25 s; Phase 98b, was 2 s, which flying fast outran).
-- Dev console: `waterspeed [passes] [reach]`, `water <w> <h>`, `boom [radius]`, `voxels`, and `fill sand <w> <h>` to drop sand.
+- Dev console: `watertune [name value]`, `water <w> <h>`, `boom [radius]`, `voxels`, and `fill sand <w> <h>` to drop sand.
 
-## Water (Phase 97)
+## Water (Phase 97; rules since Phase 112: Starbound's)
 
-Water works like Terraria: each tile holds an **amount** (`VoxelLayer.water`, 16 units a
-cell, 256 a full tile; fresh and salt kept apart).
+Each tile holds an **amount** (`VoxelLayer.water`, 16 units a cell, 256 a full tile;
+fresh and salt kept apart) and, while the step works on it, a **pressure**. Since Phase
+112 water moves by Starbound's rules (see "Flow" below), in C++ only (`WaterStep`).
 
 **Drawing (Phase 97e, like Terraria):** nothing is pre-drawn. Each tile's water is a
 few bytes in a small data texture per region of 16x16 tiles (`WaterView`,
@@ -742,54 +743,50 @@ a 16-tile region's edge.
   changes (filling, bottles) are encoded in C++ too, all at once (`encode_tiles`). Without
   the C++ step everything works as before. F3's perf lines: `water step (C++ call)`,
   `water C++ us_loop / us_settle / us_write / us_paint`, `water step (after C++)`.
-- **A body of water falls as one:** each pass also takes the water above every falling
-  tile (`_pass_from`, C++ `build_pass`), so an opened tank drops whole instead of peeling
-  off a row a step (the stripes).
-- **Light momentum (Patrick's pick b):** water that spreads onto open space keeps going
-  that way for `momentum_tiles` (3) tiles while it falls: each step it falls on a slant
-  (`_wmom`, C++ `mom`). A jet out of a window arcs and splashes out; it stops when it
-  lands. Pools still level Terraria's way. 0 = pure Terraria.
-- **Falling water as drops (Phase 111, `pour_pixels`, console `pourpixels on|off`):**
-  water that falls (or arcs) into open air leaves its tile as drops of up to 16 units,
-  drawn 2x2 pixels in the water's color. They fly with gravity (`drop_gravity` 0.12
-  px a step, top speed `drop_max_speed` 4), pushed sideways by the water beside them
-  (`drop_launch_speed` 1.5 at a full tile), slide down walls, and land in the tile they
-  hit (a splash when fast). Past `max_drops` (20000) water falls as tiles again. Drops
-  only exist in the C++ step, near the player, and don't count for swimming; saving lands
-  them all. Clients see the tile water only.
-- **Easing (Phase 111, `water_ease_units` 32):** a tile's drawn amount moves at most that
-  many units a step toward the real one, so pools rise and sink smoothly. 0 = draw at once.
+- **A body of water falls as one:** water above a tile that falls follows it in the same
+  step (C++ `fall`), so an opened tank drops whole instead of peeling off a row a step.
 
-**Flow (Phase 98, Terraria's rules):** each step runs `water_passes` (1 since Phase 104b;
-it was 4, which shot waterfalls sideways and dropped them far too fast) passes over the
-moving water, bottom row first, alternating left to right and right to left. In a pass,
-each tile:
-- **Too full** (sand or a block came in): the extra goes up, then sideways.
-- **Falls:** as much as the tile below has room for, salt first.
-- **Never up:** a room dug up into rock from under water stays dry.
-- **Evens out sideways, Terraria's way:** if it can't fall, it and the open tiles beside
-  it, up to `water_reach` (2 since Phase 104b, was 3) each side, all take the average at once (a tile that can't
-  hold it keeps what fits; leftover units stay with the tiles that had the most). Tiles
-  within a unit of each other count as level. So a flood front moves up to
-  `water_reach` tiles a pass (`water_passes` x `water_reach` x 30 a second), and
-  surfaces go flat in a moment, with no sloshing. Slower settings show the flood as a
-  creeping wave (Terraria's feel); try them live with console `waterspeed <passes> <reach>`.
-- **Evening out a row:** a row of resting water side by side (whole open tiles, not
-  falling) is evened out exactly, up to `settle_max_run` (512) tiles at once, so small
-  differences can't add up into a slope across a wide lake.
-- **Thin water** (under two cells) doesn't spread onto dry ground (it does off an edge,
-  and over water, where it joins the surface), so a bucket on flat ground becomes an
-  even layer and stops. A lone drop under a cell dries up when it settles.
-- **Salt under fresh:** salt water sinks through fresh (`salt_sink_units` 16 a step
-  swap places), so a bit of sea water poured into a pond sits at the bottom instead of
-  turning the pond salty. Fresh water is never turned into salt or salt into fresh.
+**Flow (Phase 112, Starbound's rules, `WaterStep::step`):** each step works on the moving
+tiles near the player (`sim_radius_tiles`, at most `water_max_cells` 40000), bottom row
+first. Left or right goes first at random each tile, each step, so nothing drifts to one
+side. In order:
+1. **Weight:** a tile's pressure is at least the pressure of the tile above plus that
+   tile's water (in full tiles).
+2. **Pressure spreads** through the body: with each neighbor, `water_pressure_spread`
+   (0.3) of the difference evens out; going down adds a tile's weight, going up takes one.
+3. **Open air above:** a surface tile's pressure is just its own water.
+4. **Pressure pushes sideways** inside the body (into a neighbor at least as full):
+   `water_pressure_push` (0.2) tiles of water per tile of pressure difference. This can
+   squeeze a tile past full, up to `water_overfill` (0.25) more.
+5. **Squeezed water leaks out:** up `water_climb` (0.1) of the extra a step (so water
+   climbs slowly up the far side of a U-tube, or up a shaft dug from a flooded cave, to
+   the level of the water feeding it), sideways and down `water_overfill_side` and
+   `water_overfill_down` (0.5).
+6. **Falls** into the tile below, up to full (the water above follows), then **levels**
+   sideways: `water_lateral` (0.4) of the difference moves to a lower neighbor, over
+   `water_lateral_passes` (3) passes a step. Falling water doesn't spread sideways in the
+   air (a stream stays a stream). A block or sand coming into water pushes the extra out
+   (up, sideways, down); what fits nowhere is lost.
+- **Density (Patrick, Phase 112: sink, never blend):** the heavier liquid (`salt_density`
+  1.025 vs `fresh_density` 1.0) sinks under the lighter: on top of it, `salt_sink_units`
+  (16) a step swap places; beside it (two full tiles), it spreads along the row, sliding
+  under, and each column sorts into layers again. Moving down takes the heavier layer
+  first, up or sideways the lighter (the top one), so layers don't blend.
+- **Pressure is remembered** between steps in C++ (not saved); water the step hasn't
+  seen starts with the weight of the column above it. `WaterStep.pressure_at(tile)`.
 - **The sea is endless:** tiles where the generator put sea water refill to full
   (`ocean_endless`, on). Lakes and ponds are finite. Saves keep the generator's water
   marks of changed chunks (meta `chunk_water`, Phase 97b), so the sea stays endless and
   ponds whose water was never loaded come back after a reload. Worlds saved before 97b
   have no marks for their changed chunks: ponds there may be missing.
-- **Sleep:** a tile that hasn't moved for `water_sleep_steps` (20) stops being stepped
-  until something next to it changes. A level lake costs nothing.
+- **Sleep:** a tile whose amount and pressure (by more than `water_pressure_liven` 0.02)
+  haven't changed for `water_sleep_steps` (20) stops being stepped until something next
+  to it changes. A level lake costs nothing. A lone drop under a cell dries up.
+- **Tuning live:** console `watertune` lists the values, `watertune climb 0.2` sets one
+  (names: lateral, passes, spread, push, overfill, climb, side, down, liven, sink,
+  fresh_density, salt_density).
+- **Without the C++ library** water stays put (the GDScript copy of the rules was removed
+  in Phase 112, Patrick's pick). Sand still has both.
 - **Counting:** `count_in(tile, &"water")` is the fresh amount rounded to cells, so
   bottles, buckets, the Siphon, catchers and barrels work in cells as before.
 

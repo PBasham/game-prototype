@@ -16,7 +16,9 @@ const TAB_H := 12
 const DETAIL_W := 132
 const ROW_H := 20
 const RECIPE_ROWS := 8
-const TABS: Array[String] = ["Items", "Entities", "Recipes", "Log"]
+const TABS: Array[String] = ["Items", "Entities", "Recipes", "Log", "Journal"]
+## Phase 113: the Journal tab (O): the character's thoughts, like the Log tab.
+const JOURNAL_TAB := 4
 ## The Log tab (Phase 84): one line a message, newest first.
 const LOG_ROW_H := 11
 const LOG_STAMP_W := 62
@@ -65,6 +67,8 @@ func title_right() -> String:
 			return "%d / %d found" % [p.x, p.y]
 		3:
 			return "%d message%s" % [c.messages.size() if c else 0, "" if c and c.messages.size() == 1 else "s"]
+		JOURNAL_TAB:
+			return "%d entr%s" % [c.journal.size() if c else 0, "y" if c and c.journal.size() == 1 else "ies"]
 	return ""
 
 
@@ -77,7 +81,7 @@ func _top() -> float:
 
 
 func tab_rect(i: int) -> Rect2:
-	return Rect2(PAD + i * 46, BODY_TOP, 44, TAB_H)
+	return Rect2(PAD + i * 36, BODY_TOP, 34, TAB_H)  # five fit before the search box
 
 
 func cell(i: int) -> Rect2:
@@ -126,7 +130,7 @@ func _list_size() -> int:
 			return _items().size()
 		1:
 			return _enemies().size()
-		3:
+		3, JOURNAL_TAB:
 			return _log().size()
 	return _recipes().size()
 
@@ -138,8 +142,9 @@ func _log() -> Array[Dictionary]:
 	if c == null:
 		return out
 	var q := search.strip_edges().to_lower()
-	for i in range(c.messages.size() - 1, -1, -1):
-		var m := c.messages[i]
+	var lines := c.journal if tab == JOURNAL_TAB else c.messages
+	for i in range(lines.size() - 1, -1, -1):
+		var m := lines[i]
 		if q == "" or q in String(m["text"]).to_lower():
 			out.append(m)
 	return out
@@ -220,7 +225,7 @@ func hit(local: Vector2) -> Array:
 		for i in SUB_TABS.size():
 			if sub_tab_rect(i).has_point(local):
 				return [Part.SUB_TAB, i]
-	if tab == 3:
+	if tab == 3 or tab == JOURNAL_TAB:
 		return [Part.NONE, -1]
 	if tab != 2:
 		for i in _links.size():
@@ -267,14 +272,15 @@ func draw_body(font: Font) -> void:
 			_draw_enemies(font, h, hot_link)
 		2:
 			_draw_recipes(font, h)
-		3:
+		3, JOURNAL_TAB:
 			_draw_log(font)
 
 
 func _draw_log(font: Font) -> void:
 	var list := _log()
 	if list.is_empty():
-		_text(font, Vector2(PAD, _top() + 10), "Nothing yet. New recipes and spells you learn are listed here." if search == "" else "No messages match.", size.x - PAD * 2, UiSkin.DIM)
+		var empty := "Nothing written yet." if tab == JOURNAL_TAB else "Nothing yet. New recipes and spells you learn are listed here."
+		_text(font, Vector2(PAD, _top() + 10), empty if search == "" else "No messages match.", size.x - PAD * 2, UiSkin.DIM)
 		return
 	var shown := _log_rows()
 	for i in range(scroll, mini(list.size(), scroll + shown)):
@@ -506,8 +512,8 @@ func _scroll_marks(font: Font, total: int, cols: int, rows_shown: int) -> void:
 
 func body_click(mb: InputEventMouseButton) -> void:
 	if mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		var cols := 1 if tab in [2, 3] else COLS
-		var shown := RECIPE_ROWS if tab == 2 else (_log_rows() if tab == 3 else _rows())
+		var cols := 1 if tab in [2, 3, JOURNAL_TAB] else COLS
+		var shown := RECIPE_ROWS if tab == 2 else (_log_rows() if tab in [3, JOURNAL_TAB] else _rows())
 		var rows := ceili(_list_size() / float(cols))
 		scroll = clampi(scroll + (1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 0, maxi(0, rows - shown))
 		return

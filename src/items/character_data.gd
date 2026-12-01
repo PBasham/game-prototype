@@ -206,6 +206,13 @@ var brews: Dictionary[StringName, bool] = {}
 ## and saved.
 var messages: Array[Dictionary] = []
 const LOG_MAX := 200
+## Phase 113: the journal, the character's own thoughts (data/journal), oldest first,
+## each {"t": stamp, "text": ...}, and which entries were written (id -> true: each once).
+var journal: Array[Dictionary] = []
+var journal_seen: Dictionary[StringName, bool] = {}
+## False until the character first wakes up in a world (Phase 113: a new character starts
+## with less hunger and thirst, and the journal's first lines). Old saves count as started.
+var started := false
 ## The coin pouch (Phase 76): every coin you have, as a copper total (Coins.split shows it
 ## by coin). Coins you pick up go here, not into the inventory. Kept when you die.
 var coins := 0
@@ -544,6 +551,15 @@ func learn_spell(spell_id: StringName) -> void:
 		spell_learned.emit(spell_id)
 
 
+## Phase 113: writes a journal line (once per entry id). False if already written.
+func write_journal(id: StringName, text: String, stamp: String) -> bool:
+	if journal_seen.has(id):
+		return false
+	journal_seen[id] = true
+	journal.append({"t": stamp, "text": text})
+	return true
+
+
 ## Adds a line to the message log, stamped with the in-game day and time.
 func log_message(text: String, stamp: String) -> void:
 	messages.append({"t": stamp, "text": text})
@@ -733,6 +749,12 @@ static func load_file(path: String) -> CharacterData:
 	for m: Variant in d.get("messages", []):
 		if m is Array and (m as Array).size() >= 2:
 			c.messages.append({"t": String(m[0]), "text": String(m[1])})
+	for m: Variant in d.get("journal", []):
+		if m is Array and (m as Array).size() >= 2:
+			c.journal.append({"t": String(m[0]), "text": String(m[1])})
+	for id: String in d.get("journal_seen", []):
+		c.journal_seen[StringName(id)] = true
+	c.started = bool(d.get("started", true))
 	c.coins = int(d.get("coins", 0))
 	for id: String in d.get("slain", {}):
 		c.slain[StringName(id)] = int(d["slain"][id])
@@ -856,6 +878,9 @@ func to_dict() -> Dictionary:
 		"seen_items": seen_items.keys().map(func(k: StringName) -> String: return String(k)),
 		"brews": brews.keys().map(func(k: StringName) -> String: return String(k)),
 		"messages": messages.map(func(m: Dictionary) -> Array: return [m["t"], m["text"]]),
+		"journal": journal.map(func(m: Dictionary) -> Array: return [m["t"], m["text"]]),
+		"journal_seen": journal_seen.keys().map(func(k: StringName) -> String: return String(k)),
+		"started": started,
 		"command_slot": true,
 		"coins": coins,
 		"slain": _slain_dict(), "seen_drops": _drops_dict()}

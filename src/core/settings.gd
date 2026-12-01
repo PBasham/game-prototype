@@ -23,6 +23,10 @@ const DEFAULTS := {
 	"debug": {
 		"show_overlay": true,
 	},
+	"gameplay": {
+		## Phase 113: journal lines also show as a note at the top of the screen.
+		"journal_notes": true,
+	},
 }
 
 ## Zoom range for the settings slider.

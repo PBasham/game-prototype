@@ -56,6 +56,44 @@ climbing reset the fall. Falls are the only damage so far; enemies come later.
 Spells, Fly included, don't make you hungry. With the world's Hunger option off, the bar
 stays full.
 
+## Survival tiers (Phase 113)
+
+How fed and watered you are changes how well you work (`Player`, "Nourishment" exports;
+`nourishment()`, `nourish_stat()`, `nourish_effects()`). Only while the world's Hunger or
+Thirst drains; shown in the buff row (Hunger or Thirst bar icon, red when it hurts; hover
+it for what it does; it can't be ended).
+
+| Tier | When | Effect |
+| --- | --- | --- |
+| Well Fed | both above `well_fed_above` (0.75) | `well_fed_mana_regen` +0.15 (mana refills 15% faster) |
+| Hungry / Thirsty | either under `hungry_below` (0.25) | `hungry_mana_regen` -0.2, `hungry_magic_damage` -0.15, `hungry_mining_speed` -0.15 (mining and chopping) |
+| Starving / Parched | either at 0 | the same, plus the damage above (no health regen) |
+
+**A new character** (Phase 113) wakes up with `start_hunger` and `start_thirst` (0.6) of
+full, so the first thing to do is find water and food. A small pond is always near spawn
+(world-generation.md, "Ponds"). Characters from older saves count as started
+(`CharacterData.started`).
+
+## The journal (Phase 113)
+
+The character's own thoughts as gentle nudges (`Journal`, src/world/journal.gd, the
+World's `Journal` node). Each line is a `JournalEntryData` in `data/journal/` (edit the
+words there): `trigger`, `text`, `order`, `needs_survival` (only while hunger or thirst
+drains). Each is written once per character (`CharacterData.journal`, `journal_seen`,
+saved) and shows as a note under the top bar for 7 seconds (`Hud.journal_note_seconds`;
+more queue up). The Catalog's **Journal** tab (**O**) lists them all, newest first.
+Settings: "Journal notes on screen" turns the notes off (the journal still keeps them).
+
+| Trigger | When |
+| --- | --- |
+| `woke` | a new character's first moments in a world |
+| `found_water` | fresh water within `water_tiles` (8) |
+| `hungry` / `thirsty` | under `needs_below` (0.5) |
+| `dusk` | `dusk_hours` (1.5) before sunset |
+| `night`, `morning` | the first night; the first morning after it |
+
+Console: `journal` lists, `journal <trigger>` writes one, `journal reset` forgets them.
+
 ## Thirst (Phase 54)
 
 A fourth bar under hunger (`Player`, "Thirst" exports):

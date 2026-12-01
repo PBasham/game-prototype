@@ -166,8 +166,8 @@ One table per biome and layer. Only `forest_surface` exists so far.
 |---|---|---|
 | `biome`, `layer` | forest, SURFACE | Where it applies. The biome is counted from the ground around the player (`World.biome_at`, world-generation.md), so Dark Forest blocks decide it. |
 | `max_depth_tiles` | 20 | SURFACE: the player and each spawn spot must be no deeper than this below the world's natural surface. Deeper, nothing spawns (no underground tables yet). |
-| `day_seconds` / `night_seconds` | 10 / 6 | Average seconds between spawns. Lower = more often. |
-| `max_day` / `max_night` | 5 / 6 | Most enemies around the player before spawning stops. |
+| `day_seconds` / `night_seconds` | 10 / 6 | Average seconds between spawns. Lower = more often. Forest surface: 30 by day (Phase 113: gentler days, the first morning is about survival). |
+| `max_day` / `max_night` | 5 / 6 | Most enemies around the player before spawning stops. Forest surface: 2 by day (Phase 113). |
 | `entries` | | `SpawnEntry` list: `enemy`, `weight`, `day`, `night`, `conditions`. |
 
 **Which enemy:** each entry's chance is its weight divided by the total weight of the

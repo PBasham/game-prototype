@@ -346,6 +346,15 @@ extends GameData
 @export var pond_spawn_clear := 40
 ## Spots tried in each pond_spacing stretch to find flat enough ground (Phase 81).
 @export_range(1, 20) var pond_tries := 6
+## Phase 113: a small fresh pond is always near spawn (a new character's first drink):
+## its width and depth (tiles), and how far its middle may be from spawn (tried nearest
+## first, both sides; never inside the flat spawn area, spawn_flat_radius, or its banks).
+## Off: no guaranteed pond.
+@export var spawn_pond := true
+@export var spawn_pond_width := 10
+@export var spawn_pond_depth := 3
+@export var spawn_pond_near := 14
+@export var spawn_pond_far := 70
 ## Phase 88: higher ground beside a pond or lake slopes down to the water over this share
 ## of its half width (at least pool_bank_min tiles), instead of a cliff.
 @export_range(0.0, 2.0) var pool_bank_ratio := 0.7

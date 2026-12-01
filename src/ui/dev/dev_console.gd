@@ -370,41 +370,13 @@ func _register() -> void:
 	_add("pos", "pos", "Your tile position.", func(_a: PackedStringArray) -> void:
 		var t := world.wrap_tile(world.world_to_tile(world.player.global_position))
 		_print("tile %d, %d" % [t.x, t.y]))
-	_add("waterspeed", "waterspeed [passes] [reach]", "Water flow speed (Phase 98b): passes a step (1 to 8) and how many tiles a pass reaches each side (1 to 3). Without numbers: shows them.", func(a: PackedStringArray) -> void:
-		var v := world.voxels
-		if a.size() >= 1 and a[0].is_valid_int():
-			v.water_passes = clampi(int(a[0]), 1, 8)
-		if a.size() >= 2 and a[1].is_valid_int():
-			v.water_reach = clampi(int(a[1]), 1, 3)
-		_print("Water: %d passes a step, reach %d (up to %d tiles a second)." % [v.water_passes, v.water_reach,
-			int(v.water_passes * v.water_reach * v.ticks_per_second)]))
-	_add("voxnative", "voxnative [on|off]", "The water and sand step: native C++ (on) or the GDScript one (off), to compare (Phase 85b).", func(a: PackedStringArray) -> void:
+	_add("voxnative", "voxnative [on|off]", "The sand step: native C++ (on) or the GDScript one (off), to compare (Phase 85b). Water is C++ only (Phase 112): off stops it.", func(a: PackedStringArray) -> void:
 		if world.voxels._native == null:
 			_print("The native step didn't load (addons/voxel_native): GDScript only.")
 			return
 		if a.size() == 1:
 			world.voxels.use_native = a[0] != "off"
 		_print("Water step: %s." % ("native" if world.voxels.native_on() else "GDScript")))
-	_add("waterfix", "waterfix kinds | wake [radius]", "Debug stuck water (Phase 85c): kinds = the native step forgets what it knew of the terrain; wake = every water tile within radius (64) moves again.", func(a: PackedStringArray) -> void:
-		if a.is_empty():
-			_print("Usage: waterfix kinds | wake [radius]")
-			return
-		if a[0] == "kinds":
-			if world.voxels._native:
-				world.voxels._native.call("forget_kinds")
-			if world.voxels._water_native:
-				world.voxels._water_native.call("forget_kinds")
-			_print("Terrain forgotten: if stuck water moves now, tell Claude 'kinds'.")
-		elif a[0] == "wake":
-			var r := int(a[1]) if a.size() > 1 and a[1].is_valid_int() else 64
-			var at := world.wrap_tile(world.world_to_tile(world.player.global_position))
-			var n := 0
-			for t: Vector2i in world.voxels.water:
-				var dx := absi(posmod(t.x - at.x + world.data.width / 2, world.data.width) - world.data.width / 2)
-				if dx <= r and absi(t.y - at.y) <= r:
-					world.voxels._wactive[t] = 0
-					n += 1
-			_print("Woke %d water tiles: if stuck water moves now, tell Claude 'wake'." % n))
 	_add("loadtimes", "loadtimes", "How long loading this world took, part by part (Phase 85d). Copy it to Claude.", func(_a: PackedStringArray) -> void:
 		for line in world.load_report():
 			_print(line))
@@ -673,11 +645,11 @@ func _register() -> void:
 	_add("watertest", "watertest [seed]", "Start the Water Test World (Phase 104; same seed = same rigs, none = random).", func(a: PackedStringArray) -> void:
 		var s := int(a[0]) if a.size() > 0 and a[0].is_valid_int() else -1
 		Game.start_world(WorldInfo.water_test(s), DevCli.character()))
-	_add("pourpixels", "pourpixels on|off", "Phase 111: water falling into open air falls as drops (on) or as tiles, the old way (off).", func(a: PackedStringArray) -> void:
-		if a.size() > 0:
-			world.voxels.pour_pixels = a[0] == "on"
-		_print("Falling water as drops: %s." % ("on" if world.voxels.pour_pixels else "off")))
-	_add("rigfilm", "rigfilm [rig] [folder] [quit]", "Water Test World: filmstrips of the rigs (the tile water and its falling drops), rig_N.png in the folder (/tmp/rigs); rig 0 = all. quit: close the game when done.", func(a: PackedStringArray) -> void:
+	_add("prologue", "prologue", "Phase 114: start the prologue (scenes/prologue/prologue.tscn) with this character.", func(_a: PackedStringArray) -> void:
+		Game.start_world(WorldInfo.prologue(), DevCli.character()))
+	_add("journal", "journal [trigger|reset]", "Phase 113: writes a journal trigger's lines (woke, found_water, hungry, thirsty, dusk, night, morning); reset forgets which were written.", _journal)
+	_add("watertune", "watertune [name value]", "Phase 112 water tunables (Starbound's rules): without arguments lists them; e.g. watertune climb 0.2.", _watertune)
+	_add("rigfilm", "rigfilm [rig] [folder] [quit]", "Water Test World: filmstrips of the rigs (the tile water), rig_N.png in the folder (/tmp/rigs); rig 0 = all. quit: close the game when done.", func(a: PackedStringArray) -> void:
 		if not world.generator is WaterTestGenerator:
 			_print("Only in the Water Test World.")
 			return
@@ -1186,3 +1158,37 @@ func _station(a: PackedStringArray) -> void:
 		world.hud.set_open(true)
 	world.hud.open_virtual_station(pick)
 	_print("Opened %s (tier %d)." % [pick.display_name, pick.station_tier])
+
+
+const _WATER_TUNES := {
+	"lateral": "water_lateral", "passes": "water_lateral_passes", "spread": "water_pressure_spread", "push": "water_pressure_push",
+	"overfill": "water_overfill", "climb": "water_climb", "side": "water_overfill_side",
+	"down": "water_overfill_down", "liven": "water_pressure_liven", "sink": "salt_sink_units",
+	"fresh_density": "fresh_density", "salt_density": "salt_density",
+}
+
+
+func _watertune(a: PackedStringArray) -> void:
+	var v := world.voxels
+	if a.size() >= 2 and _WATER_TUNES.has(a[0]) and a[1].is_valid_float():
+		var prop: String = _WATER_TUNES[a[0]]
+		v.set(prop, int(a[1]) if typeof(v.get(prop)) == TYPE_INT else float(a[1]))
+	elif a.size() > 0:
+		_print("Unknown: %s. Names: %s" % [a[0], ", ".join(_WATER_TUNES.keys())])
+		return
+	var parts: Array[String] = []
+	for k: String in _WATER_TUNES:
+		parts.append("%s %s" % [k, str(v.get(_WATER_TUNES[k]))])
+	_print("Water: " + ", ".join(parts))
+
+
+func _journal(a: PackedStringArray) -> void:
+	var c := world.character
+	if a.is_empty():
+		_print("Journal: %d lines, written: %s" % [c.journal.size(), ", ".join(c.journal_seen.keys())])
+	elif a[0] == "reset":
+		c.journal.clear()
+		c.journal_seen.clear()
+		_print("Journal cleared")
+	else:
+		_print("%d line(s) written" % world.journal.fire(StringName(a[0])))

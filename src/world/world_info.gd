@@ -57,6 +57,17 @@ static func water_test(world_seed: int = -1) -> WorldInfo:
 	return info
 
 
+## Phase 114: the prologue (scenes/prologue/prologue.tscn), a new character's first
+## scene. Never saved; no hunger or thirst there.
+static func prologue() -> WorldInfo:
+	var info := WorldInfo.create("Prologue", WorldData.Size.TINY, 1)
+	info.kind = &"prologue"
+	info.temporary = true
+	info.hunger = false
+	info.thirst = false
+	return info
+
+
 ## A seed from text: numbers are used as is, anything else is hashed, empty is random.
 static func seed_from_text(text: String) -> int:
 	text = text.strip_edges()

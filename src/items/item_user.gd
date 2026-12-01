@@ -1103,7 +1103,7 @@ func _on_impact(item: ItemData) -> void:
 		Mode.PLACE_OBJECT:
 			var id := world.objects.index_of(item.places_object)
 			for t in valid:
-				if p.held_count() > 0 and world.request_place_object(t, id, p.facing < 0):
+				if p.held_count() > 0 and not world.locked(t) and world.request_place_object(t, id, p.facing < 0):
 					p.take_held()
 		Mode.SHOOT:
 			if fire_ammo(item, p.casting_hand_position(), cursor()):
@@ -1125,13 +1125,13 @@ func _on_impact(item: ItemData) -> void:
 			var id := world.blocks.index_of(item.places_block)
 			for t in valid:
 				var cost := world.place_cost(t, item)
-				if p.can_take_held(cost) and world.request_place_block(t, id):
+				if not world.locked(t) and p.can_take_held(cost) and world.request_place_block(t, id):
 					p.take_held(cost)
 		Mode.PLACE_WALL:
 			var id := world.walls.index_of(item.places_wall)
 			for t in valid:
 				var cost := world.place_cost(t, item, true)
-				if p.can_take_held(cost) and world.request_set_wall(t, id):
+				if not world.locked(t) and p.can_take_held(cost) and world.request_set_wall(t, id):
 					p.take_held(cost)
 		Mode.PLANT_TREE:
 			for g in valid:
@@ -1141,7 +1141,7 @@ func _on_impact(item: ItemData) -> void:
 		Mode.PLANT_GRASS:
 			for t in valid:
 				var grass := world.blocks.grass_of(world.data.get_block(t.x, t.y))  # dirt's own grass
-				if p.held_count() > 0 and grass > 0 and world.request_set_block(t, grass):
+				if p.held_count() > 0 and grass > 0 and not world.locked(t) and world.request_set_block(t, grass):
 					p.take_held()
 	if not back and (item.kind == ItemData.Kind.TOOL or item.kind == ItemData.Kind.WEAPON):
 		_cut_flowers_in_swing()
@@ -1826,12 +1826,12 @@ func _instant_use(p: Player) -> void:
 		match mode:
 			Mode.PLACE_BLOCK:
 				cost = world.place_cost(t, _item)
-				done = p.can_take_held(cost) and world.request_place_block(t, world.blocks.index_of(_item.places_block))
+				done = not world.locked(t) and p.can_take_held(cost) and world.request_place_block(t, world.blocks.index_of(_item.places_block))
 			Mode.PLACE_WALL:
 				cost = world.place_cost(t, _item, true)
-				done = p.can_take_held(cost) and world.request_set_wall(t, world.walls.index_of(_item.places_wall))
+				done = not world.locked(t) and p.can_take_held(cost) and world.request_set_wall(t, world.walls.index_of(_item.places_wall))
 			Mode.PLACE_OBJECT:
-				done = world.request_place_object(t, world.objects.index_of(_item.places_object), p.facing < 0)
+				done = not world.locked(t) and world.request_place_object(t, world.objects.index_of(_item.places_object), p.facing < 0)
 		if done:
 			p.take_held(cost)
 

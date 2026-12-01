@@ -529,6 +529,7 @@ func _place_ponds() -> void:
 	_ponds.clear()
 	_pool_sand.clear()
 	_bed_noise = _noise(71, 1.0 / 9.0)
+	_place_spawn_pond()
 	# Lakes first (Phase 81), then ponds between them; both are fresh water.
 	if s.lake_spacing >= 40 and s.lake_chance > 0.0:
 		_place_pools(s.lake_spacing, s.lake_chance, s.lake_width_min, s.lake_width_max,
@@ -539,6 +540,24 @@ func _place_ponds() -> void:
 	_water_top = _sea
 	for p in _ponds:
 		_water_top = mini(_water_top, int(p.w))
+
+
+## Phase 113: a small pond near spawn, nearest spot first, alternating sides; if the ground
+## is too steep everywhere, again allowing twice the slope.
+func _place_spawn_pond() -> void:
+	var s := settings
+	if not s.spawn_pond:
+		return
+	var half := s.spawn_pond_width * 0.5
+	var bank := maxf(half * s.pool_bank_ratio, float(s.pool_bank_min))
+	var near := maxi(s.spawn_pond_near, ceili(s.spawn_flat_radius + half + bank + 1.0))
+	for slope in [s.pond_max_slope, s.pond_max_slope * 2]:
+		for dist in range(near, s.spawn_pond_far + 1, 2):
+			for side in [1, -1]:
+				var c := posmod(s.spawn_x + side * dist, width)
+				# Its banks must stay off the spawn spot itself.
+				if _try_pool(c, half, float(s.spawn_pond_depth), slope, int(dist - half - 4.0)) != Vector4.ZERO:
+					return
 
 
 ## Places pools of fresh water (lakes or ponds): one spot per `spacing` columns with

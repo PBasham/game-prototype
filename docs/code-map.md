@@ -610,7 +610,42 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
-## Phase 111: falling water as drops, easing (pixel water removed)
+## Phase 114: the prologue scene
+
+| Change | Where |
+| --- | --- |
+| The scene | `scenes/prologue/prologue.tscn` (layers Blocks, Walls, Decor, Water; Objects; Areas; Spawn), `scenes/prologue/palette.tres` + `palette_ids.json` (from `tools/make_prologue_palette.gd`); first layout `tools/make_prologue_layout.gd` |
+| Scene pieces | `src/world/prologue/prologue_object.gd` (`PrologueObject`), `prologue_area.gd` (`PrologueArea`: BREAKABLE, CHECKPOINT, JOURNAL, TRIGGER) |
+| Reading and building | `src/world/prologue/prologue_map.gd` (`PrologueMap`), `src/world/generation/prologue_generator.gd` (`PrologueGenerator`, `ORIGIN`) |
+| Running | `src/world/prologue/prologue.gd` (`Prologue`: furniture, clock, peaceful, areas, `locked`, `checkpoint`, `triggered`); `World.prologue`, `World.locked` (in `_damage_tile`, `request_set_shape`; `PlantLayer.request_hit_tree`; `ItemUser` placing), `respawn_position`; `WorldInfo.prologue()`; `Journal.write_entry`; data/journal `prologue_*` (trigger `area`) |
+| Starting it | main menu Dev "Prologue", console `prologue`, `-- --world=prologue` |
+| Beams | data/objects, data/items, data/recipes `beam`, `cross_beam`, `diagonal_beam`, `diagonal_beam_left`; art `tools/make_item_art.gd -- --beams` |
+| Tests | `tests/unit/test_prologue.gd` |
+| Docs | docs/prologue.md |
+
+## Phase 113: the first day
+
+| Change | Where |
+| --- | --- |
+| Survival tiers | `Player` "Nourishment" exports, `nourishment`, `nourish_stat` (mana regen at the regen site, `stat` adds magic_damage and mining_speed), `nourish_effects`; HUD `buff_entries` adds them (`_nourish_spell`, keys `sick_*`, drawn with the status icons) |
+| New character start | `CharacterData.started` (old saves: true), `World` (after loading hunger and thirst), `Player.start_hunger`, `start_thirst` |
+| Journal | `src/world/journal.gd` (`Journal`: triggers, `fire`, `wake`, `written`), `src/items/journal_entry_data.gd`, `data/journal/*.tres`, `CharacterData.journal`, `journal_seen`, `write_journal`; HUD `show_journal_note`, `_draw_journal_note`, `toggle_journal` (action `journal`, O); `CatalogWindow.JOURNAL_TAB`; Settings `gameplay/journal_notes` (pause menu checkbox); console `journal` |
+| Gentler days | `data/spawns/forest_surface.tres` (`day_seconds` 30, `max_day` 2) |
+| Spawn pond | `ForestGenSettings` `spawn_pond*`, `ForestGenerator._place_spawn_pond` |
+| Tests | `tests/unit/test_first_day.gd` |
+
+## Phase 112: Starbound's water (C++ only)
+
+| Change | Where |
+| --- | --- |
+| The rules | `native/src/water_step.cpp` `WaterStep::step` (weight, pressure spread, open air, sideways push, overfill leaks, fall + `sink`, leveling passes), `fall` (the column above follows), `move` (heavier down first, lighter up and sideways), `sink` (density: down and along a row), `squeeze_out`, `pres` / `set_pres` (lazy: the column's weight), `pressure` map (remembered, not saved), `pressure_at`, `coin` (left or right first); `reset_pass` forgets pressure |
+| Kept from before | kinds, `capacity`, the sea refill, sleeping, the write-back and wake, `paint_after` / `encode` / `encode_fringe` (the picture), `pours`, `flow` events, `chunks` |
+| GDScript | `VoxelLayer` exports `water_lateral`, `water_lateral_passes`, `water_pressure_spread`, `water_pressure_push`, `water_overfill`, `water_climb`, `water_overfill_side`, `water_overfill_down`, `water_pressure_liven`, `water_max_cells`, `fresh_density`, `salt_density`; `water_step` only calls `_native_water_step` |
+| Console | `watertune [name value]` (`dev_console.gd` `_WATER_TUNES`, `_watertune`) |
+| Tests | `tests/unit/test_native_water.gd` rewritten (levels flat and sleeps, ledge, falls as one, U-tube climbs slowly, salt under fresh without blending, wide lake flat) |
+| Removed | the GDScript water rules (`_pass_from`, `_flow`, `_spread`, `_settle_runs`, `_rests`, `_on_water`, `_alone`, `_wmom`, `_wpending`, `_wpass`, `_wchanged`), Terraria flow in C++ (`flow`, `spread`, `settle_runs`, `build_pass`, `rests`, `on_water`, momentum), the Phase 111 drops and easing, exports `water_passes`, `water_reach`, `settle_max_run`, `momentum_tiles`, `pour_pixels`, `drop_*`, `max_drops`, `water_ease_units`; console `waterspeed`, `waterfix`, `pourpixels` |
+
+## Phase 111: falling water as drops, easing (pixel water removed; drops and easing removed in 112)
 
 | Change | Where |
 | --- | --- |
