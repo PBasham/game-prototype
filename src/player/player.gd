@@ -36,11 +36,12 @@ signal selection_changed(slot: int)
 signal concentration_changed(spell: SpellData)
 
 const TILE := float(World.TILE)
+## The default body's sheet; the doll draws the look's body (BodyTypes).
 const SHEET := "res://assets/sprites/scholar"
 const PALETTE := "res://assets/sprites/scholar_palette.tres"
 const DEFAULT_LOOK := "res://assets/sprites/scholar_look.tres"
 
-## Colors and hairstyle. Null uses assets/sprites/scholar_look.tres.
+## Body type, colors and hairstyle. Null uses assets/sprites/scholar_look.tres.
 @export var look: CharacterLook:
 	set(v):
 		look = v
@@ -386,9 +387,10 @@ func _ready() -> void:
 	_breath_bar.player = self
 	_breath_bar.visible = false
 	add_child(_breath_bar)
-	_doll.setup(DollRig.load_from(SHEET), load(PALETTE) as CharacterPalette)
-	_doll.look = look if look else load(DEFAULT_LOOK) as CharacterLook
-	_doll_sheet = SHEET
+	var start_look: CharacterLook = look if look else load(DEFAULT_LOOK) as CharacterLook
+	_doll_sheet = BodyTypes.sheet(start_look.body)
+	_doll.setup(DollRig.load_from(_doll_sheet), load(PALETTE) as CharacterPalette)
+	_doll.look = start_look
 	if doll_grid or doll_art != "1x" or doll_turn != "basic":
 		set_doll_render.call_deferred(doll_grid, doll_art, doll_turn)
 	if body_kind == "3d":
@@ -443,8 +445,9 @@ func set_doll_render(grid: bool, art: String, turn: String) -> String:
 	var suffix := {"1x": "", "2x": "@x2n", "2x_smooth": "@x2s"}[art] as String
 	if turn == "rotsprite":
 		suffix = {"1x": "@x4s", "2x": "@x4ns", "2x_smooth": "@x4s"}[art]
-	var sheet := SHEET + suffix
-	if sheet != _doll_sheet:
+	var sheet := BodyTypes.sheet(_doll.body) + suffix
+	_doll.sheet_suffix = suffix
+	if _doll.rig == null or sheet != _doll.rig.sheet_path:
 		if not FileAccess.file_exists(sheet + ".json"):
 			return "Missing %s: run python3 tools/upscale_doll.py" % sheet
 		_doll.setup(DollRig.load_from(sheet), load(PALETTE) as CharacterPalette)

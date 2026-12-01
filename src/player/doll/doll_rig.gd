@@ -24,6 +24,8 @@ extends RefCounted
 
 const CHANNELS: Array[StringName] = [&"legs", &"body", &"back_arm", &"front_arm"]
 
+## Sheet this rig was read from (no extension), e.g. "res://assets/sprites/scholar_f@x2n".
+var sheet_path := ""
 ## The parts texture (one row per layer).
 var texture: Texture2D
 ## Art pixels per original art pixel: 1 for the Aseprite export, 2 or 4 for the upscaled
@@ -109,6 +111,7 @@ func part_index(part_name: String) -> int:
 
 
 func _load(base_path: String) -> void:
+	sheet_path = base_path
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base_path + ".json"))
 	texture = load(base_path + "_parts.png") as Texture2D
 	frame_size = Vector2i(int(meta.frame_size[0]), int(meta.frame_size[1]))

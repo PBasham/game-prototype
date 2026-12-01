@@ -316,6 +316,14 @@ legs, body and head are frames, or legs can be posed in code too (`PaperDoll.leg
 console `legs`, see "Legs posed in code"). Held item motion: `data/item_types/`. Colors:
 `tools/make_character_palette.gd`. Everything is in [character-art.md](character-art.md).
 
+Body types (Phase character-type-2): `src/player/doll/body_types.gd` (`BodyTypes.BODIES`:
+label, sheet, armor suffix), `CharacterData.body` -> `CharacterLook.body`, the doll
+switches sheets in `PaperDoll.set_body` (look setter) and dresses each body with
+`fitted_overlay`. The feminine body: `art/Scholar-casual-2.aseprite` ->
+`assets/sprites/scholar_f`. Hairstyles: `assets/sprites/hair/*.png` plus `hair.json`
+(offsets, `CharacterData.hair_offset`), placeholders from `tools/make_hair_art.py`.
+Menu row: `_show_new_character` in `main_menu.gd`. Console `look`.
+
 Render test (Phase 19, console `doll`): `src/player/doll/doll_canvas.gd` (own pixel
 grid), `Player.set_doll_render` (picks the sheet and canvas), the "Motion extras"
 exports and `land()` on the doll, `DollRig.art_scale` / `rect_base` (upscaled sheets),

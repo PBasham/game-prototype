@@ -7,6 +7,10 @@ the version also goes in `project.godot` (`application/config/version`).
 ## Unreleased
 
 ### New
+- **Body type** on the New Character page: Masculine or Feminine. The feminine Scholar
+  has her own drawn body, and copper and iron armor are fitted to it.
+- **Ten new hairstyles:** Buzz, Side Part, Spiky, Curly, Shaggy, Bob, Long, Ponytail,
+  Bun and Braid. Any hairstyle works on either body, and every one takes your hair color.
 - **Wiring**: a Wrench, copper Wire, Actuators, Levers and Buttons (Anvil and
   Workbench). Wire a Lever to actuated blocks and flip it: the blocks switch off (you and
   water pass through) and back on.
@@ -80,6 +84,9 @@ the version also goes in `project.godot` (`application/config/version`).
 - Water settling into staircase slopes instead of spreading flat after an explosion.
 
 ### Try this
+- Make a new character, switch the Body to Feminine and cycle through the hairstyles.
+- Put copper or iron armor on a feminine character and check how it fits while running
+  and jumping.
 - Build a water gate: actuated glass under a pond, wired to a Lever.
 - Cannonball into a pond and watch the ripples spread.
 - Float your crossbow with Multishot and Homing and clear a cave of slimes.

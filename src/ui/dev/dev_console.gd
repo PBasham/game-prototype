@@ -325,6 +325,7 @@ func _register() -> void:
 			world.player.hunger = clampf(float(a[0]), 0.0, world.player.max_hunger)
 		_print("Hunger %d." % roundi(world.player.hunger)))
 	_add("color", "color <group> <hex|reset>", "Recolor the character: skin, hair, tunic, trim, pants, leather (saved).", _color)
+	_add("look", "look [body masculine|feminine] [hair <style>|bald]", "Change the character's body type or hairstyle (saved). No arguments: what's set and the choices.", _look)
 	_add("equip", "equip <item>", "Equip armor, an accessory, a book or a conduit (no item needed).", _equip)
 	_add("clear", "clear", "Empty the inventory.", func(_a: PackedStringArray) -> void:
 		for i in world.character.inventory.size:
@@ -897,6 +898,32 @@ func _color(a: PackedStringArray) -> void:
 		return
 	world.player.look = c.make_look()
 	_print("%s is now %s." % [a[0], a[1]])
+
+
+func _look(a: PackedStringArray) -> void:
+	var c := world.character
+	var i := 0
+	while i + 1 < a.size():
+		match a[i]:
+			"body":
+				if not BodyTypes.BODIES.has(StringName(a[i + 1])):
+					_print("Bodies: %s" % ", ".join(BodyTypes.ids()))
+					return
+				c.body = StringName(a[i + 1])
+			"hair":
+				var style := &"" if a[i + 1] == "bald" else StringName(a[i + 1])
+				if style != &"" and not CharacterData.hairstyles().has(style):
+					_print("Hairstyles: bald, %s" % ", ".join(CharacterData.hairstyles()))
+					return
+				c.hairstyle = style
+			_:
+				_print("Usage: look [body masculine|feminine] [hair <style>|bald]")
+				return
+		i += 2
+	world.player.look = c.make_look()
+	_print("Body %s, hair %s. Bodies: %s. Hairstyles: bald, %s." % [BodyTypes.label(c.body),
+		"bald" if c.hairstyle == &"" else String(c.hairstyle), ", ".join(BodyTypes.ids()),
+		", ".join(CharacterData.hairstyles())])
 
 
 func _equip(a: PackedStringArray) -> void:

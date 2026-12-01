@@ -43,7 +43,11 @@ const STATS: Array[StringName] = [&"max_health", &"max_mana", &"mana_regen", &"m
 	&"storm_damage", &"arcane_damage", &"air_damage", &"spirit_damage", &"life_damage"]
 ## Hairstyles are the .png files in this folder (Patrick draws more later).
 const HAIR_DIR := "res://assets/sprites/hair"
+## Where a hairstyle sits without an entry in HAIR_DIR/hair.json (see hair_offset).
+const DEFAULT_HAIR_OFFSET := Vector2(-1, -2)
 const DEFAULT_HAIR := &"short"
+## HAIR_DIR/hair.json, read once.
+static var _hair_meta: Dictionary = {}
 
 ## [item id, count] in the dev kit. Hotbar order.
 const DEV_KIT: Array = [
@@ -220,6 +224,8 @@ var inventory := Inventory.new():
 var colors: Dictionary[StringName, Color] = {}
 ## Hairstyle: a file name in HAIR_DIR (without .png), &"" = bald.
 var hairstyle: StringName = DEFAULT_HAIR
+## Body type (BodyTypes id). Characters from before Phase character-type-2 are masculine.
+var body: StringName = BodyTypes.DEFAULT
 ## Health and hunger when last saved (-1 = full).
 var health := -1.0
 var hunger := -1.0
@@ -325,11 +331,13 @@ func give_dev_kit() -> void:
 
 # --- looks -----------------------------------------------------------------------------
 
-## The look for the paper doll (colors and hairstyle).
+## The look for the paper doll (body, colors and hairstyle).
 func make_look() -> CharacterLook:
 	var look := CharacterLook.new()
+	look.body = BodyTypes.valid(body)
 	look.colors = colors.duplicate()
 	look.hair = hair_texture(hairstyle)
+	look.hair_offset = hair_offset(hairstyle)
 	return look
 
 
@@ -340,13 +348,28 @@ static func hair_texture(style: StringName) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
+## Where a hairstyle's image sits: its top-left relative to the head's top-left (art
+## pixels), from HAIR_DIR/hair.json ("offset"), else DEFAULT_HAIR_OFFSET. Long styles
+## start further back so they hang behind the torso.
+static func hair_offset(style: StringName) -> Vector2:
+	if _hair_meta.is_empty():
+		var path := HAIR_DIR.path_join("hair.json")
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_hair_meta = parsed if parsed is Dictionary else {"": {}}
+	var entry: Variant = _hair_meta.get(String(style), {})
+	if entry is Dictionary and (entry as Dictionary).get("offset") is Array:
+		var o: Array = entry["offset"]
+		return Vector2(float(o[0]), float(o[1]))
+	return DEFAULT_HAIR_OFFSET
+
+
 ## Hairstyle ids, sorted ("short", ...).
 static func hairstyles() -> Array[StringName]:
 	var out: Array[StringName] = []
 	for f in ResourceLoader.list_directory(HAIR_DIR):
 		if f.ends_with(".png"):
 			out.append(StringName(f.get_basename()))
-	out.sort()
+	out.sort_custom(func(x: StringName, y: StringName) -> bool: return String(x) < String(y))
 	return out
 
 
@@ -757,6 +780,7 @@ static func load_file(path: String) -> CharacterData:
 	for group: String in cols:
 		c.colors[StringName(group)] = Color.html(String(cols[group]))
 	c.hairstyle = StringName(look.get("hair", String(DEFAULT_HAIR)))
+	c.body = BodyTypes.valid(StringName(look.get("body", String(BodyTypes.DEFAULT))))
 	c.health = float(d.get("health", -1.0))
 	c.ghost = bool(d.get("ghost", false))
 	c.hunger = float(d.get("hunger", -1.0))
@@ -826,7 +850,7 @@ func to_dict() -> Dictionary:
 		cols[String(group)] = colors[group].to_html(false)
 	return {"name": name, "inventory": inventory.to_dict(), "equipment": eq,
 		"known_spells": known, "quick": q, "quick_modes": modes, "wheel_last": last,
-		"look": {"colors": cols, "hair": String(hairstyle)}, "health": health, "hunger": hunger, "thirst": thirst, "water": water, "water_kind": String(water_kind),
+		"look": {"colors": cols, "hair": String(hairstyle), "body": String(body)}, "health": health, "hunger": hunger, "thirst": thirst, "water": water, "water_kind": String(water_kind),
 		"movement_spell": String(movement_spell), "ghost": ghost, "trash": trash.to_dict(),
 		"empower": _empower_dict(),
 		"seen_items": seen_items.keys().map(func(k: StringName) -> String: return String(k)),

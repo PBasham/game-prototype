@@ -2,6 +2,25 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-30: Phase character-type-2, a feminine body and more hairstyles
+
+- **Patrick:** asked for a second version of his Scholar with a more feminine body, then
+  (after the first pass only pinched the waist) for the chest, arms "and such" to be
+  less bulky too. Liked the second pass and asked for it as a character choice, with
+  hair options, in its own phase (another session is on the numbered phases), with the
+  Aseprite file (all layers and animations) where he can grab it.
+- **Picked:** a **Body: Masculine / Feminine** row on the New Character page (any
+  hairstyle on either body; old characters stay masculine); hairstyles Long, Ponytail,
+  Bob, Bun, Braid "and some other ones that are masculine, feminine and gender neutral"
+  (added Buzz, Side Part, Spiky, Curly, Shaggy); **armor fitted per body** (generated
+  from the feminine sheet). Branch `phase-character-type-2`.
+- **Claude's calls (change any):** the feminine art keeps the original colors (one
+  palette for both); long hair draws under the torso, hanging behind the back (it needed
+  its own offset, so hairstyles got `hair.json`); Randomize doesn't change the body;
+  iron armor is the copper art recolored for both bodies.
+- **File:** `art/Scholar-casual-2.aseprite` (next to the original; the importer reads it
+  from there).
+
 ## 2026-11-30: Phase 110, pixel water rules rebuilt around depth (dev)
 
 - **Patrick:** streams came out as stripes or repeating jets, the waterfall was a trickle
