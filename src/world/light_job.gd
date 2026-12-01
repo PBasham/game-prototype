@@ -45,6 +45,9 @@ var air_decay := 0.965
 ## Sunlight through air more than cave_air_below tiles under sky_floor.
 var cave_air_decay := 0.965
 var cave_air_below := 4
+## Phase 115c: how many rows above sky_floor the natural ground is (LightMap.sky_depth_tiles).
+## Walled air gets walled_sky only above the ground; caves count from it.
+var ground_above := 0
 var solid_decay := 0.8
 var indoors_factor := 0.0
 ## Per column (relative to rect): rows above this (relative to rect) can be open sky;
@@ -122,7 +125,7 @@ func run() -> void:
 					if not is_solid and walled_sky > 0.0:
 						var wx := (k % cols) * SIZE + lx
 						var wy := (k / cols) * SIZE + ly
-						if sky_floor.is_empty() or wy < sky_floor[wx]:
+						if sky_floor.is_empty() or wy < sky_floor[wx] - ground_above:
 							light[row + lx] = walled_sky * (1.0 if sky_scale.is_empty() else sky_scale[wx])
 				elif not is_solid:
 					var tx := (k % cols) * SIZE + lx
@@ -142,7 +145,7 @@ func run() -> void:
 	for i in w * h:
 		if solid_at[i] == 1:
 			mult[i] = solid_decay
-		elif not sky_floor.is_empty() and i / w >= sky_floor[i % w] + cave_air_below:
+		elif not sky_floor.is_empty() and i / w >= sky_floor[i % w] - ground_above + cave_air_below:
 			mult[i] = cave_air_decay  # a cave: daylight dies out soon
 		else:
 			mult[i] = air_decay
@@ -189,7 +192,7 @@ func _inputs() -> Dictionary:
 		"rect": rect, "blocks": blocks, "walls": walls, "objects": objects, "emitters": emitters,
 		"source_solid_factor": source_solid_factor, "walled_sky": walled_sky, "source_curve": source_curve,
 		"solid": solid, "clear_walls": clear_walls, "air_decay": air_decay, "cave_air_decay": cave_air_decay,
-		"cave_air_below": cave_air_below, "solid_decay": solid_decay, "indoors_factor": indoors_factor,
+		"cave_air_below": cave_air_below, "ground_above": ground_above, "solid_decay": solid_decay, "indoors_factor": indoors_factor,
 		"sky_floor": sky_floor, "sky_scale": sky_scale, "object_solid": object_solid, "object_h": object_h,
 	}
 

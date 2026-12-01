@@ -247,6 +247,7 @@ func _make_job() -> LightJob:
 	job.air_decay = air_decay
 	job.cave_air_decay = cave_air_decay
 	job.cave_air_below = cave_air_below_tiles
+	job.ground_above = sky_depth_tiles
 	job.solid_decay = solid_decay
 	job.indoors_factor = indoors_factor
 	job.object_solid.resize(world.objects.size())

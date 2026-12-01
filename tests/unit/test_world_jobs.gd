@@ -466,7 +466,8 @@ func test_wall_less_air_near_the_surface_is_sky() -> void:
 	job.walls = [no_walls, walls]
 	job.sky_floor.resize(ChunkData.SIZE)
 	var lm := LightMap.new()
-	job.sky_floor.fill(ChunkData.SIZE + lm.sky_depth_tiles)
+	var lm_depth := lm.sky_depth_tiles
+	job.sky_floor.fill(ChunkData.SIZE + lm_depth)
 	lm.free()
 	var table := blocks.collision_table()
 	job.solid.resize(table.size())
@@ -477,3 +478,8 @@ func test_wall_less_air_near_the_surface_is_sky() -> void:
 	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 4 + 3]
 	assert_eq(at.call(6, ChunkData.SIZE + 7), 255, "the wall-less pocket 7 tiles down is sunlit")
 	assert_lt(at.call(16, ChunkData.SIZE + 7), 255, "the walled one is shaded")
+	# Phase 115c: the walled pocket is under the natural ground: no walled_sky glow there.
+	job.walled_sky = 0.4
+	job.ground_above = lm_depth
+	job.run()
+	assert_lt(at.call(16, ChunkData.SIZE + 8), 60, "a walled cave under the ground isn't lit by walled_sky")

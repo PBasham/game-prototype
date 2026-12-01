@@ -83,6 +83,10 @@ Dictionary LightStep::run(const Dictionary &in) {
 	double air_decay = in["air_decay"];
 	double cave_air_decay = in["cave_air_decay"];
 	int cave_air_below = in["cave_air_below"];
+	// Phase 115c: sky_floor is the open sky's line (walls gone); the natural ground is
+	// ground_above rows higher: walled air only gets walled_sky above it, and caves count
+	// from it.
+	int ground_above = in.get("ground_above", 0);
 	double solid_decay = in["solid_decay"];
 	double indoors_factor = in["indoors_factor"];
 	PackedInt32Array sky_floor = in["sky_floor"];
@@ -136,7 +140,7 @@ Dictionary LightStep::run(const Dictionary &in) {
 				if (wid != 0 && (wid >= clear_walls.size() || clear_walls[wid] == 0)) {
 					walled[row + lx] = 1;
 					if (!is_solid && walled_sky > 0.0) {
-						if (!have_floor || ty < sky_floor[tx]) {
+						if (!have_floor || ty < sky_floor[tx] - ground_above) {
 							light[row + lx] = float(walled_sky * (have_scale ? double(sky_scale[tx]) : 1.0));
 						}
 					}
@@ -161,7 +165,7 @@ Dictionary LightStep::run(const Dictionary &in) {
 	for (int i = 0; i < n; i++) {
 		if (solid_at[i] == 1) {
 			mult[i] = float(solid_decay);
-		} else if (have_floor && i / w >= sky_floor[i % w] + cave_air_below) {
+		} else if (have_floor && i / w >= sky_floor[i % w] - ground_above + cave_air_below) {
 			mult[i] = float(cave_air_decay);
 		} else {
 			mult[i] = float(air_decay);

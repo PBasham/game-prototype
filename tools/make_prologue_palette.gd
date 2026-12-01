@@ -56,10 +56,17 @@ func _initialize() -> void:
 			var at := Vector2i(i % COLS, i / COLS)
 			src.create_tile(at)
 			src.get_tile_data(at, 0).set_custom_data("id", StringName(id))
+	for kind: String in spots:
+		for id: String in spots[kind]:
+			spots[kind][id] = int(spots[kind][id])  # JSON reads numbers back as floats
 	var f := FileAccess.open(IDS, FileAccess.WRITE)
 	f.store_string(JSON.stringify(spots, "\t"))
 	f.close()
+	# Keep the palette's UID, so the scene (which refers to it by UID) still finds it.
+	var uid := ResourceLoader.get_resource_uid(OUT) if ResourceLoader.exists(OUT) else ResourceUID.INVALID_ID
 	ResourceSaver.save(ts, OUT)
+	if uid != ResourceUID.INVALID_ID:
+		ResourceSaver.set_uid(OUT, uid)
 	print("make_prologue_palette: %s (%d blocks, %d walls, %d decor)" % [OUT, lists["blocks"].size(),
 		lists["walls"].size(), lists["decor"].size()])
 	quit()

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 115c, walled caves stay dark
+
+- **Patrick:** after 115, walled tunnels and caves near the surface glowed with no light
+  source. Cause: `walled_sky` (0.4: daylight a back wall gets above the natural ground,
+  for houses) followed the open sky line 20 tiles down. Now walled air only gets it above
+  the natural ground (`LightJob.ground_above` = `sky_depth_tiles`), and caves count from
+  the ground again. Wall-less air keeps the deeper sky line.
+- Also: the palette gets the UID Patrick's editor gave it (the scene refers to it by UID),
+  and the palette tool keeps a palette's UID when it rebuilds it.
+
 ## 2026-12-01: Phase 115b, the prologue's ground line for sunlight
 
 - **Patrick:** under his cliff's overhang it was still shaded. The 20 tiles counted from

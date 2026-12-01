@@ -224,6 +224,7 @@ player (3 tall vs our 8), so ours are those to the power 3/8.
 | `solid_decay` | 0.8 | Share kept per tile through blocks: the surface is well lit about 3 blocks down and dark by about 10. |
 | `indoors_factor` | 0 | Share kept coming out of a block into a walled space (a room, a cave): 0 = the sun doesn't shine through a roof. Rooms get light through open doors, gaps and torches. |
 | `min_interval` | 0.12 | Minimum seconds between recomputes. |
+| `walled_sky` | 0.4 | Daylight a back wall gets on its own above the natural ground (a house). Phase 115c: only above the ground, not down to the sky line. |
 | `sky_depth_tiles` | 20 | Open air (no block, no back wall) counts as sky only down to this many tiles below the natural ground (the generator's surface): it shows the sky and is fully sunlit. Phase 115: 20 (was 0), so a hole into a hillside or cliff with its back wall removed, or air under an overhang, lets sunlight in; a back wall keeps it shaded. Deeper dug-out air gets only the light that spreads in from above. |
 | `walled_sky` | 0.4 | Share of the sky's light a background wall above the natural ground gets on its own, so walls (a room with no roof, a back wall) aren't dark in daylight. 0 = Terraria. |
 | `source_curve` | 0.6 | Torches and other lights: brightness raised to this power, so they stay bright further out before fading (1 = plain falloff). |
