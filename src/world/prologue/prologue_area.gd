@@ -32,9 +32,9 @@ func rect() -> Rect2i:
 
 func _process(_delta: float) -> void:
 	if Engine.is_editor_hint():
-		var snapped := (position / 8.0).floor() * 8.0
-		if snapped != position:
-			position = snapped
+		var on_grid := (position / 8.0).floor() * 8.0
+		if on_grid != position:
+			position = on_grid
 
 
 func _draw() -> void:

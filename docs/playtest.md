@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 114c: F6 error fix (branch phase-114c-prologue-f6-fix)**
+- [ ] F6 in the running prologue: no "set_input_as_handled on a null value" error in the
+      Debugger.
+
 **Phase 114b: prologue F6 and kit (branch phase-114b-prologue-reload)**
 - [ ] Main menu, Dev, Prologue: you have a new character's things (Copper Dagger, the
       gathering spells), not the dev hotbar.

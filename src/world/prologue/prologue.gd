@@ -37,7 +37,7 @@ static func test_character() -> CharacterData:
 ## player back where they stand. For editing scenes/prologue/prologue.tscn while playing.
 func reload() -> void:
 	reload_at = world.player.global_position
-	Game.start_world(WorldInfo.prologue(), world.character)
+	Game.start_world.call_deferred(WorldInfo.prologue(), world.character)
 
 
 func setup(w: World, g: PrologueGenerator) -> void:
