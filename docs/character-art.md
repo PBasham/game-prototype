@@ -13,10 +13,14 @@ and code decides which frame each part shows.
 
 ## The workflow
 
-1. Edit `art/Scholar-casual.aseprite`.
-2. Re-import:
+1. Edit `art/Scholar-casual.aseprite` (masculine body) or `art/Scholar-casual-2.aseprite`
+   (feminine body, see Body types below).
+2. Re-import (the feminine body goes to `scholar_f`), then remake the upscaled copies:
    ```
    godot --headless --path . --script res://tools/import_aseprite.gd -- --in=res://art/Scholar-casual.aseprite --out=res://assets/sprites/scholar
+   godot --headless --path . --script res://tools/import_aseprite.gd -- --in=res://art/Scholar-casual-2.aseprite --out=res://assets/sprites/scholar_f
+   python3 tools/upscale_doll.py assets/sprites/scholar
+   python3 tools/upscale_doll.py assets/sprites/scholar_f
    ```
 3. If you changed or added colors, rebuild the palette (see Colors below):
    ```
@@ -405,14 +409,53 @@ look says what each group becomes.
   from `vertex()`. (Until Phase 6 it multiplied by `COLOR`, which already holds the
   texture, so the art showed darker than drawn and recolors came out murky.)
 
+## Body types (Phase character-type-2)
+
+Players pick **Body: Masculine / Feminine** on the New Character page. Each body is its
+own Aseprite file with the same layers, tags and frame count, imported to its own sheet:
+
+| Body | Aseprite | Sheet |
+| --- | --- | --- |
+| Masculine (default) | `art/Scholar-casual.aseprite` | `assets/sprites/scholar` |
+| Feminine | `art/Scholar-casual-2.aseprite` | `assets/sprites/scholar_f` |
+
+- The list is `BodyTypes.BODIES` (`src/player/doll/body_types.gd`): label, sheet, armor
+  suffix. To add a body, import its sheet, add a line there, run `upscale_doll.py` on it
+  and `make_armor_art.gd --body=<id>`.
+- The body is part of the look: `CharacterData.body` (saved in the character's `look`,
+  characters from before load as masculine) becomes `CharacterLook.body`. Setting a look
+  with another body makes the doll load that body's sheet by itself
+  (`PaperDoll.set_body`, keeping the held item and armor and the render-test variant
+  in `sheet_suffix`), so the player, the menu previews and the Equipment window all follow.
+- Both bodies share the palette (`scholar_palette.tres`): the feminine art uses only the
+  original colors, so recoloring works the same. Keep it that way when editing, or
+  rebuild the palette from both sheets.
+- The feminine body (drawn by Claude from the Scholar, Patrick refines): narrower chest
+  and shoulders, a bust, a pinched waist, hips that flare at the tunic hem, 3 px upper
+  arms, smaller hands and 1 px slimmer thighs. The idle/breath torso and arms are hand
+  drawn; the jump and jog frames were slimmed by script and may want touch-ups.
+- Dev console: `look body feminine`, `look hair ponytail` (saved on the character).
+
 ## Hair, helmets, armor
 
 - **Hair** is a sprite on the head: `CharacterLook.hair` (texture, facing right) placed
-  at the head's top-left plus `hair_offset`. It moves with the head and takes the
-  `hair` color group. The current one (`assets/sprites/hair/short.png`) is a
-  placeholder. Every .png in `assets/sprites/hair/` is a hairstyle choice on the New
-  Character page (file name = its name); draw them facing right, colored with the
-  hair group's colors so they recolor.
+  at the head's top-left plus `hair_offset`. It moves with the head, sways from its
+  top middle and takes the `hair` color group. It draws over the head but under the
+  torso and arms, so long hair hangs behind the back. Every .png in
+  `assets/sprites/hair/` is a hairstyle choice on the New Character page (file name =
+  its name, listed alphabetically); draw them facing right, colored with the hair
+  group's three colors (`3b2416`, `5c3a22`, `7d5533`) so they recolor. Hairstyles work
+  on every body (the head is the same).
+- **Where a hairstyle sits:** `assets/sprites/hair/hair.json` gives each style's
+  `"offset"`, its image's top-left relative to the head's top-left in art pixels
+  (`CharacterData.hair_offset`). A style without an entry sits at (-1, -2), like Short.
+  Long styles start further back (-6) so they show behind the torso.
+- **Placeholder hairstyles** (Phase character-type-2): Short (from
+  `make_character_palette.gd`), and from `python3 tools/make_hair_art.py`: Buzz, Side
+  Part, Spiky (masculine leaning), Curly, Shaggy (either), Bob, Long, Ponytail, Bun,
+  Braid (feminine leaning). The tool keeps files that exist (your edits) unless
+  `--force`; `--preview=/tmp/hair.png` draws them all. The drawings are ASCII grids in
+  the tool.
 - **Armor and clothing** use `PaperDoll.add_overlay(part, texture)`: a texture laid out
   like one row of the parts sheet (one 44x64 cell per frame), drawn right over that
   part and following its frames and code poses. For example, a chest piece is an
@@ -421,6 +464,9 @@ look says what each group becomes.
   `hides_hair` for helmets. `PaperDoll.wear(items)` dresses the doll; the Player and the
   Equipment window preview call it when equipment changes. A code-posed back arm that
   borrows the front arm's pixels also borrows that piece's front arm overlay.
+- **Armor fitted per body:** a body with an armor suffix (feminine: `_f`) wears
+  `<item>_<part>_f.png` when it exists, else the plain overlay
+  (`PaperDoll.fitted_overlay`). Items list only the plain overlay in `wear`.
 - **Placeholder armor** (`assets/armor/<item>_<part>.png`) is generated by
   `tools/make_armor_art.gd`: it takes the shape of each part (the top of the head for
   the helmet, angled: down to the neck at the back, above the eyes at the front; the chest and upper arms for the chestplate; the
@@ -429,7 +475,10 @@ look says what each group becomes.
   them with hand-drawn overlays, same file names and layout:
   ```
   godot --headless --path . --script res://tools/make_armor_art.gd
+  godot --headless --path . --script res://tools/make_armor_art.gd -- --body=feminine
   ```
+  `--body` takes the shapes from that body's sheet and adds its suffix to the names.
+  Iron armor (`iron_*`) is written alongside as the copper recolored tone for tone.
 
 **Why this saves art:** the torso and head barely change between frames, so a helmet or
 chest piece needs only the few frames those parts have. Pants follow the legs. Sleeves

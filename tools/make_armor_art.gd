@@ -7,14 +7,21 @@ extends SceneTree
 ## see docs/character-art.md, "Hair, helmets, armor").
 ##
 ##   godot --headless --path . --script res://tools/make_armor_art.gd
+##   godot --headless --path . --script res://tools/make_armor_art.gd -- --body=feminine
+##
+## --body picks the body type (BodyTypes) to fit: its sheet gives the shapes and its
+## armor suffix goes on the file names (copper_chestplate_torso_f.png), which the doll
+## wears on that body. Default: masculine, the plain names.
 ##
 ## Run make_items afterwards only if new files were added (the items point at them).
+## Iron armor (iron_*.png) is written alongside as the copper art recolored (IRON).
 
-const SHEET := "res://assets/sprites/scholar"
 const OUT := "res://assets/armor"
 
 ## Copper tones, dark to light.
 const COPPER: Array[Color] = [Color("4e200e"), Color("8a3c1c"), Color("b05a2a"), Color("de8448")]
+## Iron armor is the copper art recolored, tone for tone (iron_<item>_<part>.png).
+const IRON: Array[Color] = [Color("3d4147"), Color("6d747e"), Color("8b94a1"), Color("b3bdcc")]
 
 var _img: Image
 var _frame := Vector2i(44, 64)
@@ -23,12 +30,22 @@ var _rows: Dictionary[String, int] = {}
 
 
 func _init() -> void:
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SHEET + ".json"))
+	var body := BodyTypes.DEFAULT
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--body="):
+			body = StringName(arg.trim_prefix("--body="))
+	if not BodyTypes.BODIES.has(body):
+		push_error("make_armor_art: unknown body %s (%s)" % [body, BodyTypes.ids()])
+		quit(1)
+		return
+	var sheet := BodyTypes.sheet(body)
+	var suffix := BodyTypes.armor_suffix(body)
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(sheet + ".json"))
 	_frame = Vector2i(int(meta.frame_size[0]), int(meta.frame_size[1]))
 	_frames = (meta.frames as Array).size()
 	for p: Dictionary in meta.parts:
 		_rows[String(p.name)] = int(p.row)
-	_img = Image.load_from_file(ProjectSettings.globalize_path(SHEET + "_parts.png"))
+	_img = Image.load_from_file(ProjectSettings.globalize_path(sheet + "_parts.png"))
 	_img.convert(Image.FORMAT_RGBA8)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	# [item, part, top fraction covered (0..1 of the part's height in that frame; a
@@ -48,10 +65,27 @@ func _init() -> void:
 	for p: Array in pieces:
 		var cover: Vector2 = p[2] if p[2] is Vector2 else Vector2(float(p[2]), float(p[2]))
 		var strip := _overlay(String(p[1]), cover, bool(p[3]), float(p[4]))
-		var path := "%s/%s_%s.png" % [OUT, p[0], file_part(String(p[1]))]
+		var path := "%s/%s_%s%s.png" % [OUT, p[0], file_part(String(p[1])), suffix]
 		strip.save_png(ProjectSettings.globalize_path(path))
 		print("make_armor_art: wrote %s" % path)
+		var iron_path := path.replace("/copper_", "/iron_")
+		_recolor(strip, COPPER, IRON).save_png(ProjectSettings.globalize_path(iron_path))
+		print("make_armor_art: wrote %s" % iron_path)
 	quit()
+
+
+static func _recolor(img: Image, from: Array[Color], to: Array[Color]) -> Image:
+	var out := img.duplicate() as Image
+	for y in out.get_height():
+		for x in out.get_width():
+			var c := out.get_pixel(x, y)
+			if c.a == 0.0:
+				continue
+			for i in from.size():
+				if c.to_rgba32() == from[i].to_rgba32():
+					out.set_pixel(x, y, to[i])
+					break
+	return out
 
 
 static func file_part(part: String) -> String:

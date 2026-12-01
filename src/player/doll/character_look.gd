@@ -1,6 +1,7 @@
 class_name CharacterLook
 extends Resource
-## What a character looks like: a target color per palette group and a hairstyle.
+## What a character looks like: a body type, a target color per palette group and a
+## hairstyle.
 ## Recoloring keeps the art's shading: each color in a group keeps its lightness and
 ## saturation relative to the group's middle color, moved onto the target.
 
@@ -10,6 +11,9 @@ extends Resource
 ## Null = bald.
 @export var hair: Texture2D
 @export var hair_offset := Vector2(-1, -2)
+## Body type (BodyTypes): which sheet the doll draws. The doll switches sheets itself
+## when this changes.
+@export var body: StringName = BodyTypes.DEFAULT
 
 
 ## Builds the swap table for the palette-swap shader: row 0 = source colors,

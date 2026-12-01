@@ -209,6 +209,20 @@ func _build_creator() -> void:
 	name_edit.max_length = NAME_MAX
 	name_edit.text_changed.connect(func(t: String) -> void: _draft.name = t)
 	form.add_child(UiKit.row("Name", name_edit))
+	# Body type (the preview doll switches sheets with the look).
+	var body_row := HBoxContainer.new()
+	var body_label := UiKit.label(BodyTypes.label(_draft.body), 10)
+	body_label.custom_minimum_size = Vector2(80, 0)
+	var cycle_body := func(step: int) -> void:
+		var bodies := BodyTypes.ids()
+		var i := bodies.find(BodyTypes.valid(_draft.body))
+		_draft.body = bodies[posmod(i + step, bodies.size())]
+		body_label.text = BodyTypes.label(_draft.body)
+		refresh.call()
+	body_row.add_child(UiKit.button("<", func() -> void: cycle_body.call(-1), 20))
+	body_row.add_child(body_label)
+	body_row.add_child(UiKit.button(">", func() -> void: cycle_body.call(1), 20))
+	form.add_child(UiKit.row("Body", body_row))
 	# Hairstyle.
 	var styles := CharacterData.hairstyles()
 	var hair_row := HBoxContainer.new()

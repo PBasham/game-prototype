@@ -45,12 +45,14 @@ handy console commands.
   world).
   - **Characters:** every saved character with a live preview (hover a name), Delete
     (asks first), and **New Character**.
-  - **New Character:** name, hairstyle (`<` `>`, includes bald), and a color for each
+  - **New Character:** name, body (Masculine / Feminine, `<` `>`), hairstyle (`<` `>`,
+    includes bald; every style works on both bodies), and a color for each
     palette group (skin, hair, tunic, trim, pants, boots and belt): click a swatch, or
     pick the group and fine tune it with the Hue / Color / Light sliders. Randomize
     picks from the swatches. The preview is the real paper doll. Swatch lists are the
     `*_PRESETS` constants in `main_menu.gd`; hairstyles are the .png files in
-    `assets/sprites/hair/`.
+    `assets/sprites/hair/`; bodies are `BodyTypes.BODIES`. Randomize leaves the body
+    alone. In game: console `look body feminine`, `look hair bob`.
   - **Worlds:** saved worlds (most recently played first) with Delete, and **New
     World**: name, size (Small / Medium / Large) and seed. The seed can be any number
     or word; blank picks a random one. The same seed always makes the same world.

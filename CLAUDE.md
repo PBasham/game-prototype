@@ -56,6 +56,8 @@ tunables change: Patrick tweaks things by hand from these docs.
 ## Art pipeline
 
 - Player sprite: `godot --headless --path . --script res://tools/import_aseprite.gd -- --in=res://art/Scholar-casual.aseprite --out=res://assets/sprites/scholar`
+- Feminine body (BodyTypes): same command with `--in=res://art/Scholar-casual-2.aseprite --out=res://assets/sprites/scholar_f`, then `python3 tools/upscale_doll.py assets/sprites/scholar_f`; fitted armor: `make_armor_art.gd -- --body=feminine`
+- Hairstyles: `assets/sprites/hair/*.png` + `hair.json` offsets; placeholders from `python3 tools/make_hair_art.py`
 - Character colors: `godot --headless --path . --script res://tools/make_character_palette.gd` (after color changes)
 - The player is a paper doll (docs/character-art.md). Prefer code-posed fallbacks over
   asking Patrick for frames; he draws real poses later.

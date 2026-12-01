@@ -131,7 +131,17 @@ var palette: CharacterPalette
 var look: CharacterLook:
 	set(v):
 		look = v
-		_apply_look()
+		if rig and v and BodyTypes.valid(v.body) != body:
+			set_body(v.body)  # re-setup applies the look
+		else:
+			_apply_look()
+## Body type drawn (BodyTypes); follows look.body. Set by setup from the rig's sheet.
+var body: StringName = BodyTypes.DEFAULT
+## Art variant added to the body's sheet path ("" or "@x2n", ...; Player's render test),
+## so switching bodies keeps the same variant.
+var sheet_suffix := ""
+## Items worn (wear), kept so a body switch can dress the new body.
+var _worn: Array[ItemData] = []
 
 ## Held item, or null for empty hands.
 var item: HeldItemLook:
@@ -233,6 +243,7 @@ var item_rotation := 0.0
 
 func setup(doll_rig: DollRig, doll_palette: CharacterPalette = null) -> void:
 	rig = doll_rig
+	body = _body_of(doll_rig)
 	palette = doll_palette
 	# The doll moves its parts every frame (_process), not on physics ticks, so physics
 	# interpolation would blend between stale part positions (items drawn at the feet,
@@ -350,17 +361,53 @@ func clear_overlays() -> void:
 
 
 ## Dresses the doll in worn items (armor): each item's `wear` overlays, in order, and
-## hides the hair under a helmet that `hides_hair`.
+## hides the hair under a helmet that `hides_hair`. Each overlay is the one fitted to
+## this body when there is one (fitted_overlay).
 func wear(items: Array[ItemData]) -> void:
+	_worn = items.duplicate()
 	clear_overlays()
 	var hide := false
 	for it in items:
 		if it == null:
 			continue
 		for part: String in it.wear:
-			add_overlay(part, it.wear[part], it.id)
+			add_overlay(part, fitted_overlay(it.wear[part], body), it.id)
 		hide = hide or it.hides_hair
 	hair_hidden = hide
+
+
+## Switches the doll to another body type's sheet (same art variant), keeping the look,
+## held item and worn armor.
+func set_body(b: StringName) -> void:
+	b = BodyTypes.valid(b)
+	var path := BodyTypes.sheet(b) + sheet_suffix
+	if not FileAccess.file_exists(path + ".json"):
+		path = BodyTypes.sheet(b)  # no upscaled copy of this body: plain art
+	setup(DollRig.load_from(path), palette)
+	body = b
+	if not _worn.is_empty():
+		wear(_worn)
+
+
+## The overlay drawn on `b`: <file><suffix>.png next to the default overlay when the
+## body has an armor suffix and that file exists, else the default.
+static func fitted_overlay(tex: Texture2D, b: StringName) -> Texture2D:
+	var suffix := BodyTypes.armor_suffix(b)
+	if suffix == "" or tex == null or tex.resource_path == "":
+		return tex
+	var path := tex.resource_path.get_basename() + suffix + "." + tex.resource_path.get_extension()
+	return load(path) as Texture2D if ResourceLoader.exists(path) else tex
+
+
+## Which body a rig was loaded for (from its sheet path), DEFAULT if none matches.
+static func _body_of(r: DollRig) -> StringName:
+	if r == null:
+		return BodyTypes.DEFAULT
+	var base := r.sheet_path.get_file().get_slice("@", 0)
+	for b: StringName in BodyTypes.ids():
+		if BodyTypes.sheet(b).get_file() == base:
+			return b
+	return BodyTypes.DEFAULT
 
 
 ## The drawn arm tag this motion would play, or "" if the art has none (or force_posed).

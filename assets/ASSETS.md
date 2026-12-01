@@ -36,6 +36,9 @@ godot --headless --path . --script res://tools/import_aseprite.gd -- --in=res://
 | `scholar_palette.tres` | Recolorable color groups (skin, tunic, pants, leather, trim, hair), from `tools/make_character_palette.gd` |
 | `scholar_look.tres` | Default look: colors (none changed) and hairstyle |
 | `hair/short.png` | **Placeholder** hairstyle, 9x6, faces right (drawn by `make_character_palette.gd`) |
+| `hair/{buzz,side_part,spiky,curly,shaggy,bob,long,ponytail,bun,braid}.png` | **Placeholder** hairstyles (Phase character-type-2), face right, hair group colors, from `python3 tools/make_hair_art.py` (keeps existing files unless `--force`) |
+| `hair/hair.json` | Where each hairstyle sits on the head (`offset`, art px from the head's top-left); styles not listed use (-1, -2) |
+| `scholar_f*` (`_parts.png`, `.json`, `.png`, `@x2n`, `@x2s`, `@x4s`, `@x4ns`) | The feminine body (Phase character-type-2), imported from `art/Scholar-casual-2.aseprite` (drawn by Claude from Patrick's Scholar; Patrick refines), same layers, tags and colors |
 | `scholar@x2n*`, `@x2s*`, `@x4s*`, `@x4ns*` | Upscaled sheets for the render test (Phase 19), from `python3 tools/upscale_doll.py`: nearest 2x, Scale2x 2x (base to refine), Scale2x 4x, nearest then Scale2x 4x. Rerun after reimporting. |
 
 Frames are 44x64, feet at (20, 64). How to draw for the paper doll (layers, tags,
@@ -159,6 +162,8 @@ plus `sun.png` (fixed). The sky gradient is set in code.
 
 1232x64 strips, one 44x64 cell per doll frame, laid out like one row of
 `sprites/scholar_parts.png`. Placeholders cut from the body parts and shaded copper.
+Files ending `_f` (copper and iron) are fitted to the feminine body (`scholar_f`), from
+`make_armor_art.gd -- --body=feminine`; iron is the copper art recolored.
 
 | File | Part |
 |---|---|
