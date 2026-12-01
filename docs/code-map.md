@@ -616,6 +616,7 @@ saves still load.
 | --- | --- |
 | Simulation (C++) | `native/src/cell_water.{h,cpp}` (`CellWater`: `setup`, `set_cell`, `fill_rect`, `configure(fall, disperse, look)`, `step`, `bytes`, `dirty_chunks`, `wake_all`; registered in `register_types.cpp`) |
 | In the world | `src/world/cell_water_lab.gd` (`CellWaterLab`: converts a box of tile water, follows `block_changed`, steps, draws; exports `fall`, `disperse`, `look`, `steps_per_second`), `src/world/cell_water.gdshader` |
+| Pixel water fixes (110b) | C++ `falling`/`passable` (`fell` per cell), swap through streams, `land_spread` (`set_land_spread`), momentum only off rock; `set_pressure` wakes all water |
 | Pixel water rules (110) | C++ `step` (depth push, `pres`, `vel` momentum, column fall, edge fall jitter), `set_depth_full`, pressure spots on something only, tops spread by hash; exports `depth_full`, `pressure_rate` 12, `pressure_every` 1; `src/world/rig_film.gd` + console `rigfilm [rig] [folder] [quit]`; `WaterTestGenerator._u_tube` (rig 9) |
 | Water drawn every frame (106b) | `VoxelLayer._process` calls `water_view.flush()` with the native step even when nothing else painted; `tests/unit/test_water_drawn_matches.gd` |
 | Weight, sea cells (108c) | C++ weight in `step` (`weight_reach`, `set_weight_reach`), `sea()` (source refill, blend, take in, ceiling gaps; looks at `cur` and `next`), `source`, `set_sea_tiles`; `CellWaterWorld`/`CellWaterLab` export `weight_reach`; `_on_block_changed` keeps mined sea cells sea |

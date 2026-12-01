@@ -2,6 +2,23 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-30: Phase 110b, pixel water fixes after Patrick's test (dev)
+
+- **Patrick:** rig 2 still built a standing wall of water; the waterfall and the flood
+  tank threw particles; salt meets fresh waited to rise; climb on did nothing. His idea:
+  an allowance so water landing near a drop spreads a few cells. "If we still have
+  issues maybe we need to rethink how the water is working."
+- **Found:** the falling stream acted as a wall (sideways moves stopped at it); momentum
+  carried over water and off heaps (particles); climb changed nothing on settled water
+  (pressure only looks at water that moved).
+- **Done:** water that fell in the last two steps can be passed through (swapped);
+  momentum only off a rock floor, and stops on water; `land_spread` 3: a falling pixel
+  landing on water runs up to 3 cells along it (Patrick's allowance); changing climb or
+  pressure wakes all the water.
+- **Still off (films, seed 2001917836):** while a room drains, its water heaps toward one
+  side instead of staying level; the waterfall hugs the wall. More pressure (48) only
+  moves surface pixels straight to lower rooms (teleporting). Rethink offered to Patrick.
+
 ## 2026-11-30: Phase character-type-2, a feminine body and more hairstyles
 
 - **Patrick:** asked for a second version of his Scholar with a more feminine body, then

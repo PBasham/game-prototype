@@ -27,6 +27,7 @@ void CellWater::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_big_hold", "passes"), &CellWater::set_big_hold);
 	ClassDB::bind_method(D_METHOD("set_weight_reach", "cells"), &CellWater::set_weight_reach);
 	ClassDB::bind_method(D_METHOD("set_depth_full", "cells"), &CellWater::set_depth_full);
+	ClassDB::bind_method(D_METHOD("set_land_spread", "cells"), &CellWater::set_land_spread);
 	ClassDB::bind_method(D_METHOD("set_sea_tiles", "tx", "ty", "size", "sea"), &CellWater::set_sea_tiles);
 	ClassDB::bind_method(D_METHOD("touched_in", "x", "y", "w", "h"), &CellWater::touched_in);
 	ClassDB::bind_method(D_METHOD("clear_touched", "x", "y", "w", "h"), &CellWater::clear_touched);
@@ -46,6 +47,7 @@ void CellWater::setup(const Vector2i &size) {
 	source.assign(size_t(w) * h, 0);
 	vel.assign(size_t(w) * h, 0);
 	pres.assign(size_t(w) * h, 0);
+	fell.assign(size_t(w) * h, 0);
 	cur.assign(size_t(cw) * chh, Rect());
 	next.assign(size_t(cw) * chh, Rect());
 	pdirty.assign(size_t(cw) * chh, Rect());
@@ -107,6 +109,7 @@ void CellWater::move(int x, int y, int nx, int ny) {
 	size_t a = size_t(y) * w + x, b = size_t(ny) * w + nx;
 	std::swap(cells[a], cells[b]);
 	std::swap(vel[a], vel[b]);
+	std::swap(fell[a], fell[b]);
 	stamp[b] = uint16_t(tick);
 	stamp[a] = uint16_t(tick);
 	touch(x, y);
@@ -168,13 +171,16 @@ int CellWater::step() {
 						if (fx != x || fy != y) {
 							move(x, y, fx, fy);
 							vel[size_t(fy) * w + fx] = int8_t(nv);
+							if (fy != y) fell[size_t(fy) * w + fx] = uint16_t(tick);
 							moved++;
 							continue;
 						}
 						vel[i] = 0;
+					} else if (v != 0 && at(x, y + 1) != 255) {
+						vel[i] = 0;  // Phase 110b: on water, momentum stops (it threw particles)
 					} else if (v != 0) {
-						// On a floor: it keeps sliding, slowing down (water leaving through a
-						// hole is still moving when it reaches the edge, and shoots out).
+						// On a rock floor: it keeps sliding, slowing down (water leaving through
+						// a hole is still moving when it reaches the edge, and shoots out).
 						int sv = v > 0 ? 1 : -1;
 						int hx = 0;
 						while (hx < std::min(std::abs(v), weight_reach) && empty(x + sv * (hx + 1), y)) hx++;
@@ -196,7 +202,20 @@ int CellWater::step() {
 					int f = fall + (edge ? int((hash(uint32_t(x) * 668265263u ^ uint32_t(y) ^ tick * 374761393u) >> 3) & 1) : 0);
 					while (ny - y < f && empty(x, ny + 1)) ny++;
 					if (ny != y) {
-						move(x, y, x, ny);
+						// Phase 110b: landing on water, it runs a few cells along the surface
+						// (`land_spread`) instead of stopping where it hit: a stream spreads
+						// over the pool it falls into.
+						int lx = x;
+						uint8_t under = at(x, ny + 1);
+						if (land_spread > 0 && under >= 1 && under <= 3) {
+							for (int s : { d, -d }) {
+								int n = 0;
+								while (n < land_spread && empty(x + s * (n + 1), ny) && !empty(x + s * (n + 1), ny + 1)) n++;
+								if (n > 0) { lx = x + s * n; break; }
+							}
+						}
+						move(x, y, lx, ny);
+						fell[size_t(ny) * w + lx] = uint16_t(tick);
 						moved++;
 						// The water stacked over it falls with it, this step (Phase 110: woken
 						// a row a step, a falling body came apart into a cloud of pixels).
@@ -206,6 +225,7 @@ int CellWater::step() {
 							uint8_t cj = cells[j];
 							if (cj < 1 || cj > 3 || stamp[j] == now || !empty(x, yy + dy)) break;
 							move(x, yy, x, yy + dy);
+							fell[size_t(yy + dy) * w + x] = uint16_t(tick);
 							moved++;
 						}
 						continue;
@@ -248,20 +268,27 @@ int CellWater::step() {
 						push = std::max(1, weight_reach * depth / std::max(depth_full, 1));
 						uint32_t jr = hash(uint32_t(x) * 2654435761u ^ uint32_t(y) * 40503u ^ tick * 977u);
 						push = std::max(1, push * int(7 + (jr % 4)) / 10);
+						// Phase 110b: falling water (a stream in the air) doesn't block it: it
+						// trades places (a stream used to stand like a wall between a pool and
+						// its drain).
 						for (int s : { d, -d }) {
 							int n = 0;
-							while (n < push && empty(x + s * (n + 1), y)) {
-								uint8_t over = at(x + s * (n + 1), y - 1);
-								if (over >= 1 && over <= 3) break;
+							while (n < push && passable(x + s * (n + 1), y)) {
+								int tx = x + s * (n + 1);
+								uint8_t over = at(tx, y - 1);
+								if (over >= 1 && over <= 3 && !falling(tx, y - 1)) break;
 								n++;
 							}
+							while (n > 0 && !empty(x + s * n, y) && !falling(x + s * n, y)) n--;
 							if (n > 0) { bd = s; best = n; break; }
 						}
 						if (best > 0) {
 							pres[i] = 0;
 							move(x, y, x + bd * best, y);
 							pres[size_t(y) * w + x + bd * best] = uint8_t(std::max(depth - 1, 0));
-							vel[size_t(y) * w + x + bd * best] = int8_t(bd * push);
+							// Momentum only off a rock floor (a hole, a ledge): water spreading
+							// over water doesn't fly (landing bodies threw particles).
+							vel[size_t(y) * w + x + bd * best] = below == 255 ? int8_t(bd * push) : int8_t(0);
 							moved++;
 							continue;
 						}
@@ -277,7 +304,7 @@ int CellWater::step() {
 						int bdist = look + 1;
 						for (int s : { d, -d }) {
 							for (int n = 1; n <= look; n++) {
-								if (!empty(x + s * n, y)) break;
+								if (!passable(x + s * n, y)) break;
 								if (empty(x + s * n, y + 1)) {
 									if (n < bdist) { bdist = n; bd = s; best = std::min(n, disperse); }
 									break;
@@ -570,6 +597,7 @@ void CellWater::shift(int dx, int dy) {
 	shift_grid<uint8_t>(source, w, h, dx, dy, 0);
 	shift_grid<int8_t>(vel, w, h, dx, dy, 0);
 	shift_grid<uint8_t>(pres, w, h, dx, dy, 0);
+	shift_grid<uint16_t>(fell, w, h, dx, dy, 0);
 	shift_grid<uint16_t>(stamp, w, h, dx, dy, 0);
 	std::fill(seen.begin(), seen.end(), 0u);
 	std::fill(big_chunk.begin(), big_chunk.end(), 0u);
