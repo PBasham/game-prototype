@@ -2,6 +2,29 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-30: Phase 110, pixel water rules rebuilt around depth (dev)
+
+- **Patrick:** streams came out as stripes or repeating jets, the waterfall was a trickle
+  or bursts, a room filled oddly; "it just doesn't look good". Picked one depth-based
+  rule over patching; waterfall: "some breakup and spray but more connected than
+  repeated strips". Asked for a U-tube he can see (rig 9).
+- **Rules now:** water resting on something is pushed sideways by the depth of water
+  over it (or a ceiling: depth_full / 2), and by its wet neighbors' depth less one; push =
+  depth / `depth_full` (16 cells) of `weight_reach` (16 cells), 70 to 100% at random.
+  Only into cells with nothing wet above (gaps rise), never up. Pushed water keeps its
+  speed (`vel`) in the air and along a floor, slowing a cell a step: water leaving a
+  hole shoots out. Pressure (12 cells every step) only levels surfaces now: it fills spots
+  standing on something, never spills (that made the jets). Pixels at a stream's edge
+  sometimes fall 3 instead of 2 (stripes blur into spray). A cell that falls takes the
+  water stacked over it with it the same step (a falling body stays a body).
+- **Removed:** the 108c weight push (pushed water in mid air: stripes).
+- **Checked with:** console `rigfilm` (filmstrips of every rig, step ms). Rigs: 0.3 to 3
+  ms a step on average, worst about 13 (the flood tank opening). The ocean benchmark (no
+  endless sea, so the whole surface drops) got slower: about 8 to 11 ms average when
+  breached; threading is the fix if it shows in play.
+- **Not found:** the standing wall of water from Patrick's world 2001917836 didn't show up
+  in its rig 2 film; watching for it.
+
 ## 2026-11-30: Phase 106b, water flow not drawn (tile water)
 
 - **Patrick:** dug rooms stayed looking dry while he swam in them, and water stayed drawn

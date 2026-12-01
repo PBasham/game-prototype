@@ -24,7 +24,7 @@ func after_each() -> void:
 func test_rigs_are_built_from_the_seed() -> void:
 	var gen := w.generator as WaterTestGenerator
 	assert_not_null(gen)
-	assert_eq(gen.labels.size(), 8, "eight rigs")
+	assert_eq(gen.labels.size(), 9, "nine rigs")
 	assert_gt(gen.plug_rects().size(), 6)
 	var again := WaterTestGenerator.new(w.blocks, w.walls, w.data.width, w.data.height, 4242)
 	assert_eq(again.shapes.size(), gen.shapes.size(), "same seed, same rigs")

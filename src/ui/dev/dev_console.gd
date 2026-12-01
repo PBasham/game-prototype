@@ -672,6 +672,19 @@ func _register() -> void:
 	_add("watertest", "watertest [seed]", "Start the Water Test World (Phase 104; same seed = same rigs, none = random).", func(a: PackedStringArray) -> void:
 		var s := int(a[0]) if a.size() > 0 and a[0].is_valid_int() else -1
 		Game.start_world(WorldInfo.water_test(s), DevCli.character()))
+	_add("rigfilm", "rigfilm [rig] [folder] [quit]", "Water Test World (Phase 110): filmstrips of the rigs with pixel water, rig_N.png in the folder (/tmp/rigs); rig 0 = all. quit: close the game when done.", func(a: PackedStringArray) -> void:
+		if not world.generator is WaterTestGenerator:
+			_print("Only in the Water Test World.")
+			return
+		var film := RigFilm.new()
+		film.world = world
+		film.only = int(a[0]) if a.size() > 0 else 0
+		if a.size() > 1:
+			film.folder = a[1]
+		film.quit_after = a.size() > 2 and a[2] == "quit"
+		world.add_child(film)
+		film.run()
+		_print("Filming the rigs into %s." % film.folder))
 	_add("plugs", "plugs", "Water Test World: mine every glass plug, starting all the rigs.", func(_a: PackedStringArray) -> void:
 		var gen := world.generator as WaterTestGenerator
 		if gen == null:

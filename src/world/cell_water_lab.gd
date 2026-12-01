@@ -14,15 +14,18 @@ extends Node2D
 ## How far (cells) resting water looks sideways for a drop. Water only spreads toward
 ## one, so it can go still and sleep; past this it keeps a step of a cell or two.
 @export var look := 128
-## Phase 108c: how far (cells) water under weight (water or rock above it) is pushed
-## sideways a step: 16 = 2 tiles, the tile water's reach. Fills rooms and tunnels.
+## Phase 110: the most resting water is pushed sideways a step (cells; 16 = 2 tiles, the
+## tile water's reach), reached under `depth_full` cells (16 = 4 tiles) of water. Less
+## water over it, less push: a deep tank jets, a shallow one dribbles.
 @export var weight_reach := 16
+@export var depth_full := 16
 @export var steps_per_second := 60.0
 ## Phase 107b pressure: a body of water moves up to this many of its top cells into its
-## lowest open spots each pressure pass (0 = no pressure). Higher drains and fills faster.
-@export var pressure_rate := 24
+## lowest open spots each pressure pass (0 = no pressure). Since Phase 110 it only levels:
+## the spots it fills stand on something (spilling out is depth's push, as moving water).
+@export var pressure_rate := 12
 ## Steps between pressure passes.
-@export var pressure_every := 2
+@export var pressure_every := 1
 ## Pressure may raise water (up a shaft, the far side of a U-tube) to the body's top.
 ## Off (default): water only spreads along floors and out through holes.
 @export var climb := false
@@ -52,6 +55,7 @@ func start(w: World, rect: Rect2i) -> void:
 	sim.call("setup", size_tiles * CELLS)
 	sim.call("configure", fall, disperse, look)
 	sim.call("set_weight_reach", weight_reach)
+	sim.call("set_depth_full", depth_full)
 	sim.call("configure_pressure", pressure_rate, pressure_every, climb, pressure_max_body)
 	var v := world.voxels
 	for ty in size_tiles.y:

@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 110: pixel water rules (branch phase-110-pixel-water-rules, dev only)**
+- [ ] Water Test World, `cellwater world`, `plugs`: streams pour as connected streams
+      with some spray (no stripes); the waterfall shoots out of its hole and arcs into
+      spray; the flood tank drops as one block; rooms fill evenly; lakes drop flat.
+- [ ] Rig 9 (U-tube): the right shaft stays dry; `cellwater climb on` evens them out.
+- [ ] `rigfilm 0 /tmp/rigs` (console) makes filmstrips of every rig if you want to compare.
+
 **Phase 106b: water flow drawn (branch phase-106b-water-drawing)**
 - [ ] Normal water: dig a room under or beside a lake and open it: you see the water pour
       in as it happens, and the lake's surface drops; no undrawn water, no leftover water.

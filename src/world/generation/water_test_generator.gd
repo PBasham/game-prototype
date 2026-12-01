@@ -41,7 +41,8 @@ func _init(tiles: TileTypes, walls: TileTypes, world_width: int, world_height: i
 	x = _wide_pool(x) + 20
 	x = _salt_fresh(x) + 20
 	x = _ocean_edge(x) + 20
-	x = _flood_tank(x)
+	x = _flood_tank(x) + 20
+	x = _u_tube(x)
 	for r in plug_rects():
 		_wire_plug(r)
 
@@ -329,6 +330,23 @@ func _ocean_edge(x: int) -> int:
 
 
 ## A big full tank over an empty cavern, its floor all plug: a flood, for performance.
+## Phase 110: two shafts joined at the bottom, the left full, a plug in the joining pipe.
+## Water doesn't climb the right shaft (pixel water: unless `cellwater climb on`).
+func _u_tube(x: int) -> int:
+	var lw := 4
+	var depth := _rng.randi_range(26, 32)
+	var gap := _rng.randi_range(14, 20)
+	var g := ground
+	_add(Rect2i(x, g, lw, depth), &"air")
+	_add(Rect2i(x, g + 6, lw, depth - 6), &"fresh")
+	_add(Rect2i(x + lw + gap, g, lw, depth), &"air")
+	_add(Rect2i(x, g + depth, lw * 2 + gap, 3), &"air")
+	_add(Rect2i(x, g + depth, lw, 3), &"fresh")
+	_add(Rect2i(x + lw, g + depth, 2, 3), &"plug")
+	_label(x + lw + gap / 2, "9  U-tube")
+	return x + lw * 2 + gap
+
+
 func _flood_tank(x: int) -> int:
 	var tw := _rng.randi_range(50, 64)
 	var td := _rng.randi_range(24, 30)

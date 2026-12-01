@@ -103,10 +103,10 @@ func test_pressure_drains_a_tank_through_a_hole() -> void:
 				break
 		steps.append(n)
 	gut.p("tank drained to the hole: %d steps without pressure, %d with" % steps)
-	# Phase 108c: weight pours it out of the hole as a jet; before (no weight) it took
-	# 538 steps without pressure and 220 with.
-	assert_lt(steps[0], 400)
+	# Phase 110: depth pushes it out of the hole; pressure levels the surface as it drains
+	# (without it, the surface sags toward the hole and the last of it is slow).
 	assert_lt(steps[1], 400)
+	assert_lt(steps[1], steps[0])
 
 
 func test_tiles_rects_and_shift() -> void:
@@ -167,9 +167,15 @@ func test_the_sea_fills_a_side_tunnel_to_the_top() -> void:
 			kinds.append(16 | 32 | 64 if sea else (0 if tunnel else 255))
 	sim.call("put_tiles", 0, 0, 16, 12, kinds)
 	var n := 0
-	while n < 600 and int(sim.call("get_cell", 58, 24)) == 0:
+	var full := false
+	while n < 600 and not full:
 		sim.call("step")
 		n += 1
+		full = true
+		for x in range(16, 60):
+			if int(sim.call("get_cell", x, 24)) == 0:
+				full = false
+				break
 	gut.p("side tunnel filled to its far ceiling in %d steps" % n)
 	for x in range(16, 60):
 		assert_ne(int(sim.call("get_cell", x, 24)), 0, "top row of the tunnel at x %d" % x)

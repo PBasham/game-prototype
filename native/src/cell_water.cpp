@@ -26,6 +26,7 @@ void CellWater::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("shift", "dx", "dy"), &CellWater::shift);
 	ClassDB::bind_method(D_METHOD("set_big_hold", "passes"), &CellWater::set_big_hold);
 	ClassDB::bind_method(D_METHOD("set_weight_reach", "cells"), &CellWater::set_weight_reach);
+	ClassDB::bind_method(D_METHOD("set_depth_full", "cells"), &CellWater::set_depth_full);
 	ClassDB::bind_method(D_METHOD("set_sea_tiles", "tx", "ty", "size", "sea"), &CellWater::set_sea_tiles);
 	ClassDB::bind_method(D_METHOD("touched_in", "x", "y", "w", "h"), &CellWater::touched_in);
 	ClassDB::bind_method(D_METHOD("clear_touched", "x", "y", "w", "h"), &CellWater::clear_touched);
@@ -43,6 +44,8 @@ void CellWater::setup(const Vector2i &size) {
 	big_chunk.assign(size_t(cw) * chh, 0);
 	touched.assign(size_t(cw) * chh, 0);
 	source.assign(size_t(w) * h, 0);
+	vel.assign(size_t(w) * h, 0);
+	pres.assign(size_t(w) * h, 0);
 	cur.assign(size_t(cw) * chh, Rect());
 	next.assign(size_t(cw) * chh, Rect());
 	pdirty.assign(size_t(cw) * chh, Rect());
@@ -75,6 +78,7 @@ void CellWater::mark(int x, int y) {
 void CellWater::set_cell(int x, int y, int v) {
 	if (!inside(x, y)) return;
 	cells[size_t(y) * w + x] = uint8_t(v);
+	vel[size_t(y) * w + x] = 0;
 	touch(x, y);
 	mark(x, y);
 }
@@ -102,6 +106,7 @@ void CellWater::wake_all() {
 void CellWater::move(int x, int y, int nx, int ny) {
 	size_t a = size_t(y) * w + x, b = size_t(ny) * w + nx;
 	std::swap(cells[a], cells[b]);
+	std::swap(vel[a], vel[b]);
 	stamp[b] = uint16_t(tick);
 	stamp[a] = uint16_t(tick);
 	touch(x, y);
@@ -147,31 +152,124 @@ int CellWater::step() {
 					size_t i = size_t(y) * w + x;
 					uint8_t c = cells[i];
 					if (c == 0 || c == 255 || stamp[i] == now) continue;
-					// Down: up to `fall` cells; salt sinks through fresh.
-					int ny = y;
-					while (ny - y < fall && empty(x, ny + 1)) ny++;
-					if (ny != y) { move(x, y, x, ny); moved++; continue; }
-					if ((c == 2 || c == 3) && at(x, y + 1) == 1) { move(x, y, x, y + 1); moved++; continue; }
-					// Diagonal, either way first.
 					int d = (hash(uint32_t(x) * 73856093u ^ uint32_t(y) * 19349663u ^ tick) & 1) ? 1 : -1;
-					if (empty(x + d, y + 1)) { move(x, y, x + d, y + 1); moved++; continue; }
-					if (empty(x - d, y + 1)) { move(x, y, x - d, y + 1); moved++; continue; }
-					// Phase 108c, weight: water with water or rock right above it is
-					// pushed sideways into empty space on its own row (as far as
-					// `weight_reach`), drop or not, before it looks for a drop: a hole in
-					// the side of a body pours out as a jet, and rooms, tunnels and gaps
-					// under ceilings fill. Never up: a shaft stays dry. Surface water (air
-					// above) has no weight, so a still surface stays still.
+					// Phase 110, momentum: water pushed out of a body (below) keeps going
+					// sideways while it falls, slowing a cell a step: a jet arcs instead
+					// of dropping straight down as stripes.
+					int v = vel[i];
+					if (v != 0 && empty(x, y + 1)) {
+						int sv = v > 0 ? 1 : -1;
+						int hx = 0;
+						while (hx < std::min(std::abs(v), weight_reach) && empty(x + sv * (hx + 1), y)) hx++;
+						int fx = x + sv * hx;
+						int fy = y;
+						while (fy - y < fall && empty(fx, fy + 1)) fy++;
+						int nv = hx < std::abs(v) && hx < weight_reach && !empty(x + sv * (hx + 1), y) ? 0 : v - sv;
+						if (fx != x || fy != y) {
+							move(x, y, fx, fy);
+							vel[size_t(fy) * w + fx] = int8_t(nv);
+							moved++;
+							continue;
+						}
+						vel[i] = 0;
+					} else if (v != 0) {
+						// On a floor: it keeps sliding, slowing down (water leaving through a
+						// hole is still moving when it reaches the edge, and shoots out).
+						int sv = v > 0 ? 1 : -1;
+						int hx = 0;
+						while (hx < std::min(std::abs(v), weight_reach) && empty(x + sv * (hx + 1), y)) hx++;
+						if (hx > 0) {
+							move(x, y, x + sv * hx, y);
+							vel[size_t(y) * w + x + sv * hx] = int8_t(v - sv);
+							moved++;
+							continue;
+						}
+						vel[i] = 0;
+					}
+					// Down: up to `fall` cells, one more now and then (Phase 110: pixels
+					// all falling at one speed kept every gap in a stream as a stripe all
+					// the way down); salt sinks through fresh.
+					int ny = y;
+					// (only at a stream's edge, air beside it: a body falling as a block stays
+					// a block instead of breaking into noise).
+					bool edge = empty(x - 1, y) || empty(x + 1, y);
+					int f = fall + (edge ? int((hash(uint32_t(x) * 668265263u ^ uint32_t(y) ^ tick * 374761393u) >> 3) & 1) : 0);
+					while (ny - y < f && empty(x, ny + 1)) ny++;
+					if (ny != y) {
+						move(x, y, x, ny);
+						moved++;
+						// The water stacked over it falls with it, this step (Phase 110: woken
+						// a row a step, a falling body came apart into a cloud of pixels).
+						int dy = ny - y;
+						for (int yy = y - 1; yy >= 0 && y - yy <= 512; yy--) {
+							size_t j = size_t(yy) * w + x;
+							uint8_t cj = cells[j];
+							if (cj < 1 || cj > 3 || stamp[j] == now || !empty(x, yy + dy)) break;
+							move(x, yy, x, yy + dy);
+							moved++;
+						}
+						continue;
+					}
+					if ((c == 2 || c == 3) && at(x, y + 1) == 1) { move(x, y, x, y + 1); moved++; continue; }
+					// Phase 110, depth: water resting on something is pushed sideways by
+					// the water stacked over it (or a ceiling over it: water held under rock
+					// is under pressure too). Push = depth / `depth_full` of `weight_reach`
+					// cells, a little less at random (spray at the edges). Only into cells
+					// with nothing wet above them (water above a gap falls into it: gaps
+					// rise), never up (shafts stay dry). Surface water (air above) has no
+					// push and only flows toward a drop (below), so still water goes still.
+					// The pushed cell carries the push as momentum (above).
 					int best = 0;
 					int bd = 0;
 					uint8_t above = at(x, y - 1);
-					if ((above >= 1 && above <= 3) || above == 255) {
+					uint8_t below = at(x, y + 1);
+					bool rests = below == 255 || (below >= 1 && below <= 3);
+					int depth = 0;
+					if (rests && above == 255) {
+						depth = depth_full / 2;
+					} else if (rests && above >= 1 && above <= 3) {
+						// The cell above's depth, plus one (from the last step: counting the
+						// column every step cost the whole ocean 16 reads a cell).
+						depth = std::min(int(pres[i - size_t(w)]) + 1, depth_full);
+					}
+					// Pressure passes sideways too: as deep as a wet neighbor, less one
+					// (`pres`, kept per cell from earlier steps). The front of water pouring
+					// out of a hole has only air over it but the tank behind it.
+					if (rests) {
+						uint8_t pl = at(x - 1, y), pr = at(x + 1, y);
+						int side = 0;
+						if (pl >= 1 && pl <= 3) side = std::max(side, int(pres[i - 1]) - 1);
+						if (pr >= 1 && pr <= 3) side = std::max(side, int(pres[i + 1]) - 1);
+						depth = std::max(depth, side);
+					}
+					pres[i] = uint8_t(std::min(depth, 255));
+					int push = 0;
+					if (depth > 0) {
+						push = std::max(1, weight_reach * depth / std::max(depth_full, 1));
+						uint32_t jr = hash(uint32_t(x) * 2654435761u ^ uint32_t(y) * 40503u ^ tick * 977u);
+						push = std::max(1, push * int(7 + (jr % 4)) / 10);
 						for (int s : { d, -d }) {
 							int n = 0;
-							while (n < weight_reach && empty(x + s * (n + 1), y)) n++;
+							while (n < push && empty(x + s * (n + 1), y)) {
+								uint8_t over = at(x + s * (n + 1), y - 1);
+								if (over >= 1 && over <= 3) break;
+								n++;
+							}
 							if (n > 0) { bd = s; best = n; break; }
 						}
+						if (best > 0) {
+							pres[i] = 0;
+							move(x, y, x + bd * best, y);
+							pres[size_t(y) * w + x + bd * best] = uint8_t(std::max(depth - 1, 0));
+							vel[size_t(y) * w + x + bd * best] = int8_t(bd * push);
+							moved++;
+							continue;
+						}
 					}
+					// Diagonal, either way first (after the push: water under pressure at an
+					// opening shoots out of it instead of sliding down the edge).
+					if (empty(x + d, y + 1)) { move(x, y, x + d, y + 1); moved++; continue; }
+					if (empty(x - d, y + 1)) { move(x, y, x - d, y + 1); moved++; continue; }
 					// Otherwise sideways only toward a drop (an empty cell below) within
 					// `look` cells, moving at most `disperse` a step. No drop in reach: the
 					// cell rests, so a flat surface goes still and its chunk sleeps.
@@ -241,9 +339,10 @@ void CellWater::body(int start) {
 				// may start a new layer on top (the spot above a surface cell, above).
 				if (k == 2 || seen[size_t(j)] == pass) continue;
 				uint8_t below = at(nx[k], ny[k] + 1);
-				// Air under the spot: only a spill, from a body cell standing on solid
-				// ground (water at a hole or a ledge's edge; never a falling stream).
-				if (below == 0 && at(x, y + 1) != 255) continue;
+				// Phase 110: only spots standing on something (pressure levels the
+				// surface; spilling out of holes and over edges is depth's, as moving
+				// water: pressure dropping batches there made jets).
+				if (below == 0) continue;
 				seen[size_t(j)] = pass;
 				opens.push_back(j);
 			}
@@ -278,8 +377,12 @@ int CellWater::pressure() {
 				if (c < 1 || c > 3 || seen[size_t(i)] == pass) continue;
 				body(i);
 				if (too_big || opens.empty() || tops.empty()) continue;
-				// Highest tops first, lowest open spots first.
-				std::sort(tops.begin(), tops.end());
+				// Highest tops first (spread along the row, not left to right: the surface
+				// drops evenly), lowest open spots first.
+				std::sort(tops.begin(), tops.end(), [this](int a, int b) {
+					if (a / w != b / w) return a / w < b / w;
+					return hash(uint32_t(a) ^ tick * 2246822519u) < hash(uint32_t(b) ^ tick * 2246822519u);
+				});
 				std::sort(opens.begin(), opens.end(), [](int a, int b) { return a > b; });
 				int n = std::min({ prate, int(tops.size()), int(opens.size()) });
 				for (int k = 0; k < n; k++) {
@@ -408,6 +511,7 @@ void CellWater::put_tiles(int tx, int ty, int tw, int th, const PackedByteArray 
 					size_t idx = size_t(y) * w + x;
 					uint8_t c = kind == 255 ? 255 : (cy >= 4 - rows ? kind : 0);
 					cells[idx] = c;
+					vel[idx] = 0;
 					source[idx] = sea ? 1 : 0;
 					mark(x, y);
 				}
@@ -437,6 +541,7 @@ void CellWater::set_rect(int x, int y, int rw, int rh, const PackedByteArray &da
 			int px = x + i, py = y + j;
 			if (!inside(px, py)) continue;
 			cells[size_t(py) * w + px] = d[size_t(j) * rw + i];
+			vel[size_t(py) * w + px] = 0;
 			touch(px, py);  // kept water: keep it again when it leaves
 			mark(px, py);
 		}
@@ -463,6 +568,8 @@ void CellWater::shift(int dx, int dy) {
 	shift_grid<uint8_t>(cells, w, h, dx, dy, 255);
 	shift_grid<uint8_t>(touched, cw, chh, dx / CH, dy / CH, 0);
 	shift_grid<uint8_t>(source, w, h, dx, dy, 0);
+	shift_grid<int8_t>(vel, w, h, dx, dy, 0);
+	shift_grid<uint8_t>(pres, w, h, dx, dy, 0);
 	shift_grid<uint16_t>(stamp, w, h, dx, dy, 0);
 	std::fill(seen.begin(), seen.end(), 0u);
 	std::fill(big_chunk.begin(), big_chunk.end(), 0u);

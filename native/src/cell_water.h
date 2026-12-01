@@ -68,8 +68,10 @@ public:
 	// Moves the contents by (dx, dy) cells, multiples of 32; what comes in is solid.
 	void shift(int dx, int dy);
 	void set_big_hold(int passes) { big_hold = passes; }
-	// How far (cells) water under weight is pushed sideways a step.
-	void set_weight_reach(int cells) { weight_reach = std::max(cells, 1); }
+	// Phase 110: the most a resting cell is pushed sideways a step (cells), reached at
+	// `depth_full` cells of water over it.
+	void set_weight_reach(int cells) { weight_reach = std::max(cells, 0); }
+	void set_depth_full(int cells) { depth_full = std::max(cells, 1); }
 	// Phase 108c: the sea cells of a chunk again (generator water 2), after set_rect.
 	void set_sea_tiles(int tx, int ty, int size, const PackedByteArray &sea_tiles);
 	// True when water moved in that area since it was made (or cleared).
@@ -102,8 +104,8 @@ private:
 	int fall = 2;
 	int disperse = 5;
 	int look = 128;
-	int prate = 24;
-	int pevery = 2;
+	int prate = 12;
+	int pevery = 1;
 	bool climb = false;
 	int pmax = 200000;
 	int last_pmoved = 0;
@@ -112,7 +114,10 @@ private:
 	uint32_t pass = 0;
 	bool too_big = false;  // the last body hit pmax: it gets no pressure
 	int big_hold = 120;
-	int weight_reach = 16;  // 2 tiles: the tile water's reach a step
+	int weight_reach = 16;
+	int depth_full = 16;
+	std::vector<int8_t> vel;  // sideways momentum (cells a step) of moving water
+	std::vector<uint8_t> pres;  // depth a cell last felt (over it, or passed from beside)  // 2 tiles: the tile water's reach a step
 	std::vector<uint32_t> big_chunk;  // pass until which a chunk counts as part of a too-big body
 	std::vector<uint8_t> touched;  // per 32-cell chunk: water changed since made
 	std::vector<uint8_t> source;  // 1: a cell of the generator's sea (keeps full)
