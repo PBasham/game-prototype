@@ -645,6 +645,7 @@ func _register() -> void:
 	_add("watertest", "watertest [seed]", "Start the Water Test World (Phase 104; same seed = same rigs, none = random).", func(a: PackedStringArray) -> void:
 		var s := int(a[0]) if a.size() > 0 and a[0].is_valid_int() else -1
 		Game.start_world(WorldInfo.water_test(s), DevCli.character()))
+	_add("journal", "journal [trigger|reset]", "Phase 113: writes a journal trigger's lines (woke, found_water, hungry, thirsty, dusk, night, morning); reset forgets which were written.", _journal)
 	_add("watertune", "watertune [name value]", "Phase 112 water tunables (Starbound's rules): without arguments lists them; e.g. watertune climb 0.2.", _watertune)
 	_add("rigfilm", "rigfilm [rig] [folder] [quit]", "Water Test World: filmstrips of the rigs (the tile water), rig_N.png in the folder (/tmp/rigs); rig 0 = all. quit: close the game when done.", func(a: PackedStringArray) -> void:
 		if not world.generator is WaterTestGenerator:
@@ -1177,3 +1178,15 @@ func _watertune(a: PackedStringArray) -> void:
 	for k: String in _WATER_TUNES:
 		parts.append("%s %s" % [k, str(v.get(_WATER_TUNES[k]))])
 	_print("Water: " + ", ".join(parts))
+
+
+func _journal(a: PackedStringArray) -> void:
+	var c := world.character
+	if a.is_empty():
+		_print("Journal: %d lines, written: %s" % [c.journal.size(), ", ".join(c.journal_seen.keys())])
+	elif a[0] == "reset":
+		c.journal.clear()
+		c.journal_seen.clear()
+		_print("Journal cleared")
+	else:
+		_print("%d line(s) written" % world.journal.fire(StringName(a[0])))

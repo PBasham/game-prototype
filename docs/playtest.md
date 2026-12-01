@@ -358,6 +358,24 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 113: the first day (branch phase-113-first-day)**
+- [ ] Make a new character and a new world: hunger and thirst start at 60; after a
+      moment a journal note appears at the top ("Where am I?...") and then a second one.
+- [ ] A small pond is within a short walk (about 42 to 70 tiles) of spawn; walking near it
+      writes "Water! I should drink while I can."
+- [ ] The buff row: with hunger and thirst above 75 a Well Fed icon (hover: +15% mana
+      regen); under 25 a red Hungry or Thirsty icon; at 0 Starving or Parched. Console
+      `hunger 10`, `thirst 10`, `hunger 100` to check. Mining is slower and spells weaker
+      while hungry (try a tree or the dummy).
+- [ ] Late on the first day: "It'll be dark soon..."; at night "Night..."; the next
+      morning "I made it through the night...". Each only once.
+- [ ] O opens the Catalog's Journal tab with every line and its time; O again closes it.
+- [ ] Pause, Settings: "Journal notes on screen" off: no notes (the journal still fills).
+- [ ] Forest by day: few slimes (at most 2 around); at night as many as before.
+- [ ] World options with hunger and thirst off: no tier icons, no food and water lines.
+- [ ] An old character: no journal start, hunger and thirst as saved.
+- [ ] Console `journal`, `journal night`, `journal reset`.
+
 **Phase 112: Starbound's water (branch phase-112-starbound-water)**
 - [ ] Water Test World, `plugs`: rig 2 (lake over caves) drains down through the caves
       and fills them; no water vanishes.

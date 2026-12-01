@@ -211,6 +211,9 @@ Defaults are written by `tools/make_items.gd` (items, spells, objects and recipe
 
 ## The Catalog (J)
 
+Phase 113: a fifth tab, **Journal** (**O** opens the Catalog on it), lists the
+character's journal lines like the Log tab (survival.md, "The journal").
+
 The **Catalog** is a panel, not an item: **J**, or the **Catalog** button in the
 inventory (next to the trash), opens it next to the inventory (`CatalogWindow`, src/ui/hud/catalog_window.gd; data in `Catalog`,
 src/items/catalog.gd). Four tabs:

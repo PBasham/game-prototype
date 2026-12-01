@@ -122,6 +122,8 @@ var hover_outline: HoverOutline
 var character: CharacterData
 var item_user: ItemUser
 var hud: Hud
+## Phase 113: the character's journal (thoughts as nudges).
+var journal: Journal
 ## What you've explored (the map screen, N).
 var world_map: WorldMap
 var _drops: Node2D
@@ -302,6 +304,7 @@ func _ready() -> void:
 		# character with the dev kit.
 		character = CharacterData.create_dev(CharacterData.DEFAULT_NAME)
 		character.temporary = true
+		character.started = true  # no new-character start (tests)
 	player = PLAYER_SCENE.instantiate() as Player
 	player.world = self
 	player.character = character
@@ -332,6 +335,18 @@ func _ready() -> void:
 		player.hunger = minf(character.hunger, player.max_hunger)
 	if character.thirst >= 0.0:
 		player.thirst = minf(character.thirst, player.max_thirst)
+	journal = Journal.new()
+	journal.name = "Journal"
+	journal.world = self
+	add_child(journal)
+	if not character.started:
+		# Phase 113: a new character wakes up a bit hungry and thirsty (a reason to go out).
+		character.started = true
+		if info.hunger:
+			player.hunger = player.max_hunger * player.start_hunger
+		if info.thirst:
+			player.thirst = player.max_thirst * player.start_thirst
+		journal.wake()
 	player.died.connect(_on_player_died)
 	character.equipment_changed.connect(player.apply_stats)
 	player.apply_stats.call_deferred()

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="JournalEntryData" format=3]
+
+[ext_resource type="Script" path="res://src/items/journal_entry_data.gd" id="1_journal"]
+
+[resource]
+script = ExtResource("1_journal")
+trigger = &"found_water"
+text = "Water! I should drink while I can."
+needs_survival = true
+order = 0
+id = &"found_water"
+display_name = "Water"

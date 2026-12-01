@@ -27,6 +27,8 @@ enemy = ExtResource("7_fish")
 
 [resource]
 script = ExtResource("6_8ejdu")
+day_seconds = 30.0
+max_day = 2
 critter_seconds = 2.0
 max_critters = 6
 entries = Array[ExtResource("1_d32di")]([SubResource("Resource_taoo8"), SubResource("Resource_4hgp8"), SubResource("Entry_fish")])

@@ -7,6 +7,13 @@ the version also goes in `project.godot` (`application/config/version`).
 ## Unreleased
 
 ### New
+- **The journal:** your character writes down their thoughts as you play: waking up
+  lost, finding water, getting hungry, night coming. They pop up as a note at the top of
+  the screen; press **O** to read them all (Catalog, Journal tab). Notes can be turned off
+  in Settings.
+- **Well Fed, Hungry and Thirsty:** eating and drinking well makes your mana refill
+  faster; going hungry or thirsty weakens your spells and slows mining and chopping.
+- A small pond is always near where you start.
 - **Body type** on the New Character page: Masculine or Feminine. The feminine Scholar
   has her own drawn body, and copper and iron armor are fitted to it.
 - **Ten new hairstyles:** Buzz, Side Part, Spiky, Curly, Shaggy, Bob, Long, Ponytail,
@@ -27,6 +34,8 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- New characters wake up a bit hungry and thirsty.
+- Forest days are calmer (fewer slimes); nights are as dangerous as before.
 - **Water works like Starbound's now:** it has pressure. Water pushes through flooded
   caves and slowly climbs the other side of a U-bend (or a shaft dug up from a flooded
   cave) until both sides are level. Pools level out smoothly, a falling body of water

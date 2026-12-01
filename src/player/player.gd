@@ -121,6 +121,21 @@ const DEFAULT_LOOK := "res://assets/sprites/scholar_look.tres"
 @export var parched_interval := 3.0
 @export_group("")
 
+@export_group("Nourishment")
+## Phase 113, survival tiers (on only while the world's hunger or thirst drains). Well
+## fed: hunger and thirst both above this share of full.
+@export_range(0.0, 1.0) var well_fed_above := 0.75
+@export var well_fed_mana_regen := 0.15
+## Hungry or thirsty: either below this share (empty is starving or parched: damage).
+@export_range(0.0, 1.0) var hungry_below := 0.25
+@export var hungry_mana_regen := -0.2
+@export var hungry_magic_damage := -0.15
+@export var hungry_mining_speed := -0.15
+## A new character starts with this share of full hunger and thirst.
+@export_range(0.0, 1.0) var start_hunger := 0.6
+@export_range(0.0, 1.0) var start_thirst := 0.6
+@export_group("")
+
 @export_group("Swimming")
 ## How much of your body is under water before you swim (0 to 1).
 @export_range(0.1, 1.0) var swim_depth := 0.5
@@ -1304,7 +1319,7 @@ func _update_mana(delta: float) -> void:
 			EventBus.debug_message.emit("Out of mana")
 	_since_spell += delta
 	if _since_spell >= mana_regen_delay:
-		mana = minf(mana + mana_regen * delta, max_mana)
+		mana = minf(mana + mana_regen * (1.0 + nourish_stat(&"mana_regen")) * delta, max_mana)
 
 
 ## Takes damage (ignored when invincible, dead, or just hurt, except starving). Emits
@@ -1491,8 +1506,64 @@ func school_mult(school: int) -> float:
 	return m
 
 
+## Phase 113: how fed and watered you are. 1 well fed, 0 fine, -1 hungry or thirsty, -2
+## starving or parched (damage). Always 0 when neither hunger nor thirst drains.
+func nourishment() -> int:
+	if dead or not (hunger_on or thirst_on):
+		return 0
+	var h := hunger / maxf(max_hunger, 1.0) if hunger_on else 1.0
+	var t := thirst / maxf(max_thirst, 1.0) if thirst_on else 1.0
+	var low := minf(h, t)
+	if low <= 0.0:
+		return -2
+	if low < hungry_below:
+		return -1
+	if h > well_fed_above and t > well_fed_above:
+		return 1
+	return 0
+
+
+## The survival tier's change to a stat (shares: 0.15 = +15%): mana_regen, magic_damage,
+## mining_speed.
+func nourish_stat(stat_name: StringName) -> float:
+	var n := nourishment()
+	if n > 0:
+		return well_fed_mana_regen if stat_name == &"mana_regen" else 0.0
+	if n < 0:
+		match stat_name:
+			&"mana_regen":
+				return hungry_mana_regen
+			&"magic_damage":
+				return hungry_magic_damage
+			&"mining_speed":
+				return hungry_mining_speed
+	return 0.0
+
+
+## The survival tiers that apply now, for the buff row: [key, name, what it does].
+func nourish_effects() -> Array[Array]:
+	var out: Array[Array] = []
+	var n := nourishment()
+	if n > 0:
+		out.append([&"well_fed", "Well Fed", "Fed and watered: +%d%% mana regeneration." % roundi(well_fed_mana_regen * 100.0)])
+	elif n < 0:
+		var hungry := hunger_on and hunger / maxf(max_hunger, 1.0) < hungry_below
+		var thirsty := thirst_on and thirst / maxf(max_thirst, 1.0) < hungry_below
+		var penalty := "%d%% mana regeneration, %d%% magic damage, %d%% mining and chopping speed." % [
+			roundi(hungry_mana_regen * 100.0), roundi(hungry_magic_damage * 100.0), roundi(hungry_mining_speed * 100.0)]
+		if hungry:
+			out.append([&"starving" if hunger <= 0.0 else &"hungry", "Starving" if hunger <= 0.0 else "Hungry",
+				("Starving: you're losing health. Eat something.\n" if hunger <= 0.0 else "Eat something soon.\n") + penalty])
+		if thirsty:
+			out.append([&"parched" if thirst <= 0.0 else &"thirsty", "Parched" if thirst <= 0.0 else "Thirsty",
+				("Parched: you're losing health. Drink something.\n" if thirst <= 0.0 else "Drink something soon.\n") + penalty])
+	return out
+
+
 func stat(stat_name: StringName) -> float:
 	var v: float = stat_bonus.get(stat_name, 0.0)
+	if stat_name == &"magic_damage" or stat_name == &"mining_speed":
+		v += nourish_stat(stat_name)
 	if stat_name == &"move_speed":
 		for key: StringName in _item_buffs:
 			if has_buff(key):

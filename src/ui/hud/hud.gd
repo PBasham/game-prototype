@@ -174,6 +174,14 @@ var _pouch: Pane
 ## ("New recipe: ...").
 var pouch_open := false
 var _banner: Label
+## Phase 113: a journal line (the character's thought), a note under the banner. Several
+## in a row queue up.
+var _journal_note: Pane
+var _journal_text := ""
+var _journal_left := 0.0
+var _journal_queue: PackedStringArray = []
+## Seconds a journal note stays (then fades over half a second).
+@export var journal_note_seconds := 7.0
 var _banner_left := 0.0
 ## The recipes in the banner showing now (several found at once share one banner).
 var _banner_recipes: PackedStringArray = []
@@ -288,6 +296,11 @@ func _ready() -> void:
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.visible = false
 	add_child(_banner)
+	_journal_note = _pane(_draw_journal_note, func(_p: Pane, _e: InputEvent) -> void: pass)
+	_journal_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_journal_note.visible = false
+	if world.journal:
+		world.journal.written.connect(show_journal_note)
 	_name_label = Label.new()
 	_name_label.add_theme_font_size_override("font_size", 8)
 	_name_label.add_theme_color_override("font_color", UiSkin.TEXT)
@@ -497,6 +510,7 @@ func toggle_map() -> void:
 func _process(delta: float) -> void:
 	_update_notes(delta)
 	_update_banner(delta)
+	_update_journal_note(delta)
 	_update_take_repeat(delta)
 	var paused := world.get_tree().paused or (world.console != null and world.console.open) or _spells.searching \
 		or _creative.searching or _catalog.searching or renaming \
@@ -512,6 +526,8 @@ func _process(delta: float) -> void:
 		toggle_spells()
 	if Input.is_action_just_pressed("catalog") and not paused:
 		toggle_catalog()
+	if Input.is_action_just_pressed("journal") and not paused:
+		toggle_journal()
 	if Input.is_action_just_pressed("map") and not paused:
 		toggle_map()
 	if map_view.visible:
@@ -666,6 +682,64 @@ func toggle_catalog() -> void:
 	if catalog_open:
 		open = true
 	_layout()
+
+
+## O: the Catalog on its Journal tab (or closes it when that's showing).
+func toggle_journal() -> void:
+	if catalog_open and _catalog.tab == CatalogWindow.JOURNAL_TAB:
+		toggle_catalog()
+		return
+	_catalog.tab = CatalogWindow.JOURNAL_TAB
+	_catalog.scroll = 0
+	if not catalog_open:
+		toggle_catalog()
+
+
+## Phase 113: shows a journal line as a note near the top (unless Settings turn the
+## notes off; the line is in the journal either way).
+func show_journal_note(text: String) -> void:
+	if not bool(Settings.get_value("gameplay", "journal_notes")):
+		return
+	if _journal_note.visible:
+		_journal_queue.append(text)
+		return
+	_journal_text = text
+	_journal_left = journal_note_seconds + 0.5
+	_journal_note.visible = true
+	_journal_note.modulate.a = 1.0
+	_journal_note.queue_redraw()
+
+
+func _update_journal_note(delta: float) -> void:
+	if not _journal_note.visible:
+		return
+	_journal_left -= delta
+	if _journal_left <= 0.0:
+		_journal_note.visible = false
+		if not _journal_queue.is_empty():
+			var next := _journal_queue[0]
+			_journal_queue.remove_at(0)
+			show_journal_note(next)
+		return
+	_journal_note.modulate.a = clampf(_journal_left / 0.5, 0.0, 1.0)
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(_journal_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 28.0
+	_journal_note.size = Vector2(w, 18)
+	var top := 40.0
+	for pane: Control in [_quick, _inv, _pouch, _banner]:
+		if pane.visible:
+			top = maxf(top, pane.position.y + pane.size.y + 6.0)
+	_journal_note.position = Vector2((_view_size().x - w) * 0.5, top)
+
+
+func _draw_journal_note(g: Control) -> void:
+	var font := ThemeDB.fallback_font
+	UiSkin.panel(g, Rect2(Vector2.ZERO, g.size))
+	# A little closed book, then the thought.
+	g.draw_rect(Rect2(6, 4, 7, 9), Color("7a4a26"))
+	g.draw_rect(Rect2(7, 5, 5, 7), Color("c9a463"))
+	g.draw_line(Vector2(9.5, 5), Vector2(9.5, 12), Color("7a4a26"), 1.0)
+	g.draw_string(font, Vector2(19, 12), _journal_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, UiSkin.INK)
 
 
 ## The Catalog, on an item's recipes (from an item's right click menu later, tests).
@@ -1474,7 +1548,28 @@ func buff_entries() -> Array[Array]:
 		var most := maxi(spell.light_max, 1) if spell.light_placed else 1
 		out.append([StringName("summon_" + String(id)), spell, world.summon_time_left(spell), true,
 			"%d/%d" % [n, most] if most > 1 else ""])
+	# Phase 113: the survival tier (Well Fed, Hungry, Thirsty, Starving, Parched).
+	for e: Array in p.nourish_effects():
+		out.append([StringName("sick_" + String(e[0])), _nourish_spell(e), 0.0, false, ""])
 	return out
+
+
+## A stand-in spell for a survival tier, so the buff row can draw and explain it.
+var _nourish_cache: Dictionary[StringName, SpellData] = {}
+
+
+func _nourish_spell(e: Array) -> SpellData:
+	var key: StringName = e[0]
+	var sp: SpellData = _nourish_cache.get(key)
+	if sp == null:
+		sp = SpellData.new()
+		sp.id = key
+		var thirst := key in [&"thirsty", &"parched"]
+		sp.icon = _status_icons[3] if thirst else _status_icons[2]
+		_nourish_cache[key] = sp
+	sp.display_name = e[1]
+	sp.description = e[2]
+	return sp
 
 
 func _draw_buffs(g: Control) -> void:
@@ -1490,7 +1585,14 @@ func _draw_buffs(g: Control) -> void:
 		if spell and spell.icon:
 			# Blinks in its last 10 seconds.
 			var a := 1.0 if not timed or left > 10.0 or fmod(left, 0.5) > 0.2 else 0.35
-			g.draw_texture_rect(spell.icon, Rect2(r.position + Vector2(1, 1), Vector2(16, 16)), false, Color(1, 1, 1, a))
+			var key := String(e[0])
+			if spell.icon.get_width() < 16:
+				# A survival tier (Phase 113): the status bar's small icon, red when it hurts.
+				var bad := key.begins_with("sick_") and key != "sick_well_fed"
+				g.draw_texture(spell.icon, r.position + (r.size - spell.icon.get_size()) * 0.5,
+					Color(1.0, 0.45, 0.4, a) if bad else Color(1, 1, 1, a))
+			else:
+				g.draw_texture_rect(spell.icon, Rect2(r.position + Vector2(1, 1), Vector2(16, 16)), false, Color(1, 1, 1, a))
 		var count: String = e[4]
 		if count != "":
 			g.draw_string_outline(font, r.position + Vector2(1, 6), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, 2,
@@ -3132,8 +3234,8 @@ func _update_tooltip(over: Control) -> void:
 			if not e.is_empty() and e[1] != null:
 				var spell: SpellData = e[1]
 				var count: String = e[4]
-				extra_only = "%s%s, %s left\n%s" % [spell.display_name, (" (%s out)" % count) if count != "" else "",
-					_clock(e[2]), spell.description]
+				extra_only = "%s%s%s\n%s" % [spell.display_name, (" (%s out)" % count) if count != "" else "",
+					(", %s left" % _clock(e[2])) if e[3] else "", spell.description]
 				if (e[3] and not String(e[0]).begins_with("sick_")) or String(e[0]).begins_with("summon_"):
 					extra_only += "\nRight click: end it"
 		elif over == _quick:

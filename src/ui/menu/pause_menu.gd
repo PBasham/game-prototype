@@ -91,6 +91,13 @@ func _show_settings() -> void:
 	box.add_child(value)
 	box.add_child(slider)
 	box.add_child(UiKit.label("Lower shows more of the world.", 8, UiKit.DIM))
+	var notes := CheckBox.new()
+	notes.text = "Journal notes on screen"
+	notes.add_theme_font_size_override("font_size", 10)
+	notes.button_pressed = bool(Settings.get_value("gameplay", "journal_notes"))
+	notes.toggled.connect(func(on: bool) -> void: Settings.set_value("gameplay", "journal_notes", on))
+	box.add_child(notes)
+	box.add_child(UiKit.label("The journal (O) keeps every line either way.", 8, UiKit.DIM))
 	box.add_child(UiKit.button("Back", func() -> void:
 		Settings.save_settings()
 		_show_main()))

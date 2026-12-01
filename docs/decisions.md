@@ -2,6 +2,22 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 113, the first day (four briefs)
+
+- **Patrick (voice, then "go ahead with those four"):** a magic-first game with survival
+  pressure that magic gradually masters; a journal of the character's own thoughts as
+  gentle nudges (no memory fragments); a pond near spawn and a lower start; gentle days,
+  dangerous nights. Running ideas: the "Game design ideas (running)" doc.
+- **Built with Claude's suggested defaults** (change any): Well Fed above 75% (+15% mana
+  regen), Hungry or Thirsty under 25% (-20% mana regen, -15% magic damage, -15% mining
+  and chopping), Starving as before; new characters at 60% hunger and thirst; forest
+  surface days 30 s between spawns, at most 2 (was 10 s, 5), nights unchanged, Dark
+  Forest unchanged; a pond near spawn (about 42 tiles out: the flat spawn area is 30 tiles each way, and the
+  pond's banks can't cut into it; at most 70).
+- **Journal look (Claude's default, Patrick to confirm):** a note with a little book under
+  the top bar, 7 seconds, in ink color; the Catalog's Journal tab, key O. Lines in
+  data/journal (Patrick edits the words). Notes can be turned off in Settings.
+
 ## 2026-12-01: Phase 112, Starbound's water
 
 - **Patrick:** start over from what we want; multiplayer will be an option. He likes

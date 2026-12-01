@@ -610,6 +610,17 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
+## Phase 113: the first day
+
+| Change | Where |
+| --- | --- |
+| Survival tiers | `Player` "Nourishment" exports, `nourishment`, `nourish_stat` (mana regen at the regen site, `stat` adds magic_damage and mining_speed), `nourish_effects`; HUD `buff_entries` adds them (`_nourish_spell`, keys `sick_*`, drawn with the status icons) |
+| New character start | `CharacterData.started` (old saves: true), `World` (after loading hunger and thirst), `Player.start_hunger`, `start_thirst` |
+| Journal | `src/world/journal.gd` (`Journal`: triggers, `fire`, `wake`, `written`), `src/items/journal_entry_data.gd`, `data/journal/*.tres`, `CharacterData.journal`, `journal_seen`, `write_journal`; HUD `show_journal_note`, `_draw_journal_note`, `toggle_journal` (action `journal`, O); `CatalogWindow.JOURNAL_TAB`; Settings `gameplay/journal_notes` (pause menu checkbox); console `journal` |
+| Gentler days | `data/spawns/forest_surface.tres` (`day_seconds` 30, `max_day` 2) |
+| Spawn pond | `ForestGenSettings` `spawn_pond*`, `ForestGenerator._place_spawn_pond` |
+| Tests | `tests/unit/test_first_day.gd` |
+
 ## Phase 112: Starbound's water (C++ only)
 
 | Change | Where |
