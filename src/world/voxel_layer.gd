@@ -44,6 +44,20 @@ const FULL := 256
 ## way for this many tiles while it falls (a jet arcs and splashes out instead of
 ## dropping straight down). 0 = none (pure Terraria). Pools still level the same.
 @export_range(0, 8) var momentum_tiles := 3
+## Phase 111: water falling into open air (an empty tile with room under it) leaves the
+## tiles as drops (a 2x2-pixel pixel, 16 units each) that fly with gravity and go back
+## into the tile they land in. Needs the C++ water step (the GDScript one falls as tiles).
+@export var pour_pixels := true
+## Drop gravity and top speed (world pixels a step, a step a physics frame).
+@export var drop_gravity := 0.12
+@export var drop_max_speed := 4.0
+## Sideways push leaving an edge, per full tile of water beside it (pixels a step).
+@export var drop_launch_speed := 1.5
+## Most drops in the air; past this, water falls as tiles again.
+@export var max_drops := 20000
+## Phase 111: drawn water eases to its real amount this many units a step (a full tile is
+## 256), so tiles fill and empty smoothly instead of popping. 0 = no easing.
+@export var water_ease_units := 32
 ## Turn tiles full of resting sand back into sand blocks (cheaper for huge piles, but
 ## the terrain shader rounds their edges inside a loose pile, so it's off for now).
 @export var solidify_piles := false
@@ -153,9 +167,9 @@ var _regions: Dictionary[Vector2i, Array] = {}  # region -> [Image, ImageTexture
 var _width_cells := 0
 ## Chunks whose generated water is already in `tiles` (saved, so it isn't added twice).
 var _imported: Dictionary[Vector2i, bool] = {}
-## Phase 108 (dev): the pixel water running on this world (CellWaterWorld), or null. While
-## set, the tile water is frozen and hidden and liquid_at asks the pixels.
-var pixel_world: Node = null
+## Phase 111: draws the falling drops (MultiMesh from WaterStep.drops_buffer).
+var drops_view: MultiMeshInstance2D
+var _drops_capacity := 0
 ## Imported chunks whose cells changed since (saved; never dropped).
 var _dirty: Dictionary[Vector2i, bool] = {}
 ## Pristine chunks dropped while far away, put back when the player comes near.
@@ -194,6 +208,17 @@ func setup(w: World) -> void:
 	water_fx.name = "WaterFx"
 	water_fx.layer = self
 	add_child(water_fx)
+	drops_view = MultiMeshInstance2D.new()
+	drops_view.name = "WaterDrops"
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_2D
+	mm.use_colors = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	quad.center_offset = Vector3(1, 1, 0)
+	mm.mesh = quad
+	drops_view.multimesh = mm
+	add_child(drops_view)
 	water_ripples = WaterRipples.new()
 	water_ripples.name = "WaterRipples"
 	water_ripples.layer = self
@@ -341,8 +366,6 @@ func solid_at(p: Vector2) -> bool:
 
 ## True when water is at this world point (where its tile's water is drawn).
 func liquid_at(p: Vector2) -> bool:
-	if pixel_world:
-		return pixel_world.liquid_at(p)
 	var c := Vector2i(floori(p.x / CELL_PX), floori(p.y / CELL_PX))
 	var t := _tile_of(c)
 	var v: int = water.get(t, 0)
@@ -633,25 +656,6 @@ func _wake_water(t: Vector2i) -> void:
 		_wactive[t] = 0  # an emptied sea tile too: it fills back up
 
 
-## Phase 108: turns the pixel water on (a CellWaterWorld) or off (null). The tile water
-## stops and hides meanwhile, unchanged.
-func set_pixel_world(node: Node) -> void:
-	pixel_world = node
-	water_view.visible = node == null
-	water_fx.visible = node == null
-
-
-## True once a chunk's water is all in `water`: imported, or never had generated water
-## (and wasn't dropped for being far).
-func water_ready(c: Vector2i) -> bool:
-	if _imported.has(c):
-		return true
-	if _unloaded.has(c):
-		return false
-	var chunk := world.data.peek_chunk(c)
-	return chunk != null and chunk.water.is_empty()
-
-
 ## True for a tile of the sea itself (where the generator put sea water): it stays full.
 func is_sea_source(t: Vector2i) -> bool:
 	if not ocean_endless:
@@ -664,7 +668,7 @@ func is_sea_source(t: Vector2i) -> bool:
 
 ## One water step over the active tiles, bottom up (a pass may take several steps).
 func water_step() -> void:
-	if _wactive.is_empty() or pixel_world:
+	if _wactive.is_empty() and not (native_on() and _water_native and bool(_water_native.call("busy"))):
 		return
 	if native_on() and _water_native:
 		_native_water_step()
@@ -1379,6 +1383,7 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	if world == null:
 		return
+	_draw_drops()
 	if _paint_view_after_load and world.player:
 		_paint_view_after_load = false
 		_paint_around_player()
@@ -1486,6 +1491,8 @@ func _native_water_step() -> void:
 		"momentum_tiles": momentum_tiles, "fringe_px": fringe_px, "view": _view_tiles().grow(2),
 		"flow_min_units": water_fx.flow_min_units if water_fx else 8,
 		"max_flow_events": water_fx.flow_per_step if water_fx else 0,
+		"drops": pour_pixels, "drop_gravity": drop_gravity, "drop_max_speed": drop_max_speed,
+		"drop_launch_speed": drop_launch_speed, "max_drops": max_drops, "ease_units": water_ease_units,
 	})
 	var at := Vector2i(0, -(1 << 30))
 	if world.player:
@@ -1502,10 +1509,49 @@ func _native_water_step() -> void:
 	for c: Vector2i in out.get("chunks", []):
 		_dirty[c] = true
 	if water_fx:
-		for t: Vector2i in out.get("pours", []):
-			water_fx.add_pour(t)
+		if not pour_pixels:
+			for t: Vector2i in out.get("pours", []):
+				water_fx.add_pour(t)
 		water_fx.flow_events(out.get("flow", PackedInt32Array()))
+		_splash(out.get("landed", PackedFloat32Array()))
 	PerfStats.add("water step (after C++)", Time.get_ticks_usec() - tn)
+
+
+## Phase 111: a few droplets jump up where fast drops hit water (x, y, speed triples).
+func _splash(landed: PackedFloat32Array) -> void:
+	if landed.is_empty():
+		return
+	var fresh := water_view_color(false)
+	var n := 0
+	for i in range(0, landed.size(), 3):
+		if n >= 24:
+			break
+		if (i / 3) % 3 != 0:
+			continue  # one in three drops splashes
+		var p := Vector2(world.near_player_x(landed[i]), landed[i + 1] - 1.0)
+		var sp := landed[i + 2] * 60.0 * 0.35
+		var v := Vector2(randf_range(-0.6, 0.6) * sp, -randf_range(0.5, 1.0) * sp)
+		water_fx.emit(p, v, 0.6, fresh)
+		n += 1
+
+
+## Draws the drops in the air (Phase 111), every frame.
+func _draw_drops() -> void:
+	if drops_view == null or not (native_on() and _water_native):
+		return
+	var count: int = _water_native.call("drops_count")
+	var mm := drops_view.multimesh
+	if count > _drops_capacity:
+		_drops_capacity = maxi(1024, nearest_po2(count))
+		mm.instance_count = _drops_capacity
+	if _drops_capacity == 0:
+		return
+	mm.visible_instance_count = count
+	if count == 0:
+		return
+	var cx := world.player.global_position.x if world.player else 0.0
+	mm.buffer = _water_native.call("drops_buffer", _drops_capacity, cx, float(world.data.width * TILE),
+		water_view_color(false), water_view_color(true))
 
 
 ## Starts the step's pass over (a load, tests).
@@ -2267,6 +2313,8 @@ func _check_collision_copies() -> void:
 # --- saving ------------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
+	if native_on() and _water_native:
+		_water_native.call("drops_flush", water, tiles)  # drops in the air land where they are
 	if tiles.is_empty() and water.is_empty() and _imported.is_empty():
 		return {}
 	var names: Array[String] = []

@@ -2,6 +2,26 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-30: Phase 111, falling water as drops; pixel water dropped (option A)
+
+- **Patrick:** after three days on pixel water (107 to 110b) it still heaped while
+  draining and hugged walls. He chose option A: tile water stays the real water; only
+  water falling through open air turns into pixel drops; drawn tiles ease between amounts
+  so filling looks smooth. "I'd rather drop it now": the pixel water (`cellwater`) is
+  removed, a full pixel water rework goes to the backlog.
+- **His answers to the brief:** every fall becomes drops (not just big ones); the
+  sideways push depends on the water behind; landing merges back into the tile with a
+  splash; drops only near the player (the simulated area); falling drops don't count for
+  swimming; same water colors; saving lands every drop in its tile; the host decides in
+  multiplayer; a `pourpixels on|off` dev switch. What bothered him: tiles teleporting
+  sideways and falling too fast; the leading tiles of a flow shouldn't look like blocks
+  sliding (Phase 112: the sideways front as pixels).
+- **Done:** C++ `WaterStep` drops (each up to one unit of 16; gravity 0.12, top speed 4,
+  launch push 1.5, cap 20000; above the cap water falls as tiles), drawn as 2x2 pixels
+  through one MultiMesh; easing `water_ease_units` 32 a step. Clients see only the tile
+  water for now (where drops land).
+- **Next:** Phase 112 (the sideways flow front as pixels), Phase 113 (F4 dev menu).
+
 ## 2026-11-30: Phase 110b, pixel water fixes after Patrick's test (dev)
 
 - **Patrick:** rig 2 still built a standing wall of water; the waterfall and the flood

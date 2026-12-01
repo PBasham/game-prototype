@@ -673,7 +673,11 @@ func _register() -> void:
 	_add("watertest", "watertest [seed]", "Start the Water Test World (Phase 104; same seed = same rigs, none = random).", func(a: PackedStringArray) -> void:
 		var s := int(a[0]) if a.size() > 0 and a[0].is_valid_int() else -1
 		Game.start_world(WorldInfo.water_test(s), DevCli.character()))
-	_add("rigfilm", "rigfilm [rig] [folder] [quit]", "Water Test World (Phase 110): filmstrips of the rigs with pixel water, rig_N.png in the folder (/tmp/rigs); rig 0 = all. quit: close the game when done.", func(a: PackedStringArray) -> void:
+	_add("pourpixels", "pourpixels on|off", "Phase 111: water falling into open air falls as drops (on) or as tiles, the old way (off).", func(a: PackedStringArray) -> void:
+		if a.size() > 0:
+			world.voxels.pour_pixels = a[0] == "on"
+		_print("Falling water as drops: %s." % ("on" if world.voxels.pour_pixels else "off")))
+	_add("rigfilm", "rigfilm [rig] [folder] [quit]", "Water Test World: filmstrips of the rigs (the tile water and its falling drops), rig_N.png in the folder (/tmp/rigs); rig 0 = all. quit: close the game when done.", func(a: PackedStringArray) -> void:
 		if not world.generator is WaterTestGenerator:
 			_print("Only in the Water Test World.")
 			return
@@ -698,60 +702,6 @@ func _register() -> void:
 					if world.request_set_block(Vector2i(x, y), WorldData.AIR):
 						n += 1
 		_print("Opened %d plug tiles." % n))
-	_add("cellwater", "cellwater [w h] | off | world [off] | climb on|off | pressure N | diff", "Phase 107 prototype: Noita-style pixel water in a box around you (default 120 x 80 tiles); its tile water turns into cells. world: pixel water on the whole world around you instead (Phase 108, not saved). diff: which window chunks changed since the last diff (debugging). climb: pressure raises water to its top; pressure N: cells per pass (0 = none). F3 shows its cost.", func(a: PackedStringArray) -> void:
-		var old := world.get_node_or_null(^"CellWaterLab")
-		var on_world := world.get_node_or_null(^"CellWaterWorld")
-		if a.size() >= 1 and a[0] == "diff" and on_world:
-			_print(on_world.debug_diff())
-			return
-		if a.size() >= 1 and a[0] == "world":
-			if on_world:
-				on_world.queue_free()
-				world.voxels.set_pixel_world(null)
-			if a.size() >= 2 and a[1] == "off":
-				_print("Pixel water off: the tile water is back as it was.")
-				return
-			if old:
-				old.queue_free()
-			if not ClassDB.class_exists(&"CellWater"):
-				_print("Needs the native library.")
-				return
-			var pw := CellWaterWorld.new()
-			pw.name = "CellWaterWorld"
-			world.add_child(pw)
-			pw.start(world)
-			_print("Pixel water on for this world (not saved; cellwater world off to stop).")
-			return
-		if a.size() >= 2 and (a[0] == "climb" or a[0] == "pressure"):
-			var target: Node = on_world if on_world else old
-			if target == null:
-				_print("Start it first: cellwater or cellwater world")
-				return
-			var lab_now: Variant = target
-			if a[0] == "climb":
-				lab_now.set_pressure(lab_now.pressure_rate, a[1] == "on")
-			else:
-				lab_now.set_pressure(int(a[1]), lab_now.climb)
-			_print("Pressure %d a pass, climb %s." % [lab_now.pressure_rate, "on" if lab_now.climb else "off"])
-			return
-		if on_world:
-			_print("Pixel water is on for the world: cellwater world off first.")
-			return
-		if old:
-			old.queue_free()
-		if a.size() > 0 and a[0] == "off":
-			_print("Cell water off.")
-			return
-		if not ClassDB.class_exists(&"CellWater"):
-			_print("Needs the native library.")
-			return
-		var size := Vector2i(int(a[0]), int(a[1])) if a.size() >= 2 and a[0].is_valid_int() and a[1].is_valid_int() else Vector2i(120, 80)
-		var c := world.world_to_tile(world.player.global_position)
-		var lab := CellWaterLab.new()
-		lab.name = "CellWaterLab"
-		world.add_child(lab)
-		lab.start(world, Rect2i(c - size / 2, size))
-		_print("Cell water: %d x %d tiles around you." % [size.x, size.y]))
 	_add("ripple", "ripple [strength]", "Push the water surface at the cursor (Phase 102 ripples; default 40).", func(a: PackedStringArray) -> void:
 		var k := float(a[0]) if a.size() > 0 and a[0].is_valid_float() else 40.0
 		world.voxels.water_ripples.disturb(world.item_user.cursor(), k, 6.0)

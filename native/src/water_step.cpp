@@ -23,6 +23,11 @@ void WaterStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("paint_drop", "tiles"), &WaterStep::paint_drop);
 	ClassDB::bind_method(D_METHOD("paint_clear"), &WaterStep::paint_clear);
 	ClassDB::bind_method(D_METHOD("encode_tiles", "water", "tiles", "list"), &WaterStep::encode_tiles);
+	ClassDB::bind_method(D_METHOD("drops_count"), &WaterStep::drops_count);
+	ClassDB::bind_method(D_METHOD("drops_units"), &WaterStep::drops_units);
+	ClassDB::bind_method(D_METHOD("busy"), &WaterStep::busy);
+	ClassDB::bind_method(D_METHOD("drops_buffer", "capacity", "center_x", "world_w", "fresh", "salt"), &WaterStep::drops_buffer);
+	ClassDB::bind_method(D_METHOD("drops_flush", "water", "tiles"), &WaterStep::drops_flush);
 }
 
 void WaterStep::configure(const Dictionary &s) {
@@ -42,6 +47,15 @@ void WaterStep::configure(const Dictionary &s) {
 	flow_min_units = int(s.get("flow_min_units", 8));
 	max_flow_events = int(s.get("max_flow_events", 400));
 	view = Rect2i(s.get("view", Rect2i()));
+	drops_on = bool(s.get("drops", false));
+	drop_gravity = float(double(s.get("drop_gravity", 0.12)));
+	drop_max_speed = float(double(s.get("drop_max_speed", 4.0)));
+	drop_launch_speed = float(double(s.get("drop_launch_speed", 1.5)));
+	max_drops = int(s.get("max_drops", 20000));
+	ease_units = int(s.get("ease_units", 0));
+	if (ease_units <= 0) {
+		easing.clear();
+	}
 }
 
 void WaterStep::set_kind_provider(const Callable &fn) { kind_fn = fn; }
@@ -55,6 +69,8 @@ void WaterStep::reset_pass() {
 	pending_at = 0;
 	pass_count = 0;
 	mom.clear();
+	drops.clear();  // Phase 111: the water was replaced (load, reset), so nothing is in the air
+	easing.clear();
 }
 
 int WaterStep::wrap_x(int x) const {
@@ -293,7 +309,11 @@ bool WaterStep::flow(const Vector2i &t, bool flip) {
 		if (capacity(side) > 0 && droom > 0) {
 			int dm = std::min(f + s, droom);
 			int dms = std::min(s, dm);
-			add_water(diag, dm - dms, dms);
+			Vector2i under(diag.x, diag.y + 1);
+			bool open_air = units(diag) == 0 && under.y < height_tiles && capacity(under) > units(under);
+			if (!(open_air && launch(t, dm - dms, dms, d, 0.6f + 0.4f * float(std::abs(mv))))) {
+				add_water(diag, dm - dms, dms);
+			}
 			s -= dms;
 			f -= dm - dms;
 			if (std::abs(mv) > 1) {
@@ -307,7 +327,21 @@ bool WaterStep::flow(const Vector2i &t, bool flip) {
 		if (room > 0) {
 			int m = std::min(f + s, room);
 			int ms = std::min(s, m);
-			add_water(below, m - ms, ms);
+			// Phase 111: into open air (an empty tile with room under it), it leaves as drops,
+			// pushed away from the water beside it (more water there, harder).
+			Vector2i under(below.x, below.y + 1);
+			bool open_air = units(below) == 0 && under.y < height_tiles && capacity(under) > units(under);
+			bool launched = false;
+			if (open_air) {
+				int ul = units(sides[0]), ur = units(sides[1]);
+				if (flip) std::swap(ul, ur);  // sides[0] is the left one again
+				int dir = ul > ur ? 1 : (ur > ul ? -1 : 0);
+				float push = drop_launch_speed * float(std::max(ul, ur)) / float(16 * unit);
+				launched = launch(t, m - ms, ms, dir, push);
+			}
+			if (!launched) {
+				add_water(below, m - ms, ms);
+			}
 			s -= ms;
 			f -= m - ms;
 			changed = true;
@@ -624,6 +658,13 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 			}
 		}
 	}
+	landed_out = PackedFloat32Array();
+	step_drops();
+	if (!easing.empty() || ease_units > 0) {
+		for (const Vector2i &t : changed_list) {
+			active[t] = 0;  // (the write-back below wakes them too)
+		}
+	}
 	auto t_settle = std::chrono::steady_clock::now();
 	// Write back, then wake each changed tile and its neighbors (VoxelLayer._wake_water).
 	Array changed;
@@ -714,6 +755,8 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 	out["pours"] = pours_out;
 	out["flow"] = flow_out;
 	out["chunks"] = chunks;
+	out["landed"] = landed_out;
+	out["drops"] = int(drops.size());
 	return out;
 }
 
@@ -973,9 +1016,25 @@ void WaterStep::paint_after(const std::vector<Vector2i> &list, const std::vector
 			}
 		}
 	}
+	// Phase 111: a tile whose amount changed eases to it (ease_pass) instead of jumping.
+	std::unordered_map<int64_t, int> before;
+	if (ease_units > 0) {
+		for (size_t i = 0; i < list.size() && i < olds.size(); i++) {
+			int64_t o = olds[i];
+			if (o >= 0) {
+				before[key(list[i])] = int((o & 511) + ((o >> 9) & 511));
+			}
+		}
+	}
 	std::unordered_set<int64_t> done;
 	for (const Vector2i &t : todo) {
-		if (done.insert(key(t)).second) {
+		auto bt = before.find(key(t));
+		if (bt != before.end() && bt->second != units(t)) {
+			if (!easing.count(key(t))) {
+				easing[key(t)] = Ease { bt->second, at(t).s * 2 > units(t) };
+			}
+			done.insert(key(t));
+		} else if (done.insert(key(t)).second && !easing.count(key(t))) {
 			encode(t);
 		}
 		if (has_water(t)) {
@@ -988,6 +1047,216 @@ void WaterStep::paint_after(const std::vector<Vector2i> &list, const std::vector
 			}
 		}
 	}
+	ease_pass();
+}
+
+// --- Phase 111: drops and easing ---------------------------------------------------------
+
+static inline uint32_t mix32(uint32_t a) {
+	a ^= a >> 16;
+	a *= 0x7feb352du;
+	a ^= a >> 15;
+	a *= 0x846ca68bu;
+	a ^= a >> 16;
+	return a;
+}
+
+bool WaterStep::launch(const Vector2i &from, int f, int s, int dir, float speed) {
+	int total = f + s;
+	if (!drops_on || total <= 0 || int(drops.size()) + (total + unit - 1) / unit > max_drops) {
+		return false;
+	}
+	int n = (total + unit - 1) / unit;
+	int left_f = f, left_s = s;
+	for (int i = 0; i < n; i++) {
+		int amount = std::min(unit, left_f + left_s);
+		int df = std::min(left_f, (amount * f + total / 2) / total);
+		df = std::min(df, amount);
+		int ds = std::min(left_s, amount - df);
+		df = amount - ds;
+		left_f -= df;
+		left_s -= ds;
+		uint32_t r = mix32(uint32_t(from.x) * 73856093u ^ uint32_t(from.y) * 19349663u ^ uint32_t(pass_count) * 83492791u ^ uint32_t(i) * 2654435761u);
+		Drop d;
+		d.x = float(from.x * 8) + float(r & 255) / 255.0f * 7.5f + 0.25f;
+		d.y = float(from.y * 8 + 8) - 0.5f - float((r >> 8) & 255) / 255.0f * 2.0f;
+		float jitter = (float((r >> 16) & 255) / 255.0f - 0.5f) * 0.3f;
+		d.vx = float(dir) * speed * (0.8f + float((r >> 24) & 63) / 63.0f * 0.4f) + jitter;
+		d.vy = 0.2f + float((r >> 12) & 15) / 15.0f * 0.4f;
+		d.f = uint16_t(df);
+		d.s = uint16_t(ds);
+		drops.push_back(d);
+	}
+	return true;
+}
+
+Vector2i WaterStep::tile_at(float x, float y) const {
+	return Vector2i(wrap_x(int(std::floor(x / 8.0f))), int(std::floor(y / 8.0f)));
+}
+
+void WaterStep::land(Drop &d, const Vector2i &t) {
+	if (t.y < 0 || t.y >= height_tiles) {
+		return;  // out of the world: gone
+	}
+	add_water(t, d.f, d.s);
+	if (d.vy > 1.5f && units(t) > d.f + d.s && landed_out.size() < 600) {
+		landed_out.push_back(d.x);
+		landed_out.push_back(d.y);
+		landed_out.push_back(d.vy);
+	}
+}
+
+void WaterStep::step_drops() {
+	if (drops.empty()) {
+		return;
+	}
+	size_t keep = 0;
+	for (size_t i = 0; i < drops.size(); i++) {
+		Drop d = drops[i];
+		d.vy = std::min(d.vy + drop_gravity, drop_max_speed);
+		Vector2i here = tile_at(d.x, d.y);
+		float nx = d.x + d.vx;
+		Vector2i side = tile_at(nx, d.y);
+		if (side.x != here.x && capacity(side) == 0) {
+			nx = d.x;  // hit a wall: drops down it
+			d.vx = 0.0f;
+		}
+		float ny = d.y + d.vy;
+		Vector2i to = tile_at(nx, ny);
+		bool landed = false;
+		if (to.y >= height_tiles) {
+			landed = true;  // out of the bottom: gone
+		} else if (capacity(to) == 0) {
+			Vector2i stay = tile_at(nx, d.y);
+			land(d, capacity(stay) > 0 ? stay : here);
+			landed = true;
+		} else {
+			int u = units(to);
+			if (u > 0) {
+				float surface = float(to.y * 8 + 8) - float(u) * 8.0f / float(16 * unit);
+				if (ny >= surface) {
+					land(d, to);
+					landed = true;
+				}
+			}
+		}
+		if (landed) {
+			continue;
+		}
+		d.x = nx;
+		d.y = ny;
+		drops[keep++] = d;
+	}
+	drops.resize(keep);
+}
+
+void WaterStep::encode_shown(const Vector2i &t, const Ease &e) {
+	W &w = at(t);
+	int f0 = w.f, s0 = w.s;
+	int a = f0 + s0;
+	int shown = std::max(e.shown, 0);
+	if (a > 0) {
+		w.f = int(int64_t(f0) * shown / a);
+		w.s = shown - w.f;
+	} else {
+		w.f = e.salt ? 0 : shown;
+		w.s = e.salt ? shown : 0;
+	}
+	encode(t);
+	w.f = f0;
+	w.s = s0;
+}
+
+void WaterStep::ease_pass() {
+	if (easing.empty()) {
+		return;
+	}
+	std::vector<int64_t> done_keys;
+	for (auto &kv : easing) {
+		Vector2i t(int32_t(uint32_t(uint64_t(kv.first) >> 32)), int32_t(uint32_t(uint64_t(kv.first) & 0xFFFFFFFFu)));
+		int real = units(t);
+		Ease &e = kv.second;
+		if (real > 0) {
+			e.salt = at(t).s * 2 > real;
+		}
+		int diff = real - e.shown;
+		if (std::abs(diff) <= ease_units) {
+			done_keys.push_back(kv.first);
+			encode(t);
+		} else {
+			e.shown += diff > 0 ? ease_units : -ease_units;
+			encode_shown(t, e);
+		}
+		// The rock beside it shows a fringe only where there's water: keep it right.
+		static const int D[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+		for (const auto &dd : D) {
+			Vector2i n(wrap_x(t.x + dd[0]), t.y + dd[1]);
+			if (n.y >= 0 && n.y < height_tiles && !has_water(n)) {
+				encode(n);
+			}
+		}
+	}
+	for (int64_t k : done_keys) {
+		easing.erase(k);
+	}
+}
+
+PackedFloat32Array WaterStep::drops_buffer(int capacity_n, double center_x, double world_w, const Color &fresh, const Color &salt) {
+	PackedFloat32Array out;
+	capacity_n = std::max(capacity_n, 0);
+	out.resize(int64_t(capacity_n) * 12);
+	float *o = out.ptrw();
+	int n = std::min(capacity_n, int(drops.size()));
+	for (int i = 0; i < n; i++) {
+		const Drop &d = drops[size_t(i)];
+		double x = d.x;
+		if (world_w > 0.0) {
+			double dx = std::fmod(x - center_x, world_w);
+			if (dx > world_w * 0.5) dx -= world_w;
+			if (dx < -world_w * 0.5) dx += world_w;
+			x = center_x + dx;
+		}
+		const Color &c = d.s * 2 > d.f + d.s ? salt : fresh;
+		float *q = o + size_t(i) * 12;
+		q[0] = 1.0f; q[1] = 0.0f; q[2] = 0.0f; q[3] = float(x);
+		q[4] = 0.0f; q[5] = 1.0f; q[6] = 0.0f; q[7] = d.y;
+		q[8] = c.r; q[9] = c.g; q[10] = c.b; q[11] = c.a;
+	}
+	for (int i = n; i < capacity_n; i++) {
+		float *q = o + size_t(i) * 12;
+		for (int k = 0; k < 12; k++) q[k] = 0.0f;
+	}
+	return out;
+}
+
+void WaterStep::drops_flush(Dictionary water, Dictionary tiles) {
+	if (drops.empty()) {
+		return;
+	}
+	water_ = &water;
+	tiles_ = &tiles;
+	cache.clear();
+	changed_list.clear();
+	changed_set.clear();
+	for (Drop &d : drops) {
+		Vector2i t = tile_at(d.x, d.y);
+		while (t.y > 0 && capacity(t) == 0) {
+			t.y -= 1;
+		}
+		land(d, t);
+	}
+	drops.clear();
+	for (const Vector2i &t : changed_list) {
+		W &w = cache[key(t)];
+		if (w.f + w.s > 0) {
+			water[t] = int64_t(w.f) | (int64_t(w.s) << 9);
+		} else {
+			water.erase(t);
+		}
+	}
+	water_ = nullptr;
+	tiles_ = nullptr;
+	cache.clear();
 }
 
 void WaterStep::encode_tiles(Dictionary water, Dictionary tiles, const Array &list) {

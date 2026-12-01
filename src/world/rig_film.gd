@@ -1,9 +1,9 @@
 class_name RigFilm
 extends Node
-## Phase 110 (dev): filmstrips of the Water Test World's rigs with pixel water, so the
-## water's look can be checked without playing. Console `rigfilm [rig] [folder]` (rig 0:
-## all): for each rig, pixel water starts fresh around it, its plugs open, and snapshots
-## of the cells over time go into <folder>/rig_N.png. Scripted:
+## Dev (Phases 110, 111): filmstrips of the Water Test World's rigs, so the water's look can
+## be checked without playing. Console `rigfilm [rig] [folder]` (rig 0: all): for each rig,
+## its plugs open, then snapshots of the tile water and the falling drops over time go into
+## <folder>/rig_N.png (1 pixel a world pixel). Scripted:
 ##   godot --headless --path . -- --world=water_test --seed=4242 --console=20:"rigfilm 0 /tmp/rigs quit"
 
 ## Physics frames after the plugs open at which a snapshot is taken.
@@ -38,59 +38,58 @@ func _crop(gen: WaterTestGenerator, rig: int) -> Rect2i:
 
 func _film(gen: WaterTestGenerator, rig: int) -> void:
 	var crop := _crop(gen, rig)
-	var old := world.get_node_or_null(^"CellWaterWorld")
-	if old:
-		old.queue_free()
-		world.voxels.set_pixel_world(null)
+	var v := world.voxels
 	world.teleport_player(world.tile_to_world(Vector2i(crop.get_center().x, gen.ground + 30)))
 	for i in 40:
 		await get_tree().physics_frame
-	world.voxels._queue_generated()
-	world.voxels.flush_imports()
-	var pw := CellWaterWorld.new()
-	pw.name = "CellWaterWorld"
-	world.add_child(pw)
-	pw.start(world)
-	for i in 10:
-		await get_tree().physics_frame
+	v._queue_generated()
+	v.flush_imports()
 	for r: Rect2i in gen.plug_rects():
 		if r.position.x >= crop.position.x and r.position.x < crop.end.x:
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
 					world.request_set_block(Vector2i(x, y), WorldData.AIR)
-	var cw := crop.size.x * 4
-	var ch := crop.size.y * 4
+	var tile := World.TILE
+	var cw := crop.size.x * tile
+	var ch := crop.size.y * tile
 	var img := Image.create_empty(cw, (ch + 6) * frames.size(), false, Image.FORMAT_RGB8)
 	img.fill(Color(0.1, 0.1, 0.12))
 	var done := 0
-	var total_us := 0
-	var worst_us := 0
+	var most_drops := 0
+	var worst_ms := 0.0
 	for fi in frames.size():
 		while done < frames[fi]:
 			await get_tree().physics_frame
 			done += 1
-			total_us += pw._last_us
-			worst_us = maxi(worst_us, pw._last_us)
-		var lc := pw._local_cell(crop.position * 4)
-		var b: PackedByteArray = pw.sim.call("get_rect", lc.x, lc.y, cw, ch)
+			if v._water_native:
+				most_drops = maxi(most_drops, int(v._water_native.call("drops_count")))
+			worst_ms = maxf(worst_ms, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		var oy := fi * (ch + 6)
-		for y in ch:
-			for x in cw:
-				var c := b[y * cw + x]
-				var col := Color(0.55, 0.78, 0.95)
-				if c == 255:
-					col = Color(0.35, 0.32, 0.3)
-				elif c == 1:
-					col = Color(0.22, 0.46, 0.86)
-				elif c == 2 or c == 3:
-					col = Color(0.2, 0.58, 0.6)
-				if c >= 1 and c <= 3 and y > 0 and b[(y - 1) * cw + x] == 0:
-					col = col.lerp(Color.WHITE, 0.4)
-				img.set_pixel(x, oy + y, col)
+		img.fill_rect(Rect2i(0, oy, cw, ch), Color(0.55, 0.78, 0.95))
+		for ty in crop.size.y:
+			for tx in crop.size.x:
+				var t := world.wrap_tile(crop.position + Vector2i(tx, ty))
+				var r := Rect2i(tx * tile, oy + ty * tile, tile, tile)
+				if world.is_solid(t):
+					img.fill_rect(r, Color(0.35, 0.32, 0.3))
+					continue
+				var packed: int = v.water.get(t, 0)
+				var u := VoxelLayer._fresh(packed) + VoxelLayer._salt(packed)
+				if u <= 0:
+					continue
+				var h := clampi(roundi(u * tile / float(VoxelLayer.FULL)), 1, tile)
+				var col := Color(0.2, 0.58, 0.6) if VoxelLayer._salt(packed) * 2 > u else Color(0.22, 0.46, 0.86)
+				img.fill_rect(Rect2i(r.position.x, r.end.y - h, tile, h), col)
+		if v._water_native:
+			var n: int = v._water_native.call("drops_count")
+			var buf: PackedFloat32Array = v._water_native.call("drops_buffer", n, 0.0, 0.0, Color(0.1, 0.3, 0.8), Color(0.1, 0.45, 0.5))
+			for i in n:
+				var dx := int(buf[i * 12 + 3]) - crop.position.x * tile
+				var dy := int(buf[i * 12 + 7]) - crop.position.y * tile
+				var c := Color(buf[i * 12 + 8], buf[i * 12 + 9], buf[i * 12 + 10])
+				if dx >= 0 and dy >= 0 and dx < cw - 1 and dy < ch - 1:
+					img.fill_rect(Rect2i(dx, oy + dy, 2, 2), c)
 	var path := "%s/rig_%d.png" % [folder, rig]
 	img.save_png(path)
-	print("[rigfilm] saved %s (%s): step avg %.2f ms, worst %.2f ms" % [path, gen.labels[rig - 1][1],
-		total_us / 1000.0 / maxf(done, 1.0), worst_us / 1000.0])
-	pw.queue_free()
-	world.voxels.set_pixel_world(null)
-	await get_tree().physics_frame
+	print("[rigfilm] saved %s (%s): most drops in the air %d, worst physics frame %.1f ms" % [path,
+		gen.labels[rig - 1][1], most_drops, worst_ms])

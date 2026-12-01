@@ -610,23 +610,16 @@ saves still load.
 | Layout | `Hud.SIDE_W` (right column), `coin_bag_rect` (beside the trash, or after the hotbar), `_catalog_button_rect`, `trash_rect`, `_layout` (pouch under the right end); `BAG_W` removed |
 | Buttons | `Hud.INV_BUTTON_H`, `INV_BUTTON_FONT`; `UiSkin.button(..., font_size)` |
 
-## Phase 107: pixel water prototype (dev only)
+## Phase 111: falling water as drops, easing (pixel water removed)
 
 | Change | Where |
 | --- | --- |
-| Simulation (C++) | `native/src/cell_water.{h,cpp}` (`CellWater`: `setup`, `set_cell`, `fill_rect`, `configure(fall, disperse, look)`, `step`, `bytes`, `dirty_chunks`, `wake_all`; registered in `register_types.cpp`) |
-| In the world | `src/world/cell_water_lab.gd` (`CellWaterLab`: converts a box of tile water, follows `block_changed`, steps, draws; exports `fall`, `disperse`, `look`, `steps_per_second`), `src/world/cell_water.gdshader` |
-| Pixel water fixes (110b) | C++ `falling`/`passable` (`fell` per cell), swap through streams, `land_spread` (`set_land_spread`), momentum only off rock; `set_pressure` wakes all water |
-| Pixel water rules (110) | C++ `step` (depth push, `pres`, `vel` momentum, column fall, edge fall jitter), `set_depth_full`, pressure spots on something only, tops spread by hash; exports `depth_full`, `pressure_rate` 12, `pressure_every` 1; `src/world/rig_film.gd` + console `rigfilm [rig] [folder] [quit]`; `WaterTestGenerator._u_tube` (rig 9) |
-| Water drawn every frame (106b) | `VoxelLayer._process` calls `water_view.flush()` with the native step even when nothing else painted; `tests/unit/test_water_drawn_matches.gd` |
-| Weight, sea cells (108c) | C++ weight in `step` (`weight_reach`, `set_weight_reach`), `sea()` (source refill, blend, take in, ceiling gaps; looks at `cur` and `next`), `source`, `set_sea_tiles`; `CellWaterWorld`/`CellWaterLab` export `weight_reach`; `_on_block_changed` keeps mined sea cells sea |
-| Sea fills, blending (108b, replaced by 108c) | C++ `sea()` (was `refill`), cell value 3, `set_sea_level`, `touched`, `touched_in`, `clear_touched`, `put_chunk`; `CellWaterWorld._sea_tile`, `_send_sea_level`, `_solid`, `_store` (cells, changed chunks only); `cell_water.gdshader` draws 3 as salt; tests in `test_cell_water.gd` |
-| Ocean perf (109) | `WorldMap._plan`, `_work`, `budget_ms`, `_surface_at`, `cell_color` (alpha -1: chunk not made); `SeaFlora._drawn`, `_view_tiles`, `_sway`, `draw_margin_tiles`, `src/world/sea_flora.gdshader`; `CharacterData` registers `DevHeldItems` before loading the inventory; `tests/unit/test_ocean_perf.gd` |
-| Pixel water on a world (108) | `src/world/cell_water_world.gd` (`CellWaterWorld`: `start`, `_follow`, `_convert`, `_store`, `_pending`, `liquid_at`, `debug_diff`; exports `window_chunks`, `recenter_chunks`, `converts_per_frame`, `big_hold`, the water ones); `VoxelLayer.pixel_world`, `set_pixel_world`, `water_ready`, `liquid_at` and `water_step` check it; C++ `put_tiles`, `get_rect`, `set_rect`, `shift`, `refill`, `source`, `big_chunk`, `set_big_hold`; console `cellwater world [off]`, `cellwater diff`; `tests/unit/test_cell_water_world.gd` |
-| Ocean benchmark (107c) | `tools/cell_water_bench.gd` (`--tiles=800x220`, `--rate`, `--pmax`, `--steps`); C++ `too_big` (bodies past `pmax` get no pressure) |
-| Pressure (107b) | C++ `configure_pressure(rate, every, climb, max_body)`, `pressure`, `body`, `pdirty`, `pressure_moved/scanned`; lab exports `pressure_rate`, `pressure_every`, `climb`, `pressure_max_body`, `set_pressure` |
-| Console | `cellwater [w h]`, `cellwater off`, `cellwater climb on/off`, `cellwater pressure N` (`dev_console.gd`) |
-| Tests and pictures | `tests/unit/test_cell_water.gd` (prints flood cost), `tools/cell_water_strip.gd` (filmstrip PNG of a tank, a lake over a tunnel and a U-tube; `--climb`, `--nopressure`) |
+| Drops (C++) | `native/src/water_step.{h,cpp}`: `Drop` (x, y, vx, vy in pixels, fresh and salt units), `launch` (from `flow`: the falling path and the momentum diagonal, when the target is open air), `step_drops` (gravity, walls, lands in solid or under a water surface), `land` (splashes into `landed`), `drops_flush` (saving), `drops_count`, `drops_units`, `drops_buffer` (MultiMesh floats), `busy`; `reset_pass` clears them; step output `landed`, `drops` |
+| Easing (C++) | `paint_after` puts changed tiles in `easing`; `ease_pass`, `encode_shown` (drawn amount moves `ease_units` a step) |
+| In GDScript | `VoxelLayer` exports `pour_pixels`, `drop_gravity`, `drop_max_speed`, `drop_launch_speed`, `max_drops`, `water_ease_units`; `drops_view` (MultiMeshInstance2D), `_draw_drops`, `_splash`; `to_dict` calls `drops_flush`. The GDScript water step has no drops (it falls as tiles) |
+| Console | `pourpixels on|off`; `rigfilm` films tile water and drops (`src/world/rig_film.gd`) |
+| Tests | `test_native_water.gd` (`test_falling_water_becomes_drops_and_lands`, `test_saving_lands_the_drops`, `test_drops_off_falls_as_tiles`; the tile rule tests run with `pour_pixels` off) |
+| Removed | the pixel water of Phases 107 to 110b: `cell_water.{h,cpp}`, `cell_water_world.gd`, `cell_water_lab.gd`, `cell_water.gdshader`, `tools/cell_water_bench.gd`, `tools/cell_water_strip.gd`, their tests, `VoxelLayer.pixel_world`, console `cellwater` (see docs/backlog.md, Water) |
 
 ## Phase 106: water rework (speed, falling as one, momentum)
 

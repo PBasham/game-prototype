@@ -358,6 +358,25 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 111: falling water as drops (branch phase-111-falling-pixels)**
+- [ ] Water Test World, `plugs` (or pull each lever): every rig's falling water comes down
+      as droplets, not tiles. The waterfall (rig 3) arcs out from the wall and lands in a
+      clean pool at the bottom.
+- [ ] Pools fill and drain smoothly: the surface rises and sinks instead of stepping a
+      tile at a time.
+- [ ] Rig 8 (flood tank): the whole tank rains down and ends as a level pool; FPS stays
+      playable (it's the worst case, about 20000 drops).
+- [ ] Splashes where a fast stream hits water.
+- [ ] Mine the side of a pond on a real world: it pours out as droplets and the water
+      ends level below; nothing vanishes.
+- [ ] Swim under a stream: the drops don't count as water (no swimming in the air).
+- [ ] Save and quit while water is falling, reload: the water is in tiles where the drops
+      were, none lost.
+- [ ] `pourpixels off`: falling water is tiles again (the old way); `pourpixels on` back.
+- [ ] The ocean on a real world: no FPS change from before.
+- [ ] The `cellwater` command is gone (pixel water removed); the old 107 to 110b items
+      below no longer apply.
+
 **Phase 110: pixel water rules (branch phase-110-pixel-water-rules, dev only)**
 - [ ] Water Test World, `cellwater world`, `plugs`: streams pour as connected streams
       with some spray (no stripes); the waterfall shoots out of its hole and arcs into
