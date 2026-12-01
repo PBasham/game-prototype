@@ -1,8 +1,8 @@
 class_name RigFilm
 extends Node
-## Dev (Phases 110, 111): filmstrips of the Water Test World's rigs, so the water's look can
+## Dev (Phases 110, 112): filmstrips of the Water Test World's rigs, so the water's look can
 ## be checked without playing. Console `rigfilm [rig] [folder]` (rig 0: all): for each rig,
-## its plugs open, then snapshots of the tile water and the falling drops over time go into
+## its plugs open, then snapshots of the tile water over time go into
 ## <folder>/rig_N.png (1 pixel a world pixel). Scripted:
 ##   godot --headless --path . -- --world=water_test --seed=4242 --console=20:"rigfilm 0 /tmp/rigs quit"
 
@@ -55,14 +55,11 @@ func _film(gen: WaterTestGenerator, rig: int) -> void:
 	var img := Image.create_empty(cw, (ch + 6) * frames.size(), false, Image.FORMAT_RGB8)
 	img.fill(Color(0.1, 0.1, 0.12))
 	var done := 0
-	var most_drops := 0
 	var worst_ms := 0.0
 	for fi in frames.size():
 		while done < frames[fi]:
 			await get_tree().physics_frame
 			done += 1
-			if v._water_native:
-				most_drops = maxi(most_drops, int(v._water_native.call("drops_count")))
 			worst_ms = maxf(worst_ms, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		var oy := fi * (ch + 6)
 		img.fill_rect(Rect2i(0, oy, cw, ch), Color(0.55, 0.78, 0.95))
@@ -80,16 +77,7 @@ func _film(gen: WaterTestGenerator, rig: int) -> void:
 				var h := clampi(roundi(u * tile / float(VoxelLayer.FULL)), 1, tile)
 				var col := Color(0.2, 0.58, 0.6) if VoxelLayer._salt(packed) * 2 > u else Color(0.22, 0.46, 0.86)
 				img.fill_rect(Rect2i(r.position.x, r.end.y - h, tile, h), col)
-		if v._water_native:
-			var n: int = v._water_native.call("drops_count")
-			var buf: PackedFloat32Array = v._water_native.call("drops_buffer", n, 0.0, 0.0, Color(0.1, 0.3, 0.8), Color(0.1, 0.45, 0.5))
-			for i in n:
-				var dx := int(buf[i * 12 + 3]) - crop.position.x * tile
-				var dy := int(buf[i * 12 + 7]) - crop.position.y * tile
-				var c := Color(buf[i * 12 + 8], buf[i * 12 + 9], buf[i * 12 + 10])
-				if dx >= 0 and dy >= 0 and dx < cw - 1 and dy < ch - 1:
-					img.fill_rect(Rect2i(dx, oy + dy, 2, 2), c)
 	var path := "%s/rig_%d.png" % [folder, rig]
 	img.save_png(path)
-	print("[rigfilm] saved %s (%s): most drops in the air %d, worst physics frame %.1f ms" % [path,
-		gen.labels[rig - 1][1], most_drops, worst_ms])
+	print("[rigfilm] saved %s (%s): worst physics frame %.1f ms, water tiles moving at the end %d" % [path,
+		gen.labels[rig - 1][1], worst_ms, v._wactive.size()])

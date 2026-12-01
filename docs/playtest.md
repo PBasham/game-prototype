@@ -358,7 +358,27 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
-**Phase 111: falling water as drops (branch phase-111-falling-pixels)**
+**Phase 112: Starbound's water (branch phase-112-starbound-water)**
+- [ ] Water Test World, `plugs`: rig 2 (lake over caves) drains down through the caves
+      and fills them; no water vanishes.
+- [ ] Rig 9 (U-tube): after the plug opens, the right shaft fills slowly from the bottom
+      until both sides are about level.
+- [ ] Dig a shaft up from a flooded cave under a lake: water slowly climbs it, up to about
+      the lake's level, not higher.
+- [ ] Rig 3 (waterfall): a thin stream runs down the wall into the pool, no sideways
+      stripes in the air.
+- [ ] Rig 6 (salt meets fresh): the salt slides under the fresh water; they end as two
+      layers (salt below), not mixed.
+- [ ] Rig 8 (flood tank): the tank drops as one body and settles into a level pool.
+- [ ] Pour a bucket on flat ground: it spreads out into a thin layer within seconds.
+- [ ] Still water stops moving (F3 "water" line: active count drops back toward 0).
+- [ ] The ocean on a real world: FPS like before; dig under the sea floor: the tunnel
+      floods.
+- [ ] Console `watertune`: lists the values; `watertune climb 0.3` climbs faster;
+      `watertune lateral 0.1` levels slower.
+- [ ] `pourpixels`, `waterspeed`, `waterfix` are gone (unknown command).
+
+**Phase 111: falling water as drops (branch phase-111-falling-pixels; drops removed in 112, skip)**
 - [ ] Water Test World, `plugs` (or pull each lever): every rig's falling water comes down
       as droplets, not tiles. The waterfall (rig 3) arcs out from the wall and lands in a
       clean pool at the bottom.

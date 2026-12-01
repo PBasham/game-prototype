@@ -2,6 +2,23 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 112, Starbound's water
+
+- **Patrick:** start over from what we want; multiplayer will be an option. He likes
+  Starbound's water and asked for it, without carrying over code that doesn't belong.
+- **Researched:** Starbound's liquid rules (read in OpenStarbound, the open fork; our code
+  is written fresh): level and pressure per tile; weight, pressure spreading, sideways
+  push, overfill that leaks (slowly up: climbing), fall, sideways leveling a share at a
+  time; sleeping tiles. The host simulates, players get tile amounts (fits multiplayer).
+- **His picks:** remove the Phase 111 drops; delete the GDScript copy of the water step
+  (C++ only); climbing slow like Starbound; no smooth drawing (easing removed); liquids
+  sort by **density, sinking and never blending** (salt 1.025 under fresh 1.0); water
+  around every player is its own phase next (players near each other share one area).
+- **Done:** the rules above in `WaterStep`, tunables as exports and `watertune`. Added
+  for our world: leveling passes (3) so shallow water spreads in seconds; falling water
+  doesn't spread sideways in the air; the water above a falling tile follows it (no
+  stripes); salt slides under fresh along a row.
+
 ## 2026-11-30: Phase 111, falling water as drops; pixel water dropped (option A)
 
 - **Patrick:** after three days on pixel water (107 to 110b) it still heaped while

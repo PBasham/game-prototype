@@ -23,39 +23,34 @@ void WaterStep::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("paint_drop", "tiles"), &WaterStep::paint_drop);
 	ClassDB::bind_method(D_METHOD("paint_clear"), &WaterStep::paint_clear);
 	ClassDB::bind_method(D_METHOD("encode_tiles", "water", "tiles", "list"), &WaterStep::encode_tiles);
-	ClassDB::bind_method(D_METHOD("drops_count"), &WaterStep::drops_count);
-	ClassDB::bind_method(D_METHOD("drops_units"), &WaterStep::drops_units);
-	ClassDB::bind_method(D_METHOD("busy"), &WaterStep::busy);
-	ClassDB::bind_method(D_METHOD("drops_buffer", "capacity", "center_x", "world_w", "fresh", "salt"), &WaterStep::drops_buffer);
-	ClassDB::bind_method(D_METHOD("drops_flush", "water", "tiles"), &WaterStep::drops_flush);
+	ClassDB::bind_method(D_METHOD("pressure_at", "tile"), &WaterStep::pressure_at);
 }
 
 void WaterStep::configure(const Dictionary &s) {
 	width_tiles = int(s.get("width_tiles", 1));
 	height_tiles = int(s.get("height_tiles", 1));
 	unit = int(s.get("unit", 16));
+	full = 16 * unit;
 	sleep_steps = int(s.get("sleep_steps", 20));
 	ocean_endless = bool(s.get("ocean_endless", true));
 	salt_sink_units = int(s.get("salt_sink_units", 16));
+	salt_heavier = double(s.get("salt_density", 1.025)) >= double(s.get("fresh_density", 1.0));
 	sim_radius = int(s.get("sim_radius_tiles", 96));
-	budget_ms = double(s.get("step_budget_ms", 5.0));
-	passes = std::max(1, int(s.get("passes", 4)));
-	reach = std::clamp(int(s.get("reach", 3)), 1, 3);
-	settle_max_run = int(s.get("settle_max_run", 512));
-	momentum_tiles = int(s.get("momentum_tiles", 3));
+	max_cells = std::max(1, int(s.get("max_cells", 40000)));
 	fringe_px = int(s.get("fringe_px", 3));
 	flow_min_units = int(s.get("flow_min_units", 8));
 	max_flow_events = int(s.get("max_flow_events", 400));
 	view = Rect2i(s.get("view", Rect2i()));
-	drops_on = bool(s.get("drops", false));
-	drop_gravity = float(double(s.get("drop_gravity", 0.12)));
-	drop_max_speed = float(double(s.get("drop_max_speed", 4.0)));
-	drop_launch_speed = float(double(s.get("drop_launch_speed", 1.5)));
-	max_drops = int(s.get("max_drops", 20000));
-	ease_units = int(s.get("ease_units", 0));
-	if (ease_units <= 0) {
-		easing.clear();
-	}
+	auto f = [&s](const char *name, float def) { return float(double(s.get(name, def))); };
+	lateral = std::clamp(f("lateral", 0.4f), 0.0f, 0.5f);
+	pressure_spread = std::clamp(f("pressure_spread", 0.3f), 0.0f, 0.5f);
+	pressure_push = std::max(f("pressure_push", 0.2f), 0.0f);
+	overfill = std::clamp(f("overfill", 0.25f), 0.0f, 0.9f);
+	overfill_up = std::clamp(f("overfill_up", 0.1f), 0.0f, 1.0f);
+	overfill_side = std::clamp(f("overfill_side", 0.5f), 0.0f, 1.0f);
+	overfill_down = std::clamp(f("overfill_down", 0.5f), 0.0f, 1.0f);
+	pressure_liven = std::max(f("pressure_liven", 0.02f), 0.0001f);
+	lateral_passes = std::clamp(int(s.get("lateral_passes", 3)), 1, 8);
 }
 
 void WaterStep::set_kind_provider(const Callable &fn) { kind_fn = fn; }
@@ -64,14 +59,6 @@ void WaterStep::forget_kind(const Vector2i &t) { kinds.erase(key(wrap_x(t.x), t.
 
 void WaterStep::forget_kinds() { kinds.clear(); }
 
-void WaterStep::reset_pass() {
-	pending.clear();
-	pending_at = 0;
-	pass_count = 0;
-	mom.clear();
-	drops.clear();  // Phase 111: the water was replaced (load, reset), so nothing is in the air
-	easing.clear();
-}
 
 int WaterStep::wrap_x(int x) const {
 	int r = x % width_tiles;
@@ -204,386 +191,176 @@ bool WaterStep::falls(const Vector2i &t) {
 	return below.y < height_tiles && capacity(below) > units(below);
 }
 
-bool WaterStep::on_water(const Vector2i &t) {
-	Vector2i below(t.x, t.y + 1);
-	return below.y < height_tiles && units(below) > 0 && units(below) >= capacity(below);
-}
-
 bool WaterStep::alone(const Vector2i &t) {
 	return !has_water(Vector2i(wrap_x(t.x - 1), t.y)) && !has_water(Vector2i(wrap_x(t.x + 1), t.y));
 }
 
-void WaterStep::build_pass(Dictionary &active, const Vector2i &center, bool rightward) {
-	pending.clear();
-	pending_at = 0;
-	Array keys = active.keys();
-	int64_t n = keys.size();
-	pending.reserve(size_t(n));
-	int w = width_tiles;
-	for (int64_t i = 0; i < n; i++) {
-		Vector2i t = keys[i];
-		if (sim_radius > 0 && center.y > -(1 << 29)) {
-			int dx = ((t.x - center.x + w / 2) % w + w) % w - w / 2;
-			if (std::abs(dx) > sim_radius || std::abs(t.y - center.y) > sim_radius) {
-				continue;
-			}
-		}
-		pending.push_back(t);
-	}
-	// Phase 106: water above a falling tile falls in the same pass (no stripes).
-	std::unordered_set<int64_t> seen;
-	for (const Vector2i &t : pending) {
-		seen.insert(key(t));
-	}
-	size_t base_n = pending.size();
-	for (size_t i = 0; i < base_n; i++) {
-		Vector2i t = pending[i];
-		if (!has_water(t) || !falls(t)) {
-			continue;
-		}
-		Vector2i u(t.x, t.y - 1);
-		while (u.y >= 0 && has_water(u) && !seen.count(key(u))) {
-			seen.insert(key(u));
-			pending.push_back(u);
-			active[u] = 0;
-			u.y -= 1;
-		}
-	}
-	std::sort(pending.begin(), pending.end(), [rightward](const Vector2i &a, const Vector2i &b) {
-		if (a.y != b.y) {
-			return a.y > b.y;
-		}
-		return rightward ? a.x < b.x : a.x > b.x;
-	});
+
+void WaterStep::reset_pass() {
+	pressure.clear();
 }
 
-// VoxelLayer._flow: overflow, the sea, falling, salt sinking, films. True if it changed.
-bool WaterStep::flow(const Vector2i &t, bool flip) {
-	W &w0 = at(t);
-	int f = w0.f;
-	int s = w0.s;
-	int cap = capacity(t);
-	bool changed = false;
-	Vector2i above(t.x, t.y - 1);
-	Vector2i below(t.x, t.y + 1);
-	Vector2i sides[2] = { Vector2i(wrap_x(t.x - 1), t.y), Vector2i(wrap_x(t.x + 1), t.y) };
-	if (flip) {
-		std::swap(sides[0], sides[1]);
-	}
-	if (f + s > cap) {
-		Vector2i order[3] = { above, sides[0], sides[1] };
-		for (const Vector2i &n : order) {
-			int extra = f + s - cap;
-			if (extra <= 0 || n.y < 0) {
-				break;
-			}
-			int room = capacity(n) - units(n);
-			int give = std::min(extra, room);
-			if (give > 0) {
-				int gf = std::min(f, give);
-				add_water(n, gf, give - gf);
-				f -= gf;
-				s -= give - gf;
-			}
-		}
-		if (f + s > cap) {
-			int over = f + s - cap;
-			int df = std::min(f, over);
-			f -= df;
-			s -= over - df;
-		}
-		changed = true;
-	}
-	if (f + s < cap && sea(t)) {
-		s += cap - f - s;
-		changed = true;
-	}
-	// Phase 106 momentum: still moving sideways, it falls on a slant (if there's room).
-	auto mit = mom.find(key(t));
-	int mv = mit != mom.end() ? mit->second : 0;
-	if (mv != 0 && f + s > 0 && below.y < height_tiles) {
-		int d = mv > 0 ? 1 : -1;
-		Vector2i side(wrap_x(t.x + d), t.y);
-		Vector2i diag(side.x, t.y + 1);
-		int droom = capacity(diag) - units(diag);
-		if (capacity(side) > 0 && droom > 0) {
-			int dm = std::min(f + s, droom);
-			int dms = std::min(s, dm);
-			Vector2i under(diag.x, diag.y + 1);
-			bool open_air = units(diag) == 0 && under.y < height_tiles && capacity(under) > units(under);
-			if (!(open_air && launch(t, dm - dms, dms, d, 0.6f + 0.4f * float(std::abs(mv))))) {
-				add_water(diag, dm - dms, dms);
-			}
-			s -= dms;
-			f -= dm - dms;
-			if (std::abs(mv) > 1) {
-				mom[key(diag)] = mv - d;
-			}
-			changed = true;
-		}
-	}
-	if (below.y < height_tiles && f + s > 0) {
-		int room = capacity(below) - units(below);
-		if (room > 0) {
-			int m = std::min(f + s, room);
-			int ms = std::min(s, m);
-			// Phase 111: into open air (an empty tile with room under it), it leaves as drops,
-			// pushed away from the water beside it (more water there, harder).
-			Vector2i under(below.x, below.y + 1);
-			bool open_air = units(below) == 0 && under.y < height_tiles && capacity(under) > units(under);
-			bool launched = false;
-			if (open_air) {
-				int ul = units(sides[0]), ur = units(sides[1]);
-				if (flip) std::swap(ul, ur);  // sides[0] is the left one again
-				int dir = ul > ur ? 1 : (ur > ul ? -1 : 0);
-				float push = drop_launch_speed * float(std::max(ul, ur)) / float(16 * unit);
-				launched = launch(t, m - ms, ms, dir, push);
-			}
-			if (!launched) {
-				add_water(below, m - ms, ms);
-			}
-			s -= ms;
-			f -= m - ms;
-			changed = true;
-		} else if (s > 0 && salt_sink_units > 0) {
-			W &b = at(below);
-			int swap = std::min(std::min(s, b.f), salt_sink_units);
-			if (swap > 0) {
-				set_water(below, b.f - swap, b.s + swap);
-				s -= swap;
-				f += swap;
-				changed = true;
-			}
-		}
-	}
-	if (f + s > 0 && !falls(t)) {
-		if (spread(t, f, s)) {
-			changed = true;
-		}
-	}
-	if (changed) {
-		set_water(t, f, s);
-	}
-	if (mom.count(key(t)) && (f + s == 0 || !falls(t))) {
-		mom.erase(key(t));  // landed (or gone): no more slant
-	}
-	return changed;
+double WaterStep::pressure_at(const Vector2i &t) const {
+	auto it = pressure.find(key(wrap_x(t.x), t.y));
+	return it != pressure.end() ? double(it->second) : -1.0;
 }
 
-// VoxelLayer._spread: Terraria's sideways rule. t (holding f, s) and the open tiles beside
-// it, up to `reach` each side, all take the average. Updates f, s; true if anything changed.
-bool WaterStep::spread(const Vector2i &t, int &f, int &s) {
-	int a = f + s;
-	bool thin = a < 2 * unit;
-	std::vector<Vector2i> lefts;
-	std::vector<Vector2i> rights;
-	for (int dir = -1; dir <= 1; dir += 2) {
-		for (int k = 1; k <= reach; k++) {
-			Vector2i n(wrap_x(t.x + dir * k), t.y);
-			if (capacity(n) <= 0) {
-				break;
-			}
-			if (units(n) == 0 && thin && !falls(n) && !on_water(n)) {
-				break;
-			}
-			(dir < 0 ? lefts : rights).push_back(n);
-		}
-	}
-	std::vector<Vector2i> cells(lefts.rbegin(), lefts.rend());
-	cells.push_back(t);
-	cells.insert(cells.end(), rights.begin(), rights.end());
-	int count = int(cells.size());
-	if (count < 2) {
-		return false;
-	}
-	std::vector<int> amounts(count), salts(count), caps(count);
-	int total = 0;
-	int salt_total = 0;
-	int lo = 1 << 30;
-	int hi = 0;
-	for (int i = 0; i < count; i++) {
-		int uf, us;
-		if (cells[i] == t) {
-			uf = f;
-			us = s;
+// --- Phase 112: Starbound's rules -----------------------------------------------------
+// Each tile has an amount (units, a full tile = `full`) and a pressure (in full tiles).
+// Pressure comes from the water above and spreads through a connected body; it pushes
+// water sideways inside the body, which can squeeze a tile past full; squeezed water
+// leaks out, slowly upward too (so water climbs a U-tube or a shaft over time). Then water
+// falls and levels sideways a share of the difference a step, so surfaces move smoothly.
+
+float WaterStep::level(const Vector2i &t) { return float(units(t)) / float(full); }
+
+float &WaterStep::pres(const Vector2i &t) {
+	W &w = at(t);
+	if (!w.p_set) {
+		w.p_set = true;
+		auto it = pressure.find(key(t));
+		if (it != pressure.end()) {
+			w.p = it->second;
 		} else {
-			W &w = at(cells[i]);
-			uf = w.f;
-			us = w.s;
-		}
-		amounts[i] = uf + us;
-		salts[i] = us;
-		caps[i] = capacity(cells[i]);
-		total += amounts[i];
-		salt_total += us;
-		lo = std::min(lo, amounts[i]);
-		hi = std::max(hi, amounts[i]);
-	}
-	if (hi - lo <= 1) {
-		return false;
-	}
-	std::vector<int> order(count);
-	for (int i = 0; i < count; i++) {
-		order[i] = i;
-	}
-	std::sort(order.begin(), order.end(), [&amounts](int x, int y) {
-		return amounts[x] != amounts[y] ? amounts[x] > amounts[y] : x < y;
-	});
-	std::vector<int> targets(count, 0);
-	std::vector<char> fixed(count, 0);
-	int left = total;
-	int open_n = count;
-	bool again = true;
-	while (again) {
-		again = false;
-		int share = left / std::max(open_n, 1);
-		for (int i = 0; i < count; i++) {
-			if (!fixed[i] && caps[i] < share) {
-				fixed[i] = 1;
-				targets[i] = caps[i];
-				left -= caps[i];
-				open_n--;
-				again = true;
+			// Not known yet (a load, new water): the weight of the column above it.
+			float p = 0.0f;
+			Vector2i u(t.x, t.y - 1);
+			for (int i = 0; i < 256 && u.y >= 0 && has_water(u); i++, u.y--) {
+				p += std::min(level(u), 1.0f);
 			}
+			w.p = std::max(p, std::min(level(t), 1.0f));
 		}
+		w.p_orig = w.p;
 	}
-	int base = left / std::max(open_n, 1);
-	int extra = left - base * open_n;
-	for (int i : order) {
-		if (fixed[i]) {
-			continue;
-		}
-		targets[i] = base + (extra > 0 ? 1 : 0);
-		if (extra > 0) {
-			extra--;
-		}
-	}
-	std::vector<int> new_salt(count);
-	int salt_left = salt_total;
-	for (int i = 0; i < count; i++) {
-		int si = total > 0 ? int((int64_t(targets[i]) * salt_total) / total) : 0;
-		new_salt[i] = si;
-		salt_left -= si;
-	}
-	for (int i : order) {
-		if (salt_left <= 0) {
-			break;
-		}
-		if (new_salt[i] < targets[i]) {
-			new_salt[i]++;
-			salt_left--;
-		}
-	}
-	bool any = false;
-	for (int i = 0; i < count; i++) {
-		int nf = targets[i] - new_salt[i];
-		int ns = new_salt[i];
-		if (cells[i] == t) {
-			if (nf != f || ns != s) {
-				any = true;
-			}
-			f = nf;
-			s = ns;
-		} else if (amounts[i] != targets[i] || salts[i] != ns) {
-			set_water(cells[i], nf, ns);
-			any = true;
-			// Phase 106: water spilling onto open space keeps going that way.
-			if (amounts[i] == 0 && targets[i] > 0 && momentum_tiles > 0) {
-				mom[key(cells[i])] = (i < int(lefts.size()) ? -1 : 1) * momentum_tiles;
-			}
-		}
-	}
-	return any;
+	return w.p;
 }
 
-// VoxelLayer._rests.
-bool WaterStep::rests(const Vector2i &t) {
-	return has_water(t) && capacity(t) == 16 * unit && !falls(t);
+void WaterStep::set_pres(const Vector2i &t, float p) {
+	if (!has_water(t)) {
+		return;
+	}
+	pres(t) = std::max(p, 0.0f);
 }
 
-// VoxelLayer._settle_runs: a row of resting water is evened out exactly.
-void WaterStep::settle_runs(const std::vector<Vector2i> &done, std::unordered_set<int64_t> &moving) {
-	std::unordered_set<int64_t> seen;
-	std::vector<Vector2i> left_part;
-	std::vector<Vector2i> run;
-	for (const Vector2i &t : done) {
-		if (seen.count(key(t)) || !rests(t)) {
+bool WaterStep::coin(const Vector2i &t) const {
+	uint32_t a = uint32_t(t.x) * 73856093u ^ uint32_t(t.y) * 19349663u ^ uint32_t(step_count) * 83492791u;
+	a ^= a >> 16;
+	a *= 0x7feb352du;
+	a ^= a >> 15;
+	return (a & 1u) != 0;
+}
+
+int WaterStep::move(const Vector2i &from, const Vector2i &to, int amount, int dir_y) {
+	W &a = at(from);
+	amount = std::min(amount, a.f + a.s);
+	if (amount <= 0) {
+		return 0;
+	}
+	// Never blends: down takes the heavier layer (the bottom), up and sideways the lighter.
+	bool salt_first = (dir_y > 0) == salt_heavier;
+	int ms = salt_first ? std::min(a.s, amount) : amount - std::min(a.f, amount);
+	int mf = amount - ms;
+	set_water(from, a.f - mf, a.s - ms);
+	add_water(to, mf, ms);
+	if (!at(to).p_set) {
+		pres(to);
+	}
+	return amount;
+}
+
+void WaterStep::sink(const Vector2i &t) {
+	if (salt_sink_units <= 0) {
+		return;
+	}
+	// Sideways: between two full tiles the heavier liquid spreads along the row (it slides
+	// under the lighter one; sinking below sorts each column into layers again).
+	for (int dir : { -1, 1 }) {
+		Vector2i n = side(t, dir);
+		if (units(t) < capacity(t) || capacity(n) <= 0 || units(n) < capacity(n)) {
 			continue;
 		}
-		seen.insert(key(t));
-		left_part.clear();
-		run.clear();
-		int size = 1;
-		int x = t.x;
-		while (size < settle_max_run) {
-			Vector2i n(wrap_x(x - 1), t.y);
-			if (seen.count(key(n)) || !rests(n) || std::abs(units(n) - units(Vector2i(wrap_x(n.x + 1), t.y))) > unit) {
-				break;
-			}
-			left_part.push_back(n);
-			seen.insert(key(n));
-			size++;
-			x--;
-		}
-		for (auto it = left_part.rbegin(); it != left_part.rend(); ++it) {
-			run.push_back(*it);
-		}
-		run.push_back(t);
-		x = t.x;
-		while (size < settle_max_run) {
-			Vector2i n(wrap_x(x + 1), t.y);
-			if (seen.count(key(n)) || !rests(n) || std::abs(units(n) - units(Vector2i(wrap_x(n.x - 1), t.y))) > unit) {
-				break;
-			}
-			run.push_back(n);
-			seen.insert(key(n));
-			size++;
-			x++;
-		}
-		int count = int(run.size());
-		if (count < 2) {
+		W &a = at(t);
+		W &c = at(n);
+		int heavy_a = salt_heavier ? a.s : a.f;
+		int heavy_c = salt_heavier ? c.s : c.f;
+		int light_c = salt_heavier ? c.f : c.s;
+		int swap = std::min(std::min((heavy_a - heavy_c) / 2, light_c), salt_sink_units);
+		if (swap <= 0) {
 			continue;
 		}
-		int lo = 1 << 30;
-		int hi = 0;
-		int64_t total = 0;
-		int64_t salt = 0;
-		for (const Vector2i &n : run) {
-			int u = units(n);
-			lo = std::min(lo, u);
-			hi = std::max(hi, u);
-			total += u;
-			salt += at(n).s;
+		if (salt_heavier) {
+			set_water(t, a.f + swap, a.s - swap);
+			set_water(n, c.f - swap, c.s + swap);
+		} else {
+			set_water(t, a.f - swap, a.s + swap);
+			set_water(n, c.f + swap, c.s - swap);
 		}
-		if (hi - lo <= 1) {
+	}
+	Vector2i below(t.x, t.y + 1);
+	if (below.y >= height_tiles || units(below) < capacity(below)) {
+		return;
+	}
+	W &w = at(t);
+	W &b = at(below);
+	// The heavier liquid on top of the lighter one swaps places with it.
+	int swap = salt_heavier ? std::min(std::min(w.s, b.f), salt_sink_units) : std::min(std::min(w.f, b.s), salt_sink_units);
+	if (swap <= 0) {
+		return;
+	}
+	if (salt_heavier) {
+		set_water(t, w.f + swap, w.s - swap);
+		set_water(below, b.f - swap, b.s + swap);
+	} else {
+		set_water(t, w.f - swap, w.s + swap);
+		set_water(below, b.f + swap, b.s - swap);
+	}
+}
+
+// A block or sand came into the tile (or it holds far too much): the extra goes out.
+void WaterStep::squeeze_out(const Vector2i &t) {
+	int top = capacity(t) + int(float(capacity(t)) * overfill);
+	int extra = units(t) - top;
+	if (extra <= 0) {
+		return;
+	}
+	const Vector2i order[4] = { Vector2i(t.x, t.y - 1), side(t, -1), side(t, 1), Vector2i(t.x, t.y + 1) };
+	const int dy[4] = { -1, 0, 0, 1 };
+	for (int i = 0; i < 4 && extra > 0; i++) {
+		const Vector2i &n = order[i];
+		if (n.y < 0 || n.y >= height_tiles) {
 			continue;
 		}
-		int64_t base = total / count;
-		int64_t extra = total % count;
-		std::vector<int> targets(count);
-		std::vector<int> salts(count);
-		int64_t salt_left = salt;
-		for (int i = 0; i < count; i++) {
-			int64_t tu = base + (i < extra ? 1 : 0);
-			targets[i] = int(tu);
-			int64_t si = (tu * salt) / total;
-			salts[i] = int(si);
-			salt_left -= si;
+		int room = capacity(n) - units(n);
+		if (room > 0) {
+			extra -= move(t, n, std::min(extra, room), dy[i]);
 		}
-		for (int i = 0; i < count && salt_left > 0; i++) {
-			if (salts[i] < targets[i]) {
-				salts[i]++;
-				salt_left--;
-			}
+	}
+	if (extra > 0) {
+		W &w = at(t);  // no room anywhere: the extra is lost, the lighter layer first
+		int lose_light = std::min(salt_heavier ? w.f : w.s, extra);
+		int lose_heavy = extra - lose_light;
+		if (salt_heavier) {
+			set_water(t, w.f - lose_light, w.s - lose_heavy);
+		} else {
+			set_water(t, w.f - lose_heavy, w.s - lose_light);
 		}
-		for (int i = 0; i < count; i++) {
-			const Vector2i &n = run[i];
-			W &w = at(n);
-			if (w.s != salts[i] || w.f != targets[i] - salts[i]) {
-				set_water(n, targets[i] - salts[i], salts[i]);
-				moving.insert(key(n));
-			}
+	}
+}
+
+// Falls into the tile below (up to full), and the water above follows in the same step
+// (a body whose floor opens falls as one, no stripes).
+void WaterStep::fall(const Vector2i &t) {
+	Vector2i u = t;
+	for (int i = 0; i < 256 && u.y >= 0 && has_water(u); i++, u.y--) {
+		Vector2i below(u.x, u.y + 1);
+		if (below.y >= height_tiles) {
+			return;
 		}
+		int room = capacity(below) - units(below);
+		if (room <= 0) {
+			return;
+		}
+		move(u, below, std::min(room, units(u)), 1);
 	}
 }
 
@@ -594,58 +371,180 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 	cache.clear();
 	changed_list.clear();
 	changed_set.clear();
+	woken.clear();
+	step_count++;
 	auto t_start = std::chrono::steady_clock::now();
-	auto deadline = t_start + std::chrono::microseconds(int64_t(budget_ms * 1000.0));
-	int k = 0;
-	int done_passes = 0;
-	std::vector<Vector2i> done;
-	std::unordered_set<int64_t> seen;
-	std::unordered_set<int64_t> moved;
-	while (true) {
-		if (pending_at >= pending.size()) {
-			if (done_passes >= passes) {
-				break;
+	// The moving tiles near the player, bottom row first.
+	std::vector<Vector2i> list;
+	{
+		Array keys = active.keys();
+		int64_t n = keys.size();
+		int64_t start = n > max_cells ? (tick * 7919) % n : 0;
+		int w = width_tiles;
+		for (int64_t i = 0; i < n && int64_t(list.size()) < max_cells; i++) {
+			Vector2i t = keys[(start + i) % n];
+			if (sim_radius > 0 && center.y > -(1 << 29)) {
+				int dx = ((t.x - center.x + w / 2) % w + w) % w - w / 2;
+				if (std::abs(dx) > sim_radius || std::abs(t.y - center.y) > sim_radius) {
+					continue;
+				}
 			}
-			pass_count++;
-			build_pass(active, center, (pass_count & 1) == 0);
-			done_passes++;
-			if (pending.empty()) {
-				break;
+			if (!has_water(t)) {
+				int room = (sea(t) && (kind(t) & 7) == 0) ? capacity(t) : 0;
+				if (room > 0) {
+					set_water(t, 0, room);  // the sea doesn't run out
+				} else {
+					active.erase(t);
+					continue;
+				}
 			}
+			list.push_back(t);
 		}
-		k++;
-		if ((k & 63) == 0 && std::chrono::steady_clock::now() > deadline) {
-			break;  // the rest of the pass goes next step
+	}
+	std::sort(list.begin(), list.end(), [](const Vector2i &a, const Vector2i &b) {
+		return a.y != b.y ? a.y > b.y : a.x < b.x;
+	});
+	for (const Vector2i &t : list) {
+		if (sea(t) && units(t) < capacity(t)) {
+			W &w = at(t);
+			set_water(t, w.f, w.s + capacity(t) - units(t));
 		}
-		Vector2i t = pending[pending_at++];
-		if (!active.has(t)) {
-			continue;
+		squeeze_out(t);
+		pres(t);
+	}
+	// 1. Weight: at least the pressure above plus the water above (top row first).
+	for (auto it = list.rbegin(); it != list.rend(); ++it) {
+		const Vector2i &t = *it;
+		Vector2i up(t.x, t.y - 1);
+		if (has_water(t) && up.y >= 0 && has_water(up)) {
+			set_pres(t, std::max(pres(t), pres(up) + std::min(level(up), 1.0f)));
 		}
+	}
+	// 2. Pressure spreads through the body (down adds a tile's weight, up takes one).
+	for (const Vector2i &t : list) {
 		if (!has_water(t)) {
-			int room = (sea(t) && (kind(t) & 7) == 0) ? capacity(t) : 0;
-			if (room > 0) {
-				set_water(t, 0, room);  // the sea doesn't run out
-				active[t] = 0;
-			} else {
-				active.erase(t);
-			}
 			continue;
 		}
-		if (seen.insert(key(t)).second) {
-			done.push_back(t);
+		auto even = [&](const Vector2i &n, float bias) {
+			if (n.y < 0 || n.y >= height_tiles || !has_water(n)) {
+				return;
+			}
+			float d = (pres(t) + bias - pres(n)) * pressure_spread;
+			if (d > 0.0f) {
+				d = std::min(d, pres(t));
+				set_pres(t, pres(t) - d);
+				set_pres(n, pres(n) + d);
+			} else if (d < 0.0f) {
+				d = std::min(-d, pres(n));
+				set_pres(n, pres(n) - d);
+				set_pres(t, pres(t) + d);
+			}
+		};
+		int first = coin(t) ? -1 : 1;
+		even(side(t, first), 0.0f);
+		even(side(t, -first), 0.0f);
+		even(Vector2i(t.x, t.y + 1), 1.0f);
+		even(Vector2i(t.x, t.y - 1), -1.0f);
+	}
+	// 3. Open air above: the pressure is just the tile's own water; otherwise at least that.
+	for (const Vector2i &t : list) {
+		if (!has_water(t)) {
+			continue;
 		}
-		if (flow(t, (pass_count & 1) == 0)) {
-			moved.insert(key(t));
+		Vector2i up(t.x, t.y - 1);
+		float l = std::min(level(t), 1.0f);
+		bool open_above = up.y >= 0 && capacity(up) > 0 && !has_water(up);
+		set_pres(t, open_above ? l : std::max(pres(t), l));
+	}
+	// 4. Pressure pushes water sideways inside the body (into neighbors at least as full),
+	// squeezing them past full.
+	for (const Vector2i &t : list) {
+		if (!has_water(t)) {
+			continue;
+		}
+		auto push = [&](const Vector2i &n) {
+			int cap_n = capacity(n);
+			if (cap_n <= 0 || units(n) < units(t)) {
+				return;
+			}
+			float amount = (pres(t) - pres(n)) * pressure_push;
+			amount = std::min(amount, level(t) - (1.0f - overfill) * float(capacity(t)) / float(full));
+			amount = std::min(amount, (1.0f + overfill) * float(cap_n) / float(full) - level(n));
+			int u = int(amount * float(full));
+			if (u > 0) {
+				move(t, n, u, 0);
+			}
+		};
+		int first = coin(t) ? -1 : 1;
+		push(side(t, first));
+		push(side(t, -first));
+	}
+	// 5. Squeezed water leaks out: up (slowly: climbing), sideways and down.
+	for (const Vector2i &t : list) {
+		int cap = capacity(t);
+		if (units(t) <= cap) {
+			continue;
+		}
+		auto leak = [&](const Vector2i &n, float factor, int dy) {
+			int over = units(t) - cap;
+			if (over <= 0 || n.y < 0 || n.y >= height_tiles || capacity(n) <= 0) {
+				return;
+			}
+			int room = capacity(n) + int(float(capacity(n)) * overfill) - units(n);
+			int u = std::min(int(float(std::min(over, units(t) - units(n))) * factor), room);
+			if (u <= 0 && factor > 0.0f && over > 0 && room > 0 && units(t) - units(n) > 0 && coin(n)) {
+				u = 1;  // a trickle, so a tiny squeeze still gets out eventually
+			}
+			if (u > 0) {
+				move(t, n, u, dy);
+			}
+		};
+		leak(Vector2i(t.x, t.y - 1), overfill_up, -1);
+		int first = coin(t) ? -1 : 1;
+		leak(side(t, first), overfill_side, 0);
+		leak(side(t, -first), overfill_side, 0);
+		leak(Vector2i(t.x, t.y + 1), overfill_down, 1);
+	}
+	// 6. Falling and the heavier liquid sinking, then leveling sideways (a few passes, so
+	// shallow water spreads in seconds: it's pressure that drives deep water).
+	for (const Vector2i &t : list) {
+		if (has_water(t)) {
+			fall(t);
+			sink(t);
+		}
+	}
+	for (int pass = 0; pass < lateral_passes; pass++) {
+		for (size_t i = 0; i < list.size(); i++) {
+			const Vector2i &t = (pass & 1) ? list[list.size() - 1 - i] : list[i];
+			if (!has_water(t) || falls(t)) {
+				continue;  // falling water doesn't spread sideways in the air
+			}
+			auto even = [&](const Vector2i &n) {
+				int cap_n = capacity(n);
+				int d = units(t) - units(n);
+				if (cap_n <= 0 || d < 2) {
+					return;
+				}
+				int u = std::max(1, int(float(d) * lateral));
+				u = std::min(u, cap_n - units(n));
+				if (u > 0) {
+					move(t, n, u, 0);
+				}
+			};
+			int first = coin(t) != bool(pass & 1) ? -1 : 1;
+			even(side(t, first));
+			even(side(t, -first));
 		}
 	}
 	auto t_loop = std::chrono::steady_clock::now();
-	settle_runs(done, moved);
-	for (const Vector2i &t : done) {
+	// Sleep: tiles that didn't change (amount or pressure) for a while stop being stepped.
+	for (const Vector2i &t : list) {
 		if (!active.has(t)) {
 			continue;
 		}
-		int64_t kt = key(t);
-		if (moved.count(kt)) {
+		W &w = at(t);
+		bool moved = changed_set.count(key(t)) > 0 || std::fabs(w.p - w.p_orig) > pressure_liven;
+		if (moved) {
 			active[t] = 0;
 			continue;
 		}
@@ -658,11 +557,19 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 			}
 		}
 	}
-	landed_out = PackedFloat32Array();
-	step_drops();
-	if (!easing.empty() || ease_units > 0) {
-		for (const Vector2i &t : changed_list) {
-			active[t] = 0;  // (the write-back below wakes them too)
+	// Pressure that changed enough wakes its tile and neighbors; remember every pressure.
+	for (auto &kv : cache) {
+		W &w = kv.second;
+		if (!w.p_set) {
+			continue;
+		}
+		if (w.f + w.s > 0) {
+			pressure[kv.first] = w.p;
+			if (std::fabs(w.p - w.p_orig) > pressure_liven) {
+				woken.push_back(Vector2i(int(int32_t(uint32_t(kv.first >> 32))), int(int32_t(uint32_t(kv.first & 0xffffffff)))));
+			}
+		} else {
+			pressure.erase(kv.first);
 		}
 	}
 	auto t_settle = std::chrono::steady_clock::now();
@@ -676,11 +583,12 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 			water[t] = int64_t(w.f) | (int64_t(w.s) << 9);
 		} else {
 			water.erase(t);
+			pressure.erase(key(t));
 		}
 		changed.push_back(t);
 	}
 	static const int D[4][2] = { { 0, -1 }, { -1, 0 }, { 1, 0 }, { 0, 1 } };
-	for (const Vector2i &t : changed_list) {
+	auto wake = [&](const Vector2i &t) {
 		for (const auto &d : D) {
 			Vector2i n(wrap_x(t.x + d[0]), t.y + d[1]);
 			if (n.y >= 0 && n.y < height_tiles && has_water(n)) {
@@ -690,6 +598,12 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 		if (has_water(t) || sea(t)) {
 			active[t] = 0;
 		}
+	};
+	for (const Vector2i &t : changed_list) {
+		wake(t);
+	}
+	for (const Vector2i &t : woken) {
+		wake(t);
 	}
 	auto t_write = std::chrono::steady_clock::now();
 	// Phase 106: the picture, the flow pixels and the chunks to save, here (not GDScript).
@@ -705,6 +619,7 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 	out["us_settle"] = us(t_loop, t_settle);
 	out["us_write"] = us(t_settle, t_write);
 	out["us_paint"] = us(t_write, t_paint);
+	out["cells"] = int64_t(list.size());
 	PackedInt32Array flow_out;
 	if (view.size.x > 0) {
 		std::unordered_map<int64_t, int> delta;
@@ -755,8 +670,6 @@ Dictionary WaterStep::step(Dictionary water, Dictionary tiles, Dictionary active
 	out["pours"] = pours_out;
 	out["flow"] = flow_out;
 	out["chunks"] = chunks;
-	out["landed"] = landed_out;
-	out["drops"] = int(drops.size());
 	return out;
 }
 
@@ -1016,25 +929,9 @@ void WaterStep::paint_after(const std::vector<Vector2i> &list, const std::vector
 			}
 		}
 	}
-	// Phase 111: a tile whose amount changed eases to it (ease_pass) instead of jumping.
-	std::unordered_map<int64_t, int> before;
-	if (ease_units > 0) {
-		for (size_t i = 0; i < list.size() && i < olds.size(); i++) {
-			int64_t o = olds[i];
-			if (o >= 0) {
-				before[key(list[i])] = int((o & 511) + ((o >> 9) & 511));
-			}
-		}
-	}
 	std::unordered_set<int64_t> done;
 	for (const Vector2i &t : todo) {
-		auto bt = before.find(key(t));
-		if (bt != before.end() && bt->second != units(t)) {
-			if (!easing.count(key(t))) {
-				easing[key(t)] = Ease { bt->second, at(t).s * 2 > units(t) };
-			}
-			done.insert(key(t));
-		} else if (done.insert(key(t)).second && !easing.count(key(t))) {
+		if (done.insert(key(t)).second) {
 			encode(t);
 		}
 		if (has_water(t)) {
@@ -1047,216 +944,6 @@ void WaterStep::paint_after(const std::vector<Vector2i> &list, const std::vector
 			}
 		}
 	}
-	ease_pass();
-}
-
-// --- Phase 111: drops and easing ---------------------------------------------------------
-
-static inline uint32_t mix32(uint32_t a) {
-	a ^= a >> 16;
-	a *= 0x7feb352du;
-	a ^= a >> 15;
-	a *= 0x846ca68bu;
-	a ^= a >> 16;
-	return a;
-}
-
-bool WaterStep::launch(const Vector2i &from, int f, int s, int dir, float speed) {
-	int total = f + s;
-	if (!drops_on || total <= 0 || int(drops.size()) + (total + unit - 1) / unit > max_drops) {
-		return false;
-	}
-	int n = (total + unit - 1) / unit;
-	int left_f = f, left_s = s;
-	for (int i = 0; i < n; i++) {
-		int amount = std::min(unit, left_f + left_s);
-		int df = std::min(left_f, (amount * f + total / 2) / total);
-		df = std::min(df, amount);
-		int ds = std::min(left_s, amount - df);
-		df = amount - ds;
-		left_f -= df;
-		left_s -= ds;
-		uint32_t r = mix32(uint32_t(from.x) * 73856093u ^ uint32_t(from.y) * 19349663u ^ uint32_t(pass_count) * 83492791u ^ uint32_t(i) * 2654435761u);
-		Drop d;
-		d.x = float(from.x * 8) + float(r & 255) / 255.0f * 7.5f + 0.25f;
-		d.y = float(from.y * 8 + 8) - 0.5f - float((r >> 8) & 255) / 255.0f * 2.0f;
-		float jitter = (float((r >> 16) & 255) / 255.0f - 0.5f) * 0.3f;
-		d.vx = float(dir) * speed * (0.8f + float((r >> 24) & 63) / 63.0f * 0.4f) + jitter;
-		d.vy = 0.2f + float((r >> 12) & 15) / 15.0f * 0.4f;
-		d.f = uint16_t(df);
-		d.s = uint16_t(ds);
-		drops.push_back(d);
-	}
-	return true;
-}
-
-Vector2i WaterStep::tile_at(float x, float y) const {
-	return Vector2i(wrap_x(int(std::floor(x / 8.0f))), int(std::floor(y / 8.0f)));
-}
-
-void WaterStep::land(Drop &d, const Vector2i &t) {
-	if (t.y < 0 || t.y >= height_tiles) {
-		return;  // out of the world: gone
-	}
-	add_water(t, d.f, d.s);
-	if (d.vy > 1.5f && units(t) > d.f + d.s && landed_out.size() < 600) {
-		landed_out.push_back(d.x);
-		landed_out.push_back(d.y);
-		landed_out.push_back(d.vy);
-	}
-}
-
-void WaterStep::step_drops() {
-	if (drops.empty()) {
-		return;
-	}
-	size_t keep = 0;
-	for (size_t i = 0; i < drops.size(); i++) {
-		Drop d = drops[i];
-		d.vy = std::min(d.vy + drop_gravity, drop_max_speed);
-		Vector2i here = tile_at(d.x, d.y);
-		float nx = d.x + d.vx;
-		Vector2i side = tile_at(nx, d.y);
-		if (side.x != here.x && capacity(side) == 0) {
-			nx = d.x;  // hit a wall: drops down it
-			d.vx = 0.0f;
-		}
-		float ny = d.y + d.vy;
-		Vector2i to = tile_at(nx, ny);
-		bool landed = false;
-		if (to.y >= height_tiles) {
-			landed = true;  // out of the bottom: gone
-		} else if (capacity(to) == 0) {
-			Vector2i stay = tile_at(nx, d.y);
-			land(d, capacity(stay) > 0 ? stay : here);
-			landed = true;
-		} else {
-			int u = units(to);
-			if (u > 0) {
-				float surface = float(to.y * 8 + 8) - float(u) * 8.0f / float(16 * unit);
-				if (ny >= surface) {
-					land(d, to);
-					landed = true;
-				}
-			}
-		}
-		if (landed) {
-			continue;
-		}
-		d.x = nx;
-		d.y = ny;
-		drops[keep++] = d;
-	}
-	drops.resize(keep);
-}
-
-void WaterStep::encode_shown(const Vector2i &t, const Ease &e) {
-	W &w = at(t);
-	int f0 = w.f, s0 = w.s;
-	int a = f0 + s0;
-	int shown = std::max(e.shown, 0);
-	if (a > 0) {
-		w.f = int(int64_t(f0) * shown / a);
-		w.s = shown - w.f;
-	} else {
-		w.f = e.salt ? 0 : shown;
-		w.s = e.salt ? shown : 0;
-	}
-	encode(t);
-	w.f = f0;
-	w.s = s0;
-}
-
-void WaterStep::ease_pass() {
-	if (easing.empty()) {
-		return;
-	}
-	std::vector<int64_t> done_keys;
-	for (auto &kv : easing) {
-		Vector2i t(int32_t(uint32_t(uint64_t(kv.first) >> 32)), int32_t(uint32_t(uint64_t(kv.first) & 0xFFFFFFFFu)));
-		int real = units(t);
-		Ease &e = kv.second;
-		if (real > 0) {
-			e.salt = at(t).s * 2 > real;
-		}
-		int diff = real - e.shown;
-		if (std::abs(diff) <= ease_units) {
-			done_keys.push_back(kv.first);
-			encode(t);
-		} else {
-			e.shown += diff > 0 ? ease_units : -ease_units;
-			encode_shown(t, e);
-		}
-		// The rock beside it shows a fringe only where there's water: keep it right.
-		static const int D[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
-		for (const auto &dd : D) {
-			Vector2i n(wrap_x(t.x + dd[0]), t.y + dd[1]);
-			if (n.y >= 0 && n.y < height_tiles && !has_water(n)) {
-				encode(n);
-			}
-		}
-	}
-	for (int64_t k : done_keys) {
-		easing.erase(k);
-	}
-}
-
-PackedFloat32Array WaterStep::drops_buffer(int capacity_n, double center_x, double world_w, const Color &fresh, const Color &salt) {
-	PackedFloat32Array out;
-	capacity_n = std::max(capacity_n, 0);
-	out.resize(int64_t(capacity_n) * 12);
-	float *o = out.ptrw();
-	int n = std::min(capacity_n, int(drops.size()));
-	for (int i = 0; i < n; i++) {
-		const Drop &d = drops[size_t(i)];
-		double x = d.x;
-		if (world_w > 0.0) {
-			double dx = std::fmod(x - center_x, world_w);
-			if (dx > world_w * 0.5) dx -= world_w;
-			if (dx < -world_w * 0.5) dx += world_w;
-			x = center_x + dx;
-		}
-		const Color &c = d.s * 2 > d.f + d.s ? salt : fresh;
-		float *q = o + size_t(i) * 12;
-		q[0] = 1.0f; q[1] = 0.0f; q[2] = 0.0f; q[3] = float(x);
-		q[4] = 0.0f; q[5] = 1.0f; q[6] = 0.0f; q[7] = d.y;
-		q[8] = c.r; q[9] = c.g; q[10] = c.b; q[11] = c.a;
-	}
-	for (int i = n; i < capacity_n; i++) {
-		float *q = o + size_t(i) * 12;
-		for (int k = 0; k < 12; k++) q[k] = 0.0f;
-	}
-	return out;
-}
-
-void WaterStep::drops_flush(Dictionary water, Dictionary tiles) {
-	if (drops.empty()) {
-		return;
-	}
-	water_ = &water;
-	tiles_ = &tiles;
-	cache.clear();
-	changed_list.clear();
-	changed_set.clear();
-	for (Drop &d : drops) {
-		Vector2i t = tile_at(d.x, d.y);
-		while (t.y > 0 && capacity(t) == 0) {
-			t.y -= 1;
-		}
-		land(d, t);
-	}
-	drops.clear();
-	for (const Vector2i &t : changed_list) {
-		W &w = cache[key(t)];
-		if (w.f + w.s > 0) {
-			water[t] = int64_t(w.f) | (int64_t(w.s) << 9);
-		} else {
-			water.erase(t);
-		}
-	}
-	water_ = nullptr;
-	tiles_ = nullptr;
-	cache.clear();
 }
 
 void WaterStep::encode_tiles(Dictionary water, Dictionary tiles, const Array &list) {

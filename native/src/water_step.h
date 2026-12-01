@@ -1,5 +1,5 @@
-// Phase 97: the water step in C++ (VoxelLayer.water_step in GDScript is the same rules; this
-// is the fast one). Water is an amount per tile, like Terraria: VoxelLayer.water maps a tile
+// Phase 97, rules rewritten in Phase 112 after Starbound's: the water step (C++ only).
+// Water is an amount per tile: VoxelLayer.water maps a tile
 // to fresh | salt << 9 in units (16 a cell, 256 a full tile). Sand and bricks stay cells in
 // VoxelLayer.tiles; they only take room here.
 #pragma once
@@ -10,7 +10,6 @@
 #include <godot_cpp/variant/packed_int64_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
-#include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/rect2i.hpp>
 #include <godot_cpp/variant/array.hpp>
@@ -36,10 +35,11 @@ public:
 	void set_kind_provider(const Callable &fn);
 	void forget_kind(const Vector2i &tile);
 	void forget_kinds();
-	// One step (or part of a pass): moves water in `water`, updates `active` (tile -> idle
-	// steps). Returns {changed: Array[Vector2i]} (woken already; VoxelLayer repaints them).
+	// One step: moves water in `water`, updates `active` (tile -> idle steps). Returns
+	// {changed: Array[Vector2i], old, pours, flow, chunks} (changed tiles are woken already
+	// and drawn here).
 	Dictionary step(Dictionary water, Dictionary tiles, Dictionary active, const Vector2i &center, int64_t tick);
-	// Starts a new pass next step and forgets every flow (tests; a world reload).
+	// Forgets remembered pressure (tests; a world reload).
 	void reset_pass();
 
 	// Phase 106: the water picture's data (water.gdshader): per region of 16x16 tiles a
@@ -55,27 +55,9 @@ public:
 	// Encodes these tiles (and the rock beside the ones with water) from `water`.
 	void encode_tiles(Dictionary water, Dictionary tiles, const Array &list);
 
-	// Phase 111: falling water as drops. Water falling into open air (an empty tile with
-	// room under it) leaves the tiles as drops (`unit` water each, a 2x2-pixel pixel) that
-	// fly with gravity and go back into the tile they land in (on water or ground). They
-	// live in step() (configure: drops, drop_gravity, drop_max_speed, drop_launch_speed,
-	// max_drops). Also there: drawn water eases toward the real amount (`ease_units` a
-	// step), so tiles fill and empty smoothly instead of popping.
-	int drops_count() const { return int(drops.size()); }
-	int drops_units() const {
-		int n = 0;
-		for (const Drop &d : drops) {
-			n += d.f + d.s;
-		}
-		return n;
-	}
-	// True while drops fly or drawn water is easing: keep calling step().
-	bool busy() const { return !drops.empty() || !easing.empty(); }
-	// MultiMesh buffer (Transform2D + Color, 12 floats an instance) for `capacity`
-	// instances, drops first; x drawn nearest `center_x` (world pixels, the world wraps).
-	PackedFloat32Array drops_buffer(int capacity, double center_x, double world_w, const Color &fresh, const Color &salt);
-	// Puts every drop into the tile it's in (or the open one above): saving, unloading.
-	void drops_flush(Dictionary water, Dictionary tiles);
+	// Phase 112: the pressure a tile of water feels (in tiles of water above it, more or
+	// less), or -1 when the step hasn't worked it out. Tests and the F3 overlay.
+	double pressure_at(const Vector2i &tile) const;
 
 protected:
 	static void _bind_methods();
@@ -87,51 +69,41 @@ private:
 		int open = -1;  // open cell mask, -1 = not worked out yet
 		int64_t orig = 0;  // packed as it was before this step
 		bool dirty = false;
+		float p = 0.0f;
+		bool p_set = false;
+		float p_orig = 0.0f;
 	};
 
 	int width_tiles = 1;
 	int height_tiles = 1;
 	int unit = 16;
+	int full = 256;  // 16 * unit
 	int sleep_steps = 20;
 	bool ocean_endless = true;
-	int salt_sink_units = 16;
+	int salt_sink_units = 16;  // units that swap places a step when the heavier is on top
+	bool salt_heavier = true;  // from the densities: salt water sinks under fresh
 	int sim_radius = 96;
-	double budget_ms = 5.0;
-	int passes = 4;
-	int reach = 3;
-	int64_t pass_count = 0;
-	int settle_max_run = 512;
-	int momentum_tiles = 3;
+	int max_cells = 40000;
 	int fringe_px = 3;
 	int flow_min_units = 8;
 	int max_flow_events = 400;
 	int max_pours = 800;
 	Rect2i view;  // tiles on screen (flow events only there)
-	std::unordered_map<int64_t, int> mom;  // Phase 106 momentum, tile -> dir * tiles left
+	int64_t step_count = 0;
 
-	struct Drop {
-		float x, y, vx, vy;  // world pixels, pixels a step
-		uint16_t f, s;
-	};
-	std::vector<Drop> drops;
-	bool drops_on = true;
-	float drop_gravity = 0.12f;
-	float drop_max_speed = 4.0f;
-	float drop_launch_speed = 1.5f;
-	int max_drops = 20000;
-	int ease_units = 32;
-	struct Ease {
-		int shown;
-		bool salt;
-	};
-	std::unordered_map<int64_t, Ease> easing;  // drawn amount of tiles still easing
-	PackedFloat32Array landed_out;  // x, y, speed of drops that hit water (splashes)
-	bool launch(const Vector2i &from, int f, int s, int dir, float speed);
-	void step_drops();
-	void land(Drop &d, const Vector2i &t);
-	Vector2i tile_at(float x, float y) const;
-	void ease_pass();
-	void encode_shown(const Vector2i &t, const Ease &e);
+	// Phase 112, Starbound's way (see docs/items-and-mining.md, "Water"): each tile has an
+	// amount and a pressure. Fractions are of a full tile.
+	float lateral = 0.5f;  // share of the difference that moves to a lower neighbor a step
+	int lateral_passes = 3;  // leveling passes a step
+	float pressure_spread = 0.3f;  // share of a pressure difference evened out a step
+	float pressure_push = 0.2f;  // water pushed sideways per tile of pressure difference
+	float overfill = 0.25f;  // how much past full a tile can be squeezed
+	float overfill_up = 0.1f;  // share of the squeezed extra that leaks up a step (climbing)
+	float overfill_side = 0.5f;
+	float overfill_down = 0.5f;
+	float pressure_liven = 0.02f;  // a pressure change this big keeps a tile awake
+	std::unordered_map<int64_t, float> pressure;  // remembered between steps (not saved)
+	std::vector<Vector2i> woken;  // tiles to wake after the step (pressure reached them)
 
 	struct Region {
 		std::vector<uint8_t> px;
@@ -148,8 +120,6 @@ private:
 	std::vector<Vector2i> changed_list;
 	std::unordered_set<int64_t> changed_set;
 
-	std::vector<Vector2i> pending;
-	size_t pending_at = 0;
 
 	static inline int64_t key(int x, int y) { return (int64_t(uint32_t(x)) << 32) | uint32_t(y); }
 	static inline int64_t key(const Vector2i &t) { return key(t.x, t.y); }
@@ -164,12 +134,18 @@ private:
 	void add_water(const Vector2i &t, int f, int s);
 	bool falls(const Vector2i &t);
 	bool alone(const Vector2i &t);
-	bool on_water(const Vector2i &t);
-	void build_pass(Dictionary &active, const Vector2i &center, bool rightward);
-	bool flow(const Vector2i &t, bool flip);
-	bool spread(const Vector2i &t, int &f, int &s);
-	bool rests(const Vector2i &t);
-	void settle_runs(const std::vector<Vector2i> &done, std::unordered_set<int64_t> &moving);
+	// Phase 112.
+	float level(const Vector2i &t);  // units / a full tile
+	float &pres(const Vector2i &t);  // the tile's pressure (worked out the first time)
+	void set_pres(const Vector2i &t, float p);
+	// Moves `amount` units, never blending: going down the heavier liquid leaves first, up
+	// or sideways the lighter (the layer on top). Returns what moved.
+	int move(const Vector2i &from, const Vector2i &to, int amount, int dir_y);
+	void sink(const Vector2i &t);  // the heavier liquid swaps under the lighter
+	bool coin(const Vector2i &t) const;  // left first or right first, this step
+	Vector2i side(const Vector2i &t, int dir) const { return Vector2i(wrap_x(t.x + dir), t.y); }
+	void squeeze_out(const Vector2i &t);
+	void fall(const Vector2i &t);
 	static bool in_shape(int s, double x, double y);
 	// The picture (ports of VoxelLayer._encode_water and friends).
 	bool generated(const Vector2i &t);
