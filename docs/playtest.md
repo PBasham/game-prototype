@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 106b: water flow drawn (branch phase-106b-water-drawing)**
+- [ ] Normal water: dig a room under or beside a lake and open it: you see the water pour
+      in as it happens, and the lake's surface drops; no undrawn water, no leftover water.
+
 **Phase 108c: weight (branch phase-108c-water-weight, dev only)**
 - [ ] `cellwater world` in the deep: dig a tunnel sideways off the sea: water pours in as
       a jet and fills it to its ceiling in a few seconds. A shaft dug up stays dry.

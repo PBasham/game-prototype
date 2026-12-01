@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-11-30: Phase 106b, water flow not drawn (tile water)
+
+- **Patrick:** dug rooms stayed looking dry while he swam in them, and water stayed drawn
+  where it had drained; it "randomly filled in" later. Normal tile water, no cellwater.
+- **Cause:** since Phase 106 the C++ water step draws its own changes, but VoxelLayer only
+  uploaded them on frames when something else needed painting (an edit, sand). Fixed:
+  with the native step, the water view uploads its changed regions every frame.
+- **Test:** `test_water_drawn_matches.gd` compares the uploaded picture with the water,
+  tile by tile, after digging under and beside a lake (232 wrong tiles before the fix).
+
 ## 2026-11-30: Phase 108c, weight instead of the sea spawning (pixel water, dev)
 
 - **Patrick:** a real tunnel off the sea still filled slowly; in the Water Test World

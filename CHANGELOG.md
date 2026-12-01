@@ -56,6 +56,8 @@ the version also goes in `project.godot` (`application/config/version`).
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- Water that flowed on its own (into a room you dug, out of a place it drained) wasn't
+  drawn until you mined or placed something: rooms looked dry while you swam in them.
 - Big frame drops while exploring, worst by the ocean: the world map was building the
   land ahead of you all at once to color it. It now fills in a little each frame and
   waits for the land to be ready.

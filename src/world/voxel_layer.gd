@@ -1389,6 +1389,11 @@ func _process(_delta: float) -> void:
 		PerfStats.add("voxel paint", _last_paint_us)
 	else:
 		_last_paint_us = 0
+		# Phase 106b: the C++ water step draws its own changes; upload them every frame,
+		# not only when something else needed painting (water flowing on its own wasn't
+		# drawn until the next edit: undrawn floods, water left drawn where it drained).
+		if native_on() and _water_native:
+			water_view.flush()
 	queue_redraw()
 
 
