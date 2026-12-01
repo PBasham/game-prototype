@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 115, sunlight through open air
+
+- **Patrick:** air under an overhang went black; open air with no back wall should show
+  the sky and let sunlight in, unless you're underground ("if I cave into a mountain and
+  remove the background, sunlight should poke through that hole").
+- **Done:** `LightMap.sky_depth_tiles` 0 → 20 (Claude's default, same depth as surface
+  enemy spawning): wall-less air down to 20 tiles under the natural ground is open sky.
+  Back walls keep rooms and caves shaded; generated ground has back walls from 4 tiles
+  down, so dug tunnels stay dark until you remove their walls. (The 2026-11-20 "dug-out
+  rock lit like daylight" bug was wall-less rock everywhere; rock has walls now.)
+
 ## 2026-12-01: Phase 114, the prologue scene
 
 - **Patrick:** the opening is its own scene, not part of each world: wake in a ravine

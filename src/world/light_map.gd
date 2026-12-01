@@ -53,8 +53,11 @@ var _dyn: ImageTexture
 var _solid_bytes := PackedByteArray()
 ## Open air (no block, no wall) is sky only down to this many tiles below the natural
 ## ground (the generator's surface): a hole dug deeper gets light only as it spreads in
-## from above, instead of every dug-out tile shining like open sky.
-@export var sky_depth_tiles := 0
+## from above, instead of every dug-out tile shining like open sky. Phase 115 (Patrick):
+## 20, so air with its back wall removed near the surface (a hole into a hillside or
+## cliff, under an overhang) shows the sky and lets sunlight in; with a back wall it stays
+## shaded; deeper it's underground. Generated ground has back walls from 4 tiles down.
+@export var sky_depth_tiles := 20
 ## Minimum seconds between recomputes.
 @export var min_interval := 0.12
 ## Each new light map fades in over the last one over this long, so moving lights
