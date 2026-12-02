@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-02: Phase 119b, Timber Frame Wall panels
+
+- **Patrick:** keep just the wooden frame around plaster panels, no board section in the
+  middle. Posts every 4 tiles, rails every 4 tiles: square plaster panels.
+
 ## 2026-12-02: Phase 119, building blocks, log wall ends
 
 - **Patrick's picks from the concepts** (art/concepts/timber), named as regular wood:

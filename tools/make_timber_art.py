@@ -314,7 +314,7 @@ def capped_grain(across: int, along: int, period: int, seed: int) -> tuple:
 
 def wall_texture() -> Image.Image:
     """(Lighter wood, like the capped beams.) 128x128 seamless timber-frame wall: posts every 64 px, a top rail, a middle rail,
-    plain plaster panels above (no braces: Patrick), vertical boards below."""
+    plain plaster panels (no braces, no boards: Patrick)."""
     size = 128
     img = Image.new("RGBA", (size, size), (0, 0, 0, 255))
     px = img.load()
@@ -322,21 +322,9 @@ def wall_texture() -> Image.Image:
     for y in range(size):
         for x in range(size):
             px[x, y] = (PLASTER2 if h(x // 2, y // 2, 3) % 7 == 0 else PLASTER) + (255,)
-    # Lower boards (wainscot): y 82..127, boards 8 px with dark seams.
-    for y in range(82, size):
-        for x in range(size):
-            bx = x % 8
-            if bx == 0:
-                c = C_DARKEST
-            elif bx == 1:
-                c = C_LIGHT
-            elif bx == 7:
-                c = C_DARK
-            else:
-                c = capped_grain(x, y, 46, 21)
-            px[x, y] = c + (255,)
-    # Rails (horizontal timbers): top y 0..7, middle y 74..81.
-    for top in (0, 74):
+    # Rails (horizontal timbers) every 64 rows: square plaster panels (Phase 119b, Patrick:
+    # just the frame, no boards in the middle).
+    for top in (0, 64):
         for y in range(top, top + 8):
             r = y - top
             for x in range(size):
@@ -352,9 +340,8 @@ def wall_texture() -> Image.Image:
                     c = capped_grain(r + top, x, size, 31)
                 px[x, y] = c + (255,)
         # shadow under the rail on plaster
-        if top == 0:
-            for x in range(size):
-                px[x, 8] = PLASTER_SHADE + (255,)
+        for x in range(size):
+            px[x, top + 8] = PLASTER_SHADE + (255,)
     # Posts: x 0..9 and 64..73, full height, drawn last (over rails and braces).
     for post_x in (0, 64):
         for y in range(size):
@@ -378,7 +365,7 @@ def wall_texture() -> Image.Image:
             if px[sx, y][:3] in (PLASTER, PLASTER2):
                 px[sx, y] = PLASTER_SHADE + (255,)
         # pegs where the rails cross the posts
-        for ry in (3, 77):
+        for ry in (3, 67):
             for dy in (0, 1):
                 px[post_x + 4, ry + dy] = C_PEG + (255,)
                 px[post_x + 5, ry + dy] = C_PEG + (255,)

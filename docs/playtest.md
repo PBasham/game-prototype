@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 119b: Timber Frame Wall (branch phase-119b-timber-wall)**
+- [ ] The Timber Frame Wall is square plaster panels framed by wooden posts and rails, no
+      boards in the middle.
+
 **Phase 119: building blocks (branch phase-119-building-blocks)**
 - [ ] Workbench, Building tab: Wood Paneling, Wood Paneling (Horizontal), Wood Shingles
       (1 wood makes 4), Fieldstone (1 stone makes 4), Wattle and Daub (a clay and a wood
