@@ -10,6 +10,7 @@
 		"darkwood_log": 13,
 		"darkwood_planks": 19,
 		"dirt": 21,
+		"fieldstone": 26,
 		"glass": 4,
 		"grass": 18,
 		"hard_sand": 6,
@@ -21,8 +22,11 @@
 		"sand_bricks": 14,
 		"stone": 3,
 		"stone_bricks": 17,
+		"wood_paneling": 24,
+		"wood_paneling_horizontal": 25,
 		"wood_planks": 2,
-		"wood_platform": 22
+		"wood_platform": 22,
+		"wood_shingles": 23
 	},
 	"decor": {
 		"beam": 1,
@@ -57,6 +61,7 @@
 		"darkwood_log_wall": 7,
 		"darkwood_wall": 8,
 		"dirt_wall": 6,
+		"fieldstone_wall": 18,
 		"glass_wall": 10,
 		"hard_sand_wall": 0,
 		"log_wall": 13,
@@ -67,6 +72,9 @@
 		"stone_bricks_wall": 16,
 		"stone_wall": 5,
 		"timber_frame_wall": 17,
+		"wattle_and_daub_wall": 19,
+		"wood_paneling_horizontal_wall": 20,
+		"wood_paneling_wall": 21,
 		"wood_wall": 4
 	},
 	"water": {

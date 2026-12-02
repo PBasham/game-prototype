@@ -473,6 +473,14 @@ func _items() -> Array[ItemData]:
 			beam.places_object = id
 			beam.place_area_max = 1
 			out.append(beam)
+	# Phase 119: building blocks to go with the beams (art/concepts/timber).
+	out.append(_block(&"wood_paneling", "Wood Paneling", "Upright wooden boards: a building block (right click: a back wall).", &"wood_paneling_wall"))
+	out.append(_block(&"wood_paneling_horizontal", "Wood Paneling (Horizontal)", "Wooden boards laid flat: a building block or floor (right click: a back wall).", &"wood_paneling_horizontal_wall"))
+	out.append(_block(&"wood_shingles", "Wood Shingles", "Overlapping wooden shingles for roofs (shape them into slopes)."))
+	out.append(_block(&"fieldstone", "Fieldstone", "Rough rounded stones set in mortar, for foundations (right click: a back wall).", &"fieldstone_wall"))
+	var wattle := _block(&"wattle_and_daub", "Wattle and Daub", "Woven sticks plastered with clay: a back wall to fill a timber frame.", &"wattle_and_daub_wall")
+	wattle.places_block = &""
+	out.append(wattle)
 	# Phase 115e: a timber-frame back wall (wall only: left or right click places it).
 	var timber := _block(&"timber_frame_wall", "Timber Frame Wall", "A back wall of wooden framing and plaster panels.", &"timber_frame_wall")
 	timber.places_block = &""
@@ -1580,6 +1588,12 @@ func _recipes() -> Array[RecipeData]:
 		[&"poison_flask", &"alchemy", {&"clay_flask": 1, &"duskcap": 1, &"slime": 1}, &"poison_flask", 2, []],
 		[&"workbench", &"", {&"wood": 10}, &"workbench", 1, []],
 		# Phase 114: support beams (2 from a wood); added for every set below (_beam_recipes).
+		# Phase 119: building blocks (1 makes 4, Patrick OK'd).
+		[&"wood_paneling", &"workbench", {&"wood": 1}, &"wood_paneling", 4, []],
+		[&"wood_paneling_horizontal", &"workbench", {&"wood": 1}, &"wood_paneling_horizontal", 4, []],
+		[&"wood_shingles", &"workbench", {&"wood": 1}, &"wood_shingles", 4, []],
+		[&"fieldstone", &"workbench", {&"stone": 1}, &"fieldstone", 4, []],
+		[&"wattle_and_daub", &"workbench", {&"clay": 1, &"wood": 1}, &"wattle_and_daub", 4, []],
 		# Phase 115e: timber frame wall (4 from a wood, like Terraria's walls).
 		[&"timber_frame_wall", &"workbench", {&"wood": 1}, &"timber_frame_wall", 4, []],
 		# Workbench.
@@ -1851,6 +1865,11 @@ const RECIPE_TABS := {
 	&"table": "Furniture",
 	&"tall_bookshelf": "Furniture",
 	&"timber_frame_wall": "Building",
+	&"wood_paneling": "Building",
+	&"wood_paneling_horizontal": "Building",
+	&"wood_shingles": "Building",
+	&"fieldstone": "Building",
+	&"wattle_and_daub": "Building",
 	&"torch_from_slime": "Furniture",
 	&"water_clay_bottle": "Items",
 	&"water_clay_flask": "Items",

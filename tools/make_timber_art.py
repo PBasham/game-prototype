@@ -184,7 +184,7 @@ def four(make, plain=None) -> Image.Image:
 
 
 def brace_frame(wt: int, ht: int, first_free: bool, last_free: bool, grain, mirror: bool = False,
-		iron: bool = False) -> Image.Image:
+		iron: bool = False, half: float = 8.0) -> Image.Image:
     """A brace across a wt x ht tile footprint from its lower-left corner to its upper-right
     (mirror: lower-right to upper-left), 16 art px thick, with an M px margin. Free ends are
     cut square a little inside the footprint, with nails; joined ends run on into the margin."""
@@ -195,7 +195,6 @@ def brace_frame(wt: int, ht: int, first_free: bool, last_free: bool, grain, mirr
     L = math.hypot(W, H)
     dx, dy = W / L, -H / L  # along, from the lower-left corner
     nx, ny = H / L, W / L  # across, toward the lower right
-    half = 8.0
     for y in range(size_h):
         for x in range(size_w):
             ax, ay = x + 0.5 - M, y + 0.5 - M - H  # from the lower-left corner
@@ -237,23 +236,43 @@ def brace_frame(wt: int, ht: int, first_free: bool, last_free: bool, grain, mirr
     return img
 
 
-def x_brace(grain, iron: bool = False) -> Image.Image:
-    """Both 45 degree braces crossing in one tile (one frame), with a nail at the middle
-    (Reinforced: an iron plate)."""
-    a = brace_frame(1, 1, False, False, grain)
-    b = brace_frame(1, 1, False, False, grain, True)
-    out = b.copy()
-    out.alpha_composite(a)
+def x_arm_frame(mask: int, grain, iron: bool = False) -> Image.Image:
+    """The X Brace, one frame per `mask` (ObjectLayer x_frame): bit 1 the upper-right arm
+    reaches on past the tile's corner (something continues it there), 2 upper left, 4
+    lower right, 8 lower left. An arm that doesn't stops flush at its tile's edges, so X
+    braces side by side make a clean lattice."""
+    out = Image.new("RGBA", (16 + 2 * M, 16 + 2 * M), (0, 0, 0, 0))
+    for mirror in (True, False):
+        full = brace_frame(1, 1, False, False, grain, mirror, False, 3.5)  # slimmer: the X shows
+        px = full.load()
+        for y in range(full.size[1]):
+            for x in range(full.size[0]):
+                tx, ty = x - M, y - M
+                inside = 0 <= tx < 16 and 0 <= ty < 16
+                if inside:
+                    continue
+                # Which arm this pixel belongs to (by the quadrant around the middle).
+                right = tx >= 8
+                up = ty < 8
+                bit = (1 if up else 4) if right else (2 if up else 8)
+                if not mask & bit:
+                    px[x, y] = (0, 0, 0, 0)
+        out.alpha_composite(full)
     px = out.load()
     if iron:
-        for y in range(5):
-            for x in range(10):
-                px[M + 3 + x, M + 5 + y + (0 if x % 2 else 0)] = iron_row(y, 5) + (255,)
-        px[M + 5, M + 7] = RIVET + (255,)
-        px[M + 10, M + 7] = RIVET + (255,)
+        for y in range(6):
+            for x in range(6):
+                px[M + 5 + x, M + 5 + y] = iron_row(y, 6) + (255,)
+        px[M + 7, M + 7] = RIVET + (255,)
+        px[M + 8, M + 8] = RIVET + (255,)
     else:
         nail(px, M + 7, M + 7)
     return out
+
+
+def x_brace(grain, iron: bool = False) -> Image.Image:
+    """All 16 X Brace frames (mask 0 to 15)."""
+    return strip([x_arm_frame(mask, grain, iron) for mask in range(16)])
 
 
 def icon_from(frame: Image.Image, margin: int) -> Image.Image:
@@ -396,8 +415,10 @@ def main() -> None:
         }
         for name, (art, margin) in pieces.items():
             save(art, "assets/objects/%s%s.png" % (prefix, name))
-            frame_w = art.size[0] // (1 if name == "x_brace" else (5 if iron else 4))
-            save(icon_from(art.crop((0, 0, frame_w, art.size[1])), margin), "assets/items/icons/%s%s.png" % (prefix, name))
+            frame_w = art.size[0] // (16 if name == "x_brace" else (5 if iron else 4))
+            icon_frame = 0 if name != "x_brace" else 0
+            save(icon_from(art.crop((icon_frame * frame_w, 0, icon_frame * frame_w + frame_w, art.size[1])), margin),
+                "assets/items/icons/%s%s.png" % (prefix, name))
     wall = wall_texture()
     save(wall, "assets/terrain/timber_frame_wall.png")
     save(wall.crop((0, 0, 64, 64)).resize((32, 32), Image.Resampling.BOX), "assets/items/icons/timber_frame_wall.png")

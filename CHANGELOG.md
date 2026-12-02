@@ -7,6 +7,8 @@ the version also goes in `project.godot` (`application/config/version`).
 ## Unreleased
 
 ### New
+- **New building blocks:** Wood Paneling (upright or horizontal), Wood Shingles for
+  roofs, Fieldstone for foundations, and Wattle and Daub back walls. Workbench, 1 makes 4.
 - **Depth layers:** the world now has a Sky, Surface, Underground and Caverns, counted from
   sea level. Underground there's a rock backdrop behind open caves (darker and bluer in
   the Caverns) instead of the sky.
@@ -44,6 +46,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Log walls get a neat outlined end where they meet another wall or a block.
 - Sunlight now comes down open ravines and shafts, fading gradually, even past their
   back walls; covered caves still go dark quickly.
 - You learn the **Command** spell with your first summon spell instead of starting with it.
