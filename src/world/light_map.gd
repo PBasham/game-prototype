@@ -36,8 +36,10 @@ extends Sprite2D
 ## (Terraria's torch: about 42 tiles of air vs 7 of blocks).
 @export var source_solid_factor := 6.0
 ## Share of the sky's light a background wall above the natural ground gets on its own
-## (a built room, a wall with no roof), so walls aren't dark in daylight. 0 = Terraria.
-@export_range(0.0, 1.0) var walled_sky := 0.4
+## (a built room, a wall with no roof). 0 = Terraria. Phase 115d (Patrick): 0, light only
+## comes from the sun through open air, light sources and glowing things (was 0.4 since
+## Phase 36).
+@export_range(0.0, 1.0) var walled_sky := 0.0
 ## Torches and other lights: their brightness is raised to this power, so they stay
 ## bright further out before fading (1 = plain falloff, lower = brighter rooms).
 @export_range(0.2, 1.0) var source_curve := 0.6

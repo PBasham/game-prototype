@@ -36,6 +36,8 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Back walls no longer glow with daylight: a closed room is dark inside until light gets
+  in through an opening or you light a torch.
 - Sunlight reaches open air near the surface: a hole dug into a hillside with its back
   wall removed, or the space under an overhang, now shows the sky and is lit. Back walls
   still keep rooms and caves shaded.

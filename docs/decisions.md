@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 115d, no light from back walls
+
+- **Patrick:** nothing gives light unless it's sunlight reaching it (open air, a back wall
+  broken above ground), a light source, or something meant to glow. `walled_sky` 0.4 → 0
+  (it was his Phase 36 ask "background too dark"; torches keep their brighter curve,
+  `source_curve` 0.6, and walls their `wall_shade`).
+
 ## 2026-12-01: Phase 115c, walled caves stay dark
 
 - **Patrick:** after 115, walled tunnels and caves near the surface glowed with no light

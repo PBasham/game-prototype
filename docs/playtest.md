@@ -358,6 +358,10 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 115d: no light from back walls (branch phase-115d-no-wall-glow)**
+- [ ] A sealed room with back walls above ground is dark by day without torches; light
+      comes in through a door, a gap or a broken back wall; torches light it as before.
+
 **Phase 115c: walled caves dark again (branch phase-115c-walled-light)**
 - [ ] Prologue and real worlds: tunnels and caves with back walls near the surface are
       dark without torches (no glow); a house with back walls above ground is still dimly
