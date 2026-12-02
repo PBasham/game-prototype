@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/reinforced_beam.png" id="1_a3yja"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_dwpkg"]
+
+[resource]
+script = ExtResource("2_dwpkg")
+frames = ExtResource("1_a3yja")
+style = 2
+detail = 2
+joins = 1
+band_every = 3
+flips = false
+health = 1.0
+drop_item = &"reinforced_beam"
+id = &"reinforced_beam"
+display_name = "Reinforced Beam"

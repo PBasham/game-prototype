@@ -24,4 +24,4 @@ places_object = &"shallow_beam"
 place_area_max = 1
 id = &"shallow_beam"
 display_name = "Shallow Beam"
-description = "A low brace rising to the right (2 across, 1 up). Decoration: you walk past it."
+description = "A low brace (2 across, 1 up), rising the way you face. Decoration: you walk past it."

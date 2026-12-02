@@ -24,4 +24,4 @@ places_object = &"steep_beam"
 place_area_max = 1
 id = &"steep_beam"
 display_name = "Steep Beam"
-description = "A steep brace rising to the right (1 across, 2 up). Decoration: you walk past it."
+description = "A steep brace (1 across, 2 up), rising the way you face. Decoration: you walk past it."

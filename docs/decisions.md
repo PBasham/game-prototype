@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-02: Phase 118, reinforced beams, one brace for both directions
+
+- **Patrick:** the two sets looked alike; instead, Beams and **Reinforced** Beams (iron
+  bands every third tile, iron plates on free ends, rivets; new icons). Recipe like
+  Reinforced Wood: 4 wood and an iron bar make 4 (Darkwood Workbench). The Rough set is
+  retired.
+- **Patrick:** braces face the way you face when you place them (furniture flipping), so
+  there are no Left items. Placed Left and Rough pieces stay (legacy objects, kept in the
+  prologue palette because the scene uses them) and break into the plain piece.
+
 ## 2026-12-01: Phase 117c, beam sets and angles
 
 - **Patrick's two picks** (not the first look): the clean thick dark set stays as Beam,

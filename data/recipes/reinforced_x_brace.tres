@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_af0tv"]
+
+[resource]
+script = ExtResource("1_af0tv")
+station = &"workbench"
+station_tier = 2
+inputs = Dictionary[StringName, int]({
+&"iron_bar": 1,
+&"wood": 4
+})
+unlock_items = Array[StringName]([&"iron_bar"])
+output = &"reinforced_x_brace"
+output_count = 4
+id = &"reinforced_x_brace"
+display_name = "Reinforced X Brace"

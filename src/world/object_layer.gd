@@ -624,6 +624,14 @@ const JOIN_STEPS := {
 }
 
 
+## Phase 118: a brace placed facing left is drawn mirrored and joins the other way.
+const MIRRORED_JOINS := {
+	ObjectDef.Joins.RISING_RIGHT: ObjectDef.Joins.RISING_LEFT, ObjectDef.Joins.RISING_LEFT: ObjectDef.Joins.RISING_RIGHT,
+	ObjectDef.Joins.SHALLOW_RIGHT: ObjectDef.Joins.SHALLOW_LEFT, ObjectDef.Joins.SHALLOW_LEFT: ObjectDef.Joins.SHALLOW_RIGHT,
+	ObjectDef.Joins.STEEP_RIGHT: ObjectDef.Joins.STEEP_LEFT, ObjectDef.Joins.STEEP_LEFT: ObjectDef.Joins.STEEP_RIGHT,
+}
+
+
 func join_frame(joins: ObjectDef.Joins, tile: Vector2i, id: int) -> int:
 	if joins == ObjectDef.Joins.CROSSING or not JOIN_STEPS.has(joins):
 		return 0
@@ -633,6 +641,11 @@ func join_frame(joins: ObjectDef.Joins, tile: Vector2i, id: int) -> int:
 	var prev := _joins_end(tile, size, step, false, id)
 	var next := _joins_end(tile, size, step, true, id)
 	if prev and next:
+		if def and def.band_every > 0:
+			# The coordinate that steps by one along the line.
+			var along := tile.x if absi(step.x) == 1 else tile.y
+			if posmod(along, def.band_every) != 0:
+				return 4  # the plain middle
 		return 2
 	if next:
 		return 1
@@ -692,7 +705,10 @@ func frame_for(def: ObjectDef, tile: Vector2i, id: int) -> int:
 			return 3
 		ObjectDef.Style.FURNITURE:
 			if def.joins != ObjectDef.Joins.NONE:
-				return join_frame(def.joins, tile, id)
+				var joins := def.joins
+				if world.is_flipped(tile):
+					joins = MIRRORED_JOINS.get(joins, joins)  # placed facing left
+				return join_frame(joins, tile, id)
 			if def.fill_look == ObjectDef.FillLook.FRAMES:
 				var inv := world.container_at(tile)
 				return roundi((inv.fill() if inv else 0.0) * 10.0)  # 0% to 100% in 10% steps

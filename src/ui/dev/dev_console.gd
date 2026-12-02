@@ -551,7 +551,7 @@ func _register() -> void:
 			return
 		doll.leg_mode = modes[a[0]]
 		_print("Legs: %s" % a[0]))
-	_add("place", "place <object>", "Place a tile object (torch, rope, workbench, chest...) at the cursor, no item needed.", _place)
+	_add("place", "place <object> [left]", "Place a tile object (torch, rope, workbench, chest...) at the cursor, no item needed; left: facing left (braces rise to the left).", _place)
 	_add("forage", "forage <type>", "Put a forageable (stick, rock, field_mushroom, red_cap, duskcap, glowcap) on the ground under the cursor.", func(a: PackedStringArray) -> void:
 		var def := Registry.get_def(&"forage", StringName(" ".join(a))) as ForageData
 		if def == null:
@@ -955,6 +955,9 @@ func _dig(a: PackedStringArray) -> void:
 
 
 func _place(a: PackedStringArray) -> void:
+	var left := a.size() > 1 and a[a.size() - 1] == "left"  # facing left (Phase 118)
+	if left:
+		a = a.slice(0, a.size() - 1)
 	var id := world.objects.index_of(StringName(_norm(" ".join(a))))
 	if id <= 0:
 		_print("No object called '%s'. Objects: %s" % [" ".join(a), ", ".join(_object_ids())])
@@ -963,7 +966,7 @@ func _place(a: PackedStringArray) -> void:
 	var def := world.objects.def(id) as ObjectDef
 	if def.style == ObjectDef.Style.FURNITURE:
 		t.x -= (def.width_tiles - 1) / 2  # the cursor is its bottom middle
-	if not world.request_place_object(t, id):
+	if not world.request_place_object(t, id, left):
 		_print("Can't place %s there (needs room%s)." % [def.display_name, " and a floor" if def.needs_floor else ""])
 		return
 	_print("Placed %s at %d, %d." % [world.objects.id_of(id), t.x, t.y])
