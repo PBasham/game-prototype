@@ -254,6 +254,12 @@ extends GameData
 @export var beach_width := 60
 ## Sea level: this many tiles below the baseline surface (surface_level).
 @export var sea_level_below := 3
+## Phase 117: depth layers (Terraria), from sea level (the level surface): the Sky starts
+## this many tiles above it, the Underground this many below it (above that line, open
+## air with no back wall is sunlit sky), the Caverns this many below it.
+@export var sky_above_sea := 150
+@export var underground_below_sea := 5
+@export var caverns_below_sea := 60
 ## Sand on top, then Hard Sand, then stone (depth in tiles from the beach or sea floor).
 @export var ocean_sand_depth := 6
 @export var ocean_hard_sand_depth := 14

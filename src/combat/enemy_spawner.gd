@@ -92,6 +92,10 @@ func in_layer(t: SpawnTable, tile: Vector2i) -> bool:
 		SpawnTable.Layer.SURFACE:
 			var surface := world.generator.surface_at(world.wrap_tile(tile).x)
 			return tile.y - surface <= t.max_depth_tiles
+		SpawnTable.Layer.UNDERGROUND:
+			return world.generator.depth_layer(tile.y) == WorldGenerator.LAYER_UNDERGROUND
+		SpawnTable.Layer.CAVERNS:
+			return world.generator.depth_layer(tile.y) == WorldGenerator.LAYER_CAVERNS
 	return false
 
 

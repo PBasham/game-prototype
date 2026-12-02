@@ -542,6 +542,12 @@ func _process(delta: float) -> void:
 		backdrop.ocean_target = clampf(ocean * 1.6, 0.0, 1.0)
 		backdrop.underwater_target = backdrop.ocean_target
 		backdrop.sea_y = float(generator.sea_row() * TILE) if generator.has_method("sea_row") and generator.sea_row() >= 0 else INF
+		# Phase 117: the depth layers' backdrops start at their rows.
+		var rows := generator.layer_rows()
+		backdrop.underground_y = float(rows[1] * TILE) if rows.size() > 2 else INF
+		backdrop.caverns_y = float(rows[2] * TILE) if rows.size() > 2 else INF
+	if generator and player:
+		DebugOverlay.watch("depth", generator.depth_text(world_to_tile(player.global_position).y))
 	_heal_blocks(delta)
 	DebugOverlay.watch("chunks", "%d loaded, %d generated, %d queued" % [renderer.loaded_count(),
 		data.generated_chunk_count(), renderer.pending_count() + data.pending_generation_count()])

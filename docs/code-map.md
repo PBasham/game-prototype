@@ -1186,6 +1186,7 @@ compiles godot-cpp (several minutes); after that only our files.
 | Change | Where |
 | --- | --- |
 | Daylight fades fast in caves | `LightMap.cave_air_decay`, `cave_air_below_tiles`; `LightJob` (sky pass `mult`: only under cover, Phase 115e; C++ the same in `light_step.cpp`) |
+| Depth layers (Phase 117) | `WorldGenerator.layer_rows`, `level_row`, `depth_layer`, `depth_text`; `ForestGenerator` (from `_sea`, ForestGenSettings `sky_above_sea`, `underground_below_sea`, `caverns_below_sea`); `LightMap._sky_line`; `Backdrop.DEPTH_LAYERS`, `_place_depth`, `underground_y`, `caverns_y` (set in `World._process`); F3 `depth`; `SpawnTable.Layer`; art `tools/make_depth_backdrops.py`; tests `test_depth_layers.gd` |
 | Sunlight from above the lit area | `LightMap.light_from_above_tiles`, `_make_job` (pads the rect up, `_fake_chunk` for chunks not in memory); `LightJob.pad_top`, `_crop` |
 
 ## Phase 59: turn log walls

@@ -620,3 +620,27 @@ Rigs are rectangles with an op (`shapes`: air, plug, stone, sand, hard sand, fre
 endless sea water); later ones win. The rigs have no back walls, so daylight reaches
 them (`light_floor_at` is the first solid tile).
 
+## Depth layers (Phase 117)
+
+Like Terraria's, measured from the "level surface", sea level (`ForestGenerator._sea`,
+`level_row()`), with the rows in `data/worldgen/forest.tres` (ForestGenSettings):
+
+| Layer | From | Setting |
+| --- | --- | --- |
+| Sky | everything above sea level minus `sky_above_sea` | 150 |
+| Surface | from there down to sea level plus `underground_below_sea` | 5 |
+| Underground | from there down to sea level plus `caverns_below_sea` | 60 |
+| Caverns | everything below that | |
+
+`WorldGenerator.layer_rows()`, `depth_layer(y)`, `depth_text(y)` ("Caverns, 74 below").
+Other generators (prologue, test worlds) have no layers: everything is Surface.
+What uses them:
+- **Sunlight:** open air with no back wall is sky down to the Underground's top row,
+  wherever the ground is (a tunnel through a mountain with its wall gone lets the sun in;
+  `LightMap._sky_line`), or 20 tiles below the column's ground if that's deeper.
+- **Backdrops:** below the Underground's top row the backdrop is a rock wall
+  (`assets/backdrop/underground.png`), below the Caverns' a darker, bluer one
+  (`caverns.png`): `Backdrop.DEPTH_LAYERS`, `depth_parallax` 0.5. Placeholders from
+  `python3 tools/make_depth_backdrops.py` until Patrick draws them.
+- **F3 overlay:** a "depth" line. (A Depth Meter item is planned: docs/backlog.md.)
+- **Spawn tables:** `SpawnTable.Layer` UNDERGROUND and CAVERNS (no tables use them yet).

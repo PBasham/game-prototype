@@ -32,6 +32,16 @@ const OCEAN_HORIZON := 112.0
 ## surface, px below it UW_DEEP deep]).
 const UNDERWATER_LAYERS := [["uw_rays.png", 0.04, 0.0, 0.0], ["uw_far.png", 0.12, 110.0, 10.0], ["uw_near.png", 0.26, 150.0, 20.0]]
 const UW_DEEP := 500.0
+## Phase 117: the depth layers' backdrops (Terraria): below the Underground's top row a
+## rock wall, below the Caverns' a darker, bluer one, both tiled and scrolling at this
+## parallax. Placeholders (tools/make_depth_backdrops.py) until Patrick draws them.
+const DEPTH_LAYERS := [["underground.png"], ["caverns.png"]]
+@export var depth_parallax := 0.5
+## Where those layers start (world pixels; INF: none). Set by the world.
+var underground_y := INF
+var caverns_y := INF
+var _depth_clips: Array[Control] = []
+var _depth_rects: Array[TextureRect] = []
 ## Underwater colors: top of the screen and bottom.
 @export var underwater_top := Color("26739a")
 @export var underwater_low := Color("081a2a")
@@ -179,6 +189,21 @@ void fragment() {
 	for r in _dark_rects:
 		_root.move_child(r, -1)
 	_root.move_child(_dark_ground, -1)
+	# Phase 117: the Underground and Caverns walls, over the sky and hills (not darkened
+	# with them), under the underwater view.
+	for spec: Array in DEPTH_LAYERS:
+		var clip := Control.new()
+		clip.clip_contents = true
+		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.visible = false
+		var rect := TextureRect.new()
+		rect.texture = load(DIR.path_join(spec[0])) as Texture2D
+		rect.stretch_mode = TextureRect.STRETCH_TILE
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.add_child(rect)
+		add_child(clip)
+		_depth_clips.append(clip)
+		_depth_rects.append(rect)
 	add_child(_uw_root)
 	for spec: Array in UNDERWATER_LAYERS:
 		var rect := _layer_rect(spec[0])
@@ -258,6 +283,7 @@ func _follow(cam: Vector2) -> void:
 	# Darken as the camera goes underground.
 	var under := clampf((dy - 120.0) / 360.0, 0.0, 1.0)
 	_root.modulate = Color.WHITE.lerp(Color(0.08, 0.07, 0.07), under)
+	_place_depth(cam, view, zoom)
 	# Under the sea: fades in, darker deeper down.
 	var top := clampf(line, 0.0, view.y) if line != INF else view.y
 	_uw_root.visible = _under > 0.0 and top < view.y
@@ -276,6 +302,35 @@ func _follow(cam: Vector2) -> void:
 			rect.modulate.a = 1.0 - k
 		else:
 			rect.position.y = _uw_root.size.y - rect.size.y + lerpf(float(spec[2]), float(spec[3]), k)
+
+
+## Phase 117: the Underground wall from its row down to the Caverns' row, the Caverns'
+## wall from there down, each clipped to its band on screen and scrolling with parallax.
+func _place_depth(cam: Vector2, view: Vector2, zoom: float) -> void:
+	var tops := [underground_y, caverns_y]
+	for i in _depth_clips.size():
+		var clip := _depth_clips[i]
+		var top_w: float = tops[i]
+		if top_w == INF:
+			clip.visible = false
+			continue
+		var top := view.y * 0.5 + (top_w - cam.y) * zoom
+		var bottom := view.y
+		if i + 1 < tops.size() and tops[i + 1] != INF:
+			bottom = minf(bottom, view.y * 0.5 + (float(tops[i + 1]) - cam.y) * zoom)
+		top = maxf(top, 0.0)
+		clip.visible = bottom > top
+		if not clip.visible:
+			continue
+		clip.position = Vector2(0, top)
+		clip.size = Vector2(view.x, bottom - top)
+		var rect := _depth_rects[i]
+		var tex := rect.texture.get_size()
+		rect.size = Vector2(view.x + tex.x, clip.size.y + tex.y)
+		# Scrolls slower than the world, anchored to the layer's top row.
+		var line := view.y * 0.5 + (top_w - cam.y) * zoom
+		rect.position = Vector2(-fposmod(cam.x * zoom * depth_parallax, tex.x),
+			fposmod((line - top) * depth_parallax, tex.y) - tex.y)
 
 
 func _place_set(rects: Array[TextureRect], specs: Array, ground: ColorRect, cam: Vector2, dy: float, weight: float) -> void:

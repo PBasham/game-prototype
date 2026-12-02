@@ -7,6 +7,9 @@ the version also goes in `project.godot` (`application/config/version`).
 ## Unreleased
 
 ### New
+- **Depth layers:** the world now has a Sky, Surface, Underground and Caverns, counted from
+  sea level. Underground there's a rock backdrop behind open caves (darker and bluer in
+  the Caverns) instead of the sky.
 - **The journal:** your character writes down their thoughts as you play: waking up
   lost, finding water, getting hungry, night coming. They pop up as a note at the top of
   the screen; press **O** to read them all (Catalog, Journal tab). Notes can be turned off

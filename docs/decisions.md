@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 117, depth layers
+
+- **Patrick:** the world divided into depths like Terraria, from sea level. Lines (Claude's
+  defaults, Patrick "we'll see how it looks"): Sky 150 above sea level, Underground from 5
+  below, Caverns from 60 below. No Underworld.
+- **Backdrops:** a real backdrop underground, not black (Patrick). Placeholders: dark
+  earthy rock for the Underground, darker and bluer for the Caverns (Patrick OK'd).
+- **Depth readout:** F3 for dev, and a Depth Meter item later (Patrick).
+- Sunlight's line is now the Underground's top row (or 20 under the column's ground,
+  whichever is deeper), so mountains above sea level count as surface (Terraria).
+
 ## 2026-12-01: Phase 116, editing the prologue in game
 
 - **Patrick:** edit the prologue while playing it. Dev commands, not keys: `prologueedit`

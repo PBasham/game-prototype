@@ -648,6 +648,17 @@ func ponds() -> Array[Vector4]:
 	return _ponds.duplicate()
 
 
+## Phase 117: the depth layers from sea level (ForestGenSettings sky_above_sea,
+## underground_below_sea, caverns_below_sea).
+func layer_rows() -> PackedInt32Array:
+	var s := settings
+	return PackedInt32Array([_sea - s.sky_above_sea, _sea + s.underground_below_sea, _sea + s.caverns_below_sea])
+
+
+func level_row() -> int:
+	return _sea
+
+
 ## The sea's surface row (sea level), or -1 with no ocean (Phase 90: the backdrop).
 func sea_row() -> int:
 	return _sea if _ocean_c >= 0 else -1

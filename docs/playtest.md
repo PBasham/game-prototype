@@ -358,6 +358,16 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 117: depth layers (branch phase-117-depth-layers)**
+- [ ] F3: the "depth" line reads Surface near spawn, then Underground a few tiles below
+      sea level, Caverns about 60 below (and "N above / below").
+- [ ] Dig a room underground and take out its back walls (or open a natural cave without
+      walls), with a torch: behind it, a brown rock backdrop; deeper, in the Caverns, a
+      darker blue-grey one. No sky or hills showing underground.
+- [ ] In a hill or mountain above sea level, tunnel in and remove the back walls: sunlight
+      and sky come in (it's still the Surface layer).
+- [ ] The surface, the ocean and the Dark Forest look as before.
+
 **Phase 116: editing the prologue in game (branch phase-116-prologue-editor)**
 - [ ] Commit or stash your own prologue changes first (in case you want to undo a save).
 - [ ] Dev, Prologue, then console `prologueedit`: orange EDITING line, flying, dev kit;

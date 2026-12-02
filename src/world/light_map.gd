@@ -221,6 +221,16 @@ func _sky_scale(x: int) -> float:
 	return 1.0 - dark_forest_shade * world.generator.dark_forest_at(world.data.wrap_x(x))
 
 
+## Phase 117: open air above the Underground layer's top row (Terraria) is sky wherever it
+## is, so a tunnel through a mountain with its back wall gone lets the sun in. -1 without
+## layers.
+func _sky_line() -> int:
+	if world == null or world.generator == null:
+		return -1
+	var rows := world.generator.layer_rows()
+	return rows[1] if rows.size() > 1 else -1
+
+
 func _surface(x: int) -> int:
 	var wx := posmod(x, world.data.width)
 	if not _surfaces.has(wx):
@@ -258,7 +268,7 @@ func _make_job() -> LightJob:
 	job.sky_floor.resize(rect.size.x)
 	job.sky_scale.resize(rect.size.x)
 	for x in rect.size.x:
-		job.sky_floor[x] = _surface(rect.position.x + x) + sky_depth_tiles - rect.position.y
+		job.sky_floor[x] = maxi(_surface(rect.position.x + x) + sky_depth_tiles, _sky_line()) - rect.position.y
 		job.sky_scale[x] = _sky_scale(rect.position.x + x)
 	_last_sky = _sky()
 	job.air_decay = air_decay

@@ -5,7 +5,9 @@ extends GameData
 ## On average one enemy every `day_seconds` (or `night_seconds`), while fewer than the
 ## cap are around the player. See docs/combat.md.
 
-enum Layer { SURFACE }
+## Phase 117: UNDERGROUND and CAVERNS are the world's depth layers (WorldGenerator
+## depth_layer); no tables use them yet.
+enum Layer { SURFACE, UNDERGROUND, CAVERNS }
 
 ## Biome id this table is for (only &"forest" exists so far).
 @export var biome: StringName = &"forest"

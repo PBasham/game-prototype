@@ -87,6 +87,51 @@ func water_at(_x: int, _y: int) -> bool:
 	return false
 
 
+## Phase 117: depth layers, like Terraria's, measured from the "level surface" (sea
+## level): Sky, Surface, Underground, Caverns.
+const LAYER_SKY := &"sky"
+const LAYER_SURFACE := &"surface"
+const LAYER_UNDERGROUND := &"underground"
+const LAYER_CAVERNS := &"caverns"
+const LAYER_NAMES := {LAYER_SKY: "Sky", LAYER_SURFACE: "Surface", LAYER_UNDERGROUND: "Underground", LAYER_CAVERNS: "Caverns"}
+
+
+## The row each layer starts at: [Surface, Underground, Caverns] (Sky is everything above
+## the first). Empty: this world has no layers (all Surface).
+func layer_rows() -> PackedInt32Array:
+	return PackedInt32Array()
+
+
+## The level surface (sea level) row, or -1 without layers.
+func level_row() -> int:
+	return -1
+
+
+## The depth layer at row y.
+func depth_layer(y: int) -> StringName:
+	var rows := layer_rows()
+	if rows.is_empty():
+		return LAYER_SURFACE
+	if y < rows[0]:
+		return LAYER_SKY
+	if y < rows[1]:
+		return LAYER_SURFACE
+	if y < rows[2]:
+		return LAYER_UNDERGROUND
+	return LAYER_CAVERNS
+
+
+## "Caverns, 74 below" (tiles from the level surface), for the F3 overlay and the Depth
+## Meter later.
+func depth_text(y: int) -> String:
+	var name: String = LAYER_NAMES[depth_layer(y)]
+	var lv := level_row()
+	if lv < 0:
+		return name
+	var d := y - lv
+	return "%s, %s" % [name, "sea level" if d == 0 else ("%d below" % d if d > 0 else "%d above" % -d)]
+
+
 ## Where sunlight stops in column x (the light map's sky floor). The surface by default.
 func light_floor_at(x: int) -> int:
 	return surface_at(x)
