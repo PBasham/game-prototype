@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 116, editing the prologue in game
+
+- **Patrick:** edit the prologue while playing it. Dev commands, not keys: `prologueedit`
+  toggles edit mode (no protection, dev kit, fly), `prologuesave` writes back into
+  `scenes/prologue/prologue.tscn` (blocks, walls, decor, water, furniture). Areas stay
+  editor-only. Trees placed in game aren't saved for now (Patrick: leave as is).
+
 ## 2026-12-01: Phase 115e, playtest fixes
 
 - **Lighting (Patrick: "walls shouldn't absorb the light"):** like Terraria, walls never

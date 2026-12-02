@@ -52,6 +52,7 @@
 		"sand_wall": 1,
 		"stone_bricks_wall": 16,
 		"stone_wall": 5,
+		"timber_frame_wall": 17,
 		"wood_wall": 4
 	},
 	"water": {

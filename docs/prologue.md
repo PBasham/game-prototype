@@ -45,6 +45,22 @@ characters (skip option) and adds the ruined portal at every world's spawn.
    Prologue, and keep the game running there. Save the
    scene in the editor, switch to the game and press **F6**: the prologue rebuilds from
    the saved scene in a second or two, and you're back where you stood (with your items).
+8. **Editing in the game (Phase 116):** in the running prologue, open the console (~)
+   and type `prologueedit`. Nothing is protected any more, you get the dev kit (once) and
+   fly, and an orange "EDITING THE PROLOGUE" line shows. Build, dig, place blocks, walls,
+   beams, rope, torches, furniture and water as in any world (F7: every item). Then type
+   `prologuesave`: it writes the map back into `scenes/prologue/prologue.tscn` and prints
+   what it wrote. `prologueedit` again turns edit mode off (protection back); F6 rebuilds
+   from the saved scene (unsaved edits are thrown away; edit mode stays on).
+   - **Save or close the scene in the Godot editor first.** The game and the editor write
+     the same file: whichever saves last wins. After `prologuesave`, Godot asks to reload
+     the scene: say yes.
+   - Saved: Blocks, Walls, Decor and Water (a tile at least half full) for the map plus 32
+     tiles around it, and furniture (unchanged pieces keep their node names; moved or
+     broken ones are replaced or removed). Not touched: trees, Areas, Spawn, GroundLine.
+   - Not saved: block and wall shapes (slopes, halves: the palette has whole tiles only),
+     digging into the rock beside or below the map (that's rock by definition), anything
+     not in the palette (it says which; rerun `tools/make_prologue_palette.gd`).
 
 Above the painted area is sky; beside and below it, solid stone (protected).
 

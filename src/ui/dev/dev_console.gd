@@ -647,6 +647,17 @@ func _register() -> void:
 		Game.start_world(WorldInfo.water_test(s), DevCli.character()))
 	_add("prologue", "prologue", "Phase 114: start the prologue (scenes/prologue/prologue.tscn) with a new character's kit (not the dev kit).", func(_a: PackedStringArray) -> void:
 		Game.start_world(WorldInfo.prologue(), Prologue.test_character()))
+	_add("prologueedit", "prologueedit", "Phase 116: in the prologue, toggle edit mode: nothing protected, the dev kit, flying. Save with prologuesave; F6 throws unsaved edits away.", func(_a: PackedStringArray) -> void:
+		if world.prologue == null:
+			_print("Only in the prologue (Dev, Prologue, or the prologue command).")
+			return
+		world.prologue.set_editing(not Prologue.editing)
+		_print("Editing the prologue: everything can be broken and placed. prologuesave writes it to the scene." if Prologue.editing else "Prologue edit mode off."))
+	_add("prologuesave", "prologuesave", "Phase 116: write the prologue as it is now (blocks, walls, decor, water, furniture) into scenes/prologue/prologue.tscn. Close or save the scene in the Godot editor first.", func(_a: PackedStringArray) -> void:
+		if world.prologue == null:
+			_print("Only in the prologue.")
+			return
+		_print(PrologueSaver.save(world)))
 	_add("journal", "journal [trigger|reset]", "Phase 113: writes a journal trigger's lines (woke, found_water, hungry, thirsty, dusk, night, morning); reset forgets which were written.", _journal)
 	_add("watertune", "watertune [name value]", "Phase 112 water tunables (Starbound's rules): without arguments lists them; e.g. watertune climb 0.2.", _watertune)
 	_add("rigfilm", "rigfilm [rig] [folder] [quit]", "Water Test World: filmstrips of the rigs (the tile water), rig_N.png in the folder (/tmp/rigs); rig 0 = all. quit: close the game when done.", func(a: PackedStringArray) -> void:

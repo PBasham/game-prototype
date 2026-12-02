@@ -88,3 +88,39 @@ func test_sunlight_uses_one_ground_line() -> void:
 	var line := g.light_floor_at(0)
 	for x in [10, 150, 300]:
 		assert_eq(g.light_floor_at(x), line, "the same row in every column")
+
+
+## Phase 116: edit mode lifts the protection; prologuesave writes the world back into the
+## scene (a copy here, never the real one), keeping areas, trees and unchanged furniture.
+func test_edit_mode_and_saving_back_to_the_scene() -> void:
+	var p := w.prologue
+	var outside := (w.generator as PrologueGenerator).spawn_tile()
+	assert_true(w.locked(outside))
+	p.set_editing(true)
+	assert_false(w.locked(outside), "edit mode: nothing protected")
+	var copy := "user://test_prologue_copy.tscn"
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(PrologueMap.SCENE), ProjectSettings.globalize_path(copy))
+	var before := PrologueMap.load_scene(copy)
+	# Build: a stone brick on the spawn ground, a timber wall beside it, a crate removed or added.
+	var t := outside + Vector2i(0, -1)
+	w.request_place_block(t, w.blocks.index_of(&"stone_bricks"))
+	w.request_set_wall(t + Vector2i(1, 0), w.walls.index_of(&"timber_frame_wall"))
+	var report := PrologueSaver.save(w, copy)
+	assert_false(report.begins_with("Error"), report)
+	var after := PrologueMap.load_scene(copy)
+	var st := t - PrologueGenerator.ORIGIN
+	assert_eq(after.blocks.get(st, &""), &"stone_bricks", "the new block is in the scene")
+	assert_eq(after.walls.get(st + Vector2i(1, 0), &""), &"timber_frame_wall", "and the wall")
+	assert_eq(after.areas.size(), before.areas.size(), "areas untouched")
+	assert_eq(after.spawn, before.spawn, "spawn untouched")
+	var trees := func(m: PrologueMap) -> int: return m.objects.filter(func(o: Array) -> bool: return o[0] == &"tree").size()
+	assert_eq(trees.call(after), trees.call(before), "trees untouched")
+	assert_eq(after.objects.size(), before.objects.size(), "the same furniture (nothing moved)")
+	var same := 0
+	for k: Vector2i in before.blocks:
+		if k != st and after.blocks.get(k, &"") == before.blocks[k]:
+			same += 1
+	assert_gt(same, before.blocks.size() * 0.98, "the rest of the blocks are as they were")
+	p.set_editing(false)
+	assert_true(w.locked(outside), "protected again")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(copy))

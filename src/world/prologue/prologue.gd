@@ -23,6 +23,10 @@ var checkpoint := Vector2.INF
 ## Phase 114b, F6: where the player stood when the prologue was rebuilt (they come back
 ## there), or Vector2.INF.
 static var reload_at := Vector2.INF
+## Phase 116, dev: edit mode (console `prologueedit`): nothing is protected, and
+## `prologuesave` writes the map back into the scene. Kept across F6.
+static var editing := false
+var _edit_label: CanvasLayer
 
 
 ## A character to try the prologue with (main menu Dev button, console): a new
@@ -72,11 +76,51 @@ func start() -> void:
 		world.teleport_player(reload_at)
 		reload_at = Vector2.INF
 		EventBus.debug_message.emit("Prologue rebuilt from the saved scene")
+	if editing:
+		set_editing(true)
+
+
+## Phase 116, dev: turns edit mode on or off. On: no protection, the dev kit (once),
+## flying, and an EDITING label. Off: the prologue's normal rules again.
+func set_editing(on: bool) -> void:
+	editing = on
+	var p := world.player if world else null
+	if on and p:
+		if p.character and not p.character.has_meta(&"prologue_edit_kit"):
+			p.character.set_meta(&"prologue_edit_kit", true)
+			p.character.give_dev_kit()
+		var fly := ItemData.find(&"spell:fly") as SpellData
+		if fly and not p.is_flying():
+			p.toggle_concentration(fly)
+	elif p and p.is_flying():
+		var fly := ItemData.find(&"spell:fly") as SpellData
+		if fly:
+			p.toggle_concentration(fly)
+	_show_label(on)
+
+
+func _show_label(on: bool) -> void:
+	if _edit_label == null and on:
+		_edit_label = CanvasLayer.new()
+		_edit_label.layer = 50
+		var l := Label.new()
+		l.text = "EDITING THE PROLOGUE  (prologuesave to save, prologueedit to stop)"
+		l.add_theme_color_override(&"font_color", Color("ffb347"))
+		l.add_theme_color_override(&"font_outline_color", Color.BLACK)
+		l.add_theme_constant_override(&"outline_size", 2)
+		l.add_theme_font_size_override(&"font_size", 7)
+		l.position = Vector2(6, 64)  # under the held item's name (UI units)
+		_edit_label.add_child(l)
+		add_child(_edit_label)
+	if _edit_label:
+		_edit_label.visible = on
 
 
 ## True where the player may not break, place or reshape anything (outside every
 ## BREAKABLE area).
 func locked(tile: Vector2i) -> bool:
+	if editing:
+		return false
 	tile = world.wrap_tile(tile)
 	for r in breakable:
 		if r.has_point(tile):

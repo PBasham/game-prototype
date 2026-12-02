@@ -358,6 +358,18 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 116: editing the prologue in game (branch phase-116-prologue-editor)**
+- [ ] Commit or stash your own prologue changes first (in case you want to undo a save).
+- [ ] Dev, Prologue, then console `prologueedit`: orange EDITING line, flying, dev kit;
+      blocks outside the orange areas now break and place.
+- [ ] Build something (blocks, a Timber Frame Wall, beams, a crate, some water), then
+      `prologuesave`: it prints counts. In Godot, reload the scene: your build is painted
+      there, furniture as PrologueObject nodes; areas, trees and Spawn unchanged.
+- [ ] Press F6: the prologue rebuilds with your build, still in edit mode.
+- [ ] `prologueedit` again: protection is back.
+- [ ] `git diff scenes/prologue/prologue.tscn` after a save with no changes: only small
+      differences (no repainting of everything).
+
 **Phase 115e: playtest fixes (branch phase-115e-playtest-fixes)**
 - [ ] A ravine or a shaft open to the sky, even with its natural back walls: light comes
       down it and fades gradually over many tiles (like Terraria), not within a few.
