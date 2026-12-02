@@ -124,3 +124,23 @@ func test_edit_mode_and_saving_back_to_the_scene() -> void:
 	p.set_editing(false)
 	assert_true(w.locked(outside), "protected again")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(copy))
+
+
+## Phase 117b: beams join along their line and into blocks and other beams.
+func test_beams_join_what_they_touch() -> void:
+	var p := w.prologue
+	p.set_editing(true)
+	var base := (w.generator as PrologueGenerator).spawn_tile() + Vector2i(30, -1)
+	var beam := w.objects.index_of(&"beam")
+	var cross := w.objects.index_of(&"cross_beam")
+	for t in [base, base + Vector2i(0, -1), base + Vector2i(0, -2)]:
+		w.request_set_object(t, beam)
+	w.request_set_object(base + Vector2i(1, -2), cross)
+	var layer := w.object_layer
+	var top := base + Vector2i(0, -2)
+	var ground_below := w.is_solid(base + Vector2i.DOWN)
+	assert_eq(layer.join_frame(ObjectDef.Joins.VERTICAL, top, beam), 1 if not w.is_solid(top + Vector2i.UP) else 2, "the top of the column")
+	assert_eq(layer.join_frame(ObjectDef.Joins.VERTICAL, base + Vector2i(0, -1), beam), 2, "the middle")
+	assert_eq(layer.join_frame(ObjectDef.Joins.VERTICAL, base, beam), 2 if ground_below else 3, "the bottom runs into the ground")
+	assert_eq(layer.join_frame(ObjectDef.Joins.HORIZONTAL, base + Vector2i(1, -2), cross), 3 if not w.is_solid(base + Vector2i(2, -2)) else 2, "a crosspiece joins the post on its left")
+	p.set_editing(false)

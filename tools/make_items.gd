@@ -467,7 +467,12 @@ func _items() -> Array[ItemData]:
 	for f: Array in [[&"beam", "Beam", "A wooden support post. Decoration: you walk past it."],
 			[&"cross_beam", "Cross Beam", "A wooden crosspiece. Decoration: you walk past it."],
 			[&"diagonal_beam", "Diagonal Beam", "A wooden brace rising to the right. Decoration: you walk past it."],
-			[&"diagonal_beam_left", "Diagonal Beam (Left)", "A wooden brace rising to the left. Decoration: you walk past it."]]:
+			[&"diagonal_beam_left", "Diagonal Beam (Left)", "A wooden brace rising to the left. Decoration: you walk past it."],
+			# Phase 117b: the lighter capped look, as its own set (Patrick liked both).
+			[&"capped_beam", "Capped Beam", "A lighter wooden post with end caps. Decoration: you walk past it."],
+			[&"capped_cross_beam", "Capped Cross Beam", "A lighter wooden crosspiece with end caps. Decoration: you walk past it."],
+			[&"capped_diagonal_beam", "Capped Diagonal Beam", "A lighter wooden brace rising to the right. Decoration: you walk past it."],
+			[&"capped_diagonal_beam_left", "Capped Diagonal Beam (Left)", "A lighter wooden brace rising to the left. Decoration: you walk past it."]]:
 		var beam := _block(f[0], f[1], f[2])
 		beam.places_block = &""
 		beam.places_object = f[0]
@@ -1325,7 +1330,8 @@ func _objects() -> Array[ObjectDef]:
 		o.height_tiles = 1 if v[0] == &"button" else 2
 		out.append(o)
 	# Phase 114: support beams, 1x1 decoration (no floor needed, you walk past them).
-	for id: StringName in [&"beam", &"cross_beam", &"diagonal_beam", &"diagonal_beam_left"]:
+	for id: StringName in [&"beam", &"cross_beam", &"diagonal_beam", &"diagonal_beam_left",
+			&"capped_beam", &"capped_cross_beam", &"capped_diagonal_beam", &"capped_diagonal_beam_left"]:
 		var b := ObjectDef.new()
 		b.id = id
 		b.display_name = String(id).capitalize()
@@ -1338,10 +1344,12 @@ func _objects() -> Array[ObjectDef]:
 		b.frames = load("res://assets/objects/%s.png" % id) as Texture2D
 		# Phase 115e: timber-frame art (detail 2) that joins along its line, with caps.
 		b.detail = 2
-		b.joins = {&"beam": ObjectDef.Joins.VERTICAL, &"cross_beam": ObjectDef.Joins.HORIZONTAL,
-			&"diagonal_beam": ObjectDef.Joins.RISING_RIGHT, &"diagonal_beam_left": ObjectDef.Joins.RISING_LEFT}[id]
-		if id in [&"diagonal_beam", &"diagonal_beam_left"]:
-			b.overdraw_px = 2  # overlaps at the corners instead of pinching
+		var kind := String(id).trim_prefix("capped_")
+		b.joins = {"beam": ObjectDef.Joins.VERTICAL, "cross_beam": ObjectDef.Joins.HORIZONTAL,
+			"diagonal_beam": ObjectDef.Joins.RISING_RIGHT, "diagonal_beam_left": ObjectDef.Joins.RISING_LEFT}[kind]
+		if kind.begins_with("diagonal"):
+			# Reaches into what it joins (drawn behind posts and crosspieces).
+			b.overdraw_px = 2 if String(id).begins_with("capped_") else 4
 		out.append(b)
 	return out
 
@@ -1564,6 +1572,10 @@ func _recipes() -> Array[RecipeData]:
 		[&"cross_beam", &"workbench", {&"wood": 1}, &"cross_beam", 2, []],
 		[&"diagonal_beam", &"workbench", {&"wood": 1}, &"diagonal_beam", 2, []],
 		[&"diagonal_beam_left", &"workbench", {&"wood": 1}, &"diagonal_beam_left", 2, []],
+		[&"capped_beam", &"workbench", {&"wood": 1}, &"capped_beam", 2, []],
+		[&"capped_cross_beam", &"workbench", {&"wood": 1}, &"capped_cross_beam", 2, []],
+		[&"capped_diagonal_beam", &"workbench", {&"wood": 1}, &"capped_diagonal_beam", 2, []],
+		[&"capped_diagonal_beam_left", &"workbench", {&"wood": 1}, &"capped_diagonal_beam_left", 2, []],
 		# Phase 115e: timber frame wall (4 from a wood, like Terraria's walls).
 		[&"timber_frame_wall", &"workbench", {&"wood": 1}, &"timber_frame_wall", 4, []],
 		# Workbench.

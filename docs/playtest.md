@@ -358,6 +358,13 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 117b: timber beams (branch phase-117b-timber-beams)**
+- [ ] Beams are thick and dark (Valheim): posts and cross beams meet with no gap, braces
+      tuck behind posts and cross beams and into blocks, free ends are beveled with nails.
+- [ ] The Capped set (Workbench, 2 from a wood): the lighter, thinner look with end caps;
+      joins the same way. Mixing both sets works.
+- [ ] Your prologue's beams now show the thick look; the palette has the Capped ones too.
+
 **Phase 117: depth layers (branch phase-117-depth-layers)**
 - [ ] F3: the "depth" line reads Surface near spawn, then Underground a few tiles below
       sea level, Caverns about 60 below (and "N above / below").

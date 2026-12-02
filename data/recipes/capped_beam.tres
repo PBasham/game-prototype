@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_s4drj"]
+
+[resource]
+script = ExtResource("1_s4drj")
+station = &"workbench"
+inputs = Dictionary[StringName, int]({
+&"wood": 1
+})
+output = &"capped_beam"
+output_count = 2
+id = &"capped_beam"
+display_name = "Capped Beam"

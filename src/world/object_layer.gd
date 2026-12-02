@@ -21,14 +21,25 @@ const ROPE_JOIN_DARK := Color(154 / 255.0, 132 / 255.0, 86 / 255.0)
 var world: World
 ## Unwrapped chunk coord -> its drawing node.
 var _views: Dictionary[Vector2i, ChunkObjects] = {}
+## Phase 117b: holds the back views (first child, so drawn before every front view).
+var _back_root: Node2D
 
 
 class ChunkObjects extends Node2D:
 	var layer: ObjectLayer
 	var coord: Vector2i
+	## Phase 117b: the back view draws only objects that overlap their tile (diagonal
+	## beams), under every chunk's front view, so braces tuck behind posts and crosspieces.
+	var back := false
+	var back_view: ChunkObjects
 
 	func _draw() -> void:
 		layer.draw_chunk(self)
+
+	func redraw() -> void:
+		queue_redraw()
+		if back_view:
+			back_view.queue_redraw()
 
 
 func setup(w: World) -> void:
@@ -41,11 +52,23 @@ func setup(w: World) -> void:
 
 
 func _on_chunk_shown(c: Vector2i, _decor: PackedInt32Array, _floors: PackedInt32Array) -> void:
+	if _back_root == null:
+		_back_root = Node2D.new()
+		_back_root.name = "Back"
+		add_child(_back_root)
+		move_child(_back_root, 0)
 	var view := ChunkObjects.new()
 	view.layer = self
 	view.coord = c
 	view.position = Vector2(c * SIZE * TILE)
 	add_child(view)
+	var bv := ChunkObjects.new()
+	bv.layer = self
+	bv.coord = c
+	bv.back = true
+	bv.position = view.position
+	_back_root.add_child(bv)
+	view.back_view = bv
 	_views[c] = view
 	_sync_bodies(view)
 
@@ -53,6 +76,8 @@ func _on_chunk_shown(c: Vector2i, _decor: PackedInt32Array, _floors: PackedInt32
 func _on_chunk_hidden(c: Vector2i) -> void:
 	var view: ChunkObjects = _views.get(c)
 	if view:
+		if view.back_view:
+			view.back_view.queue_free()
 		view.queue_free()
 		_views.erase(c)
 
@@ -64,7 +89,7 @@ func _on_changed(tile: Vector2i, _old: int, _new: int) -> void:
 		var lx := posmod(wx - c.x * SIZE + 1, world.data.width) - 1
 		var ly := tile.y - c.y * SIZE
 		if lx >= -3 and lx <= SIZE + 2 and ly >= -1 and ly <= SIZE + 8:
-			_views[c].queue_redraw()
+			_views[c].redraw()
 			if lx >= 0 and lx < SIZE and ly >= 0 and ly < SIZE:
 				_sync_bodies(_views[c])
 
@@ -110,6 +135,8 @@ func draw_chunk(view: ChunkObjects) -> void:
 			if id <= 0:
 				continue
 			var def := world.objects.def(id) as ObjectDef
+			if view.back and (def == null or def.overdraw_px <= 0):
+				continue
 			if def and def.display:
 				var item := world.displayed_item(origin + Vector2i(lx, ly))
 				if item and item.icon:
@@ -118,6 +145,8 @@ func draw_chunk(view: ChunkObjects) -> void:
 				continue
 			if def == null or def.frames == null:
 				continue
+			if (def.overdraw_px > 0) != view.back:
+				continue  # drawn by the other view (back: overlapping pieces)
 			if def.style == ObjectDef.Style.ROPE and world.data.get_object(origin.x + lx + 1, origin.y + ly) == id:
 				# Ropes side by side join: a short rope across to the next one.
 				var y := ly * TILE + TILE * 0.5 - 1.0
@@ -172,8 +201,8 @@ func draw_chunk(view: ChunkObjects) -> void:
 
 ## Redraws every shown chunk's objects (a storage's fill changed).
 func redraw_all() -> void:
-	for v: Node2D in _views.values():
-		v.queue_redraw()
+	for v: ChunkObjects in _views.values():
+		v.redraw()
 
 
 ## Potion storage: bottles on its shelves (ObjectDef.bottle_shelves, bottom first), as

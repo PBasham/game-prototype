@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 117b, timber beams
+
+- **Patrick:** beams didn't connect; make them like Valheim's: thick, darker wood. Now
+  Beam, Cross Beam and the Diagonal Beams fill their tile, posts and crosspieces butt
+  together, braces reach into what they join and draw behind posts and crosspieces
+  (`ObjectLayer` back views), free ends are beveled with iron nails.
+- **Patrick liked both looks:** the lighter, thinner 115e beams with end caps stay as a
+  second set, Capped Beam, Capped Cross Beam, Capped Diagonal Beam (and Left). Same
+  recipe. Names are Claude's.
+- Darkwood beams: later, once these are settled (Patrick).
+
 ## 2026-12-01: Phase 117, depth layers
 
 - **Patrick:** the world divided into depths like Terraria, from sea level. Lines (Claude's

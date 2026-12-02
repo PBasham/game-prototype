@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/capped_cross_beam.png" id="1_c54lo"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_vdj7l"]
+
+[resource]
+script = ExtResource("2_vdj7l")
+frames = ExtResource("1_c54lo")
+style = 2
+detail = 2
+joins = 2
+flips = false
+health = 1.0
+drop_item = &"capped_cross_beam"
+id = &"capped_cross_beam"
+display_name = "Capped Cross Beam"

@@ -18,8 +18,8 @@ the version also goes in `project.godot` (`application/config/version`).
   faster; going hungry or thirsty weakens your spells and slows mining and chopping.
 - A pond is always near where you start.
 - **Beams:** Beam, Cross Beam and two Diagonal Beams, wooden supports to decorate mines
-  and buildings, in a timber-frame look: pieces in a line join up with caps at the ends.
-  You walk past them. Workbench, 2 from a piece of wood.
+  and buildings: thick, dark timbers that join each other and the blocks they touch. A
+  lighter Capped set has end caps. You walk past them. Workbench, 2 from a piece of wood.
 - **Timber Frame Wall:** a back wall of wooden posts, braces and plaster panels.
   Workbench, 4 from a piece of wood.
 - **Body type** on the New Character page: Masculine or Feminine. The feminine Scholar

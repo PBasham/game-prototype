@@ -27,6 +27,10 @@
 	"decor": {
 		"beam": 1,
 		"button": 0,
+		"capped_beam": 11,
+		"capped_cross_beam": 12,
+		"capped_diagonal_beam": 10,
+		"capped_diagonal_beam_left": 9,
 		"cross_beam": 8,
 		"diagonal_beam": 7,
 		"diagonal_beam_left": 6,
