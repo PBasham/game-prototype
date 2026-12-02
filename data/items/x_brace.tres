@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_khn4w"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_3blv5"]
+[ext_resource type="Texture2D" path="res://assets/items/held/x_brace.png" id="3_ucpiq"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/x_brace.png" id="4_6s4o5"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_kr1mg"]
+
+[sub_resource type="Resource" id="Resource_gmff8"]
+script = ExtResource("2_3blv5")
+id = &"x_brace"
+texture = ExtResource("3_ucpiq")
+type = &"block"
+grip = Vector2(3, 5)
+
+[resource]
+script = ExtResource("5_kr1mg")
+kind = 1
+icon = ExtResource("4_6s4o5")
+max_stack = 9999
+held = SubResource("Resource_gmff8")
+impact_at = 0.2
+places_object = &"x_brace"
+place_area_max = 1
+id = &"x_brace"
+display_name = "X Brace"
+description = "Two braces crossing: joins braces meeting at a peak or crossing. Decoration: you walk past it."

@@ -43,6 +43,8 @@ func _initialize() -> void:
 		var rows := maxi(1, ceili(float(next) / COLS))
 		var img := Image.create_empty(COLS * 8, rows * 8, false, Image.FORMAT_RGBA8)
 		for id: String in known:
+			if not StringName(id) in lists[kind]:
+				continue  # removed from the game: its spot stays reserved, empty
 			var i := int(known[id])
 			img.blend_rect(_tile_image(kind, StringName(id), icons), Rect2i(0, 0, 8, 8), Vector2i(i % COLS, i / COLS) * 8)
 		var src := TileSetAtlasSource.new()
@@ -125,7 +127,8 @@ func _tile_image(kind: String, id: StringName, icons: Dictionary) -> Image:
 			if o and o.frames:
 				var fr := o.frames.get_image()
 				var d := maxi(o.detail, 1)
-				var cut := fr.get_region(Rect2i(0, 0, mini(8 * d, fr.get_width()), mini(8 * d, fr.get_height())))
+				var m := o.overdraw_px * d  # braces' art starts this far in
+				var cut := fr.get_region(Rect2i(m, m, mini(8 * d, fr.get_width() - m), mini(8 * d, fr.get_height() - m)))
 				cut.resize(8, 8, Image.INTERPOLATE_NEAREST)
 				return cut
 	var tex: Texture2D = icons.get(("block:" if kind == "blocks" else "wall:") + id)

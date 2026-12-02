@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/shallow_beam.png" id="1_dfu17"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_xi74t"]
+
+[resource]
+script = ExtResource("2_xi74t")
+frames = ExtResource("1_dfu17")
+style = 2
+detail = 2
+width_tiles = 2
+joins = 5
+overdraw_px = 4
+flips = false
+health = 1.0
+drop_item = &"shallow_beam"
+id = &"shallow_beam"
+display_name = "Shallow Beam"

@@ -24,4 +24,4 @@ places_object = &"beam"
 place_area_max = 1
 id = &"beam"
 display_name = "Beam"
-description = "A wooden support post. Decoration: you walk past it."
+description = "A thick wooden post. Decoration: you walk past it."

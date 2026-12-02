@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_hdhay"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_6y82k"]
+[ext_resource type="Texture2D" path="res://assets/items/held/steep_beam.png" id="3_j3ut4"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/steep_beam.png" id="4_dv4pv"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_w6jsa"]
+
+[sub_resource type="Resource" id="Resource_j7yjh"]
+script = ExtResource("2_6y82k")
+id = &"steep_beam"
+texture = ExtResource("3_j3ut4")
+type = &"block"
+grip = Vector2(3, 5)
+
+[resource]
+script = ExtResource("5_w6jsa")
+kind = 1
+icon = ExtResource("4_dv4pv")
+max_stack = 9999
+held = SubResource("Resource_j7yjh")
+impact_at = 0.2
+places_object = &"steep_beam"
+place_area_max = 1
+id = &"steep_beam"
+display_name = "Steep Beam"
+description = "A steep brace rising to the right (1 across, 2 up). Decoration: you walk past it."

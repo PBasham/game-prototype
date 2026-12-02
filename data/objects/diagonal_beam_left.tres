@@ -14,4 +14,4 @@ flips = false
 health = 1.0
 drop_item = &"diagonal_beam_left"
 id = &"diagonal_beam_left"
-display_name = "Diagonal Beam Left"
+display_name = "Diagonal Beam (Left)"

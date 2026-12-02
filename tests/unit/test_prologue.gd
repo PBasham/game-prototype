@@ -144,3 +144,17 @@ func test_beams_join_what_they_touch() -> void:
 	assert_eq(layer.join_frame(ObjectDef.Joins.VERTICAL, base, beam), 2 if ground_below else 3, "the bottom runs into the ground")
 	assert_eq(layer.join_frame(ObjectDef.Joins.HORIZONTAL, base + Vector2i(1, -2), cross), 3 if not w.is_solid(base + Vector2i(2, -2)) else 2, "a crosspiece joins the post on its left")
 	p.set_editing(false)
+
+
+## Phase 117c: two-tile braces join the next piece along their slope.
+func test_shallow_braces_join_along_their_line() -> void:
+	var p := w.prologue
+	p.set_editing(true)
+	var a := (w.generator as PrologueGenerator).spawn_tile() + Vector2i(40, -6)
+	var id := w.objects.index_of(&"shallow_beam")
+	assert_true(w.request_place_object(a, id, false), "a 2x1 brace fits")
+	assert_true(w.request_place_object(a + Vector2i(2, -1), id, false), "the next one up the slope")
+	var layer := w.object_layer
+	assert_eq(layer.join_frame(ObjectDef.Joins.SHALLOW_RIGHT, a + Vector2i(2, -1), id), 3, "the upper one joins the lower")
+	assert_eq(layer.join_frame(ObjectDef.Joins.SHALLOW_RIGHT, a, id), 1, "the lower one joins the upper")
+	p.set_editing(false)

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_jakv5"]
+
+[resource]
+script = ExtResource("1_jakv5")
+station = &"workbench"
+inputs = Dictionary[StringName, int]({
+&"wood": 1
+})
+output = &"rough_diagonal_beam"
+output_count = 2
+id = &"rough_diagonal_beam"
+display_name = "Rough Diagonal Beam"

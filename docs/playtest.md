@@ -358,6 +358,14 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 117c: beam sets and angles (branch phase-117c-beam-sets)**
+- [ ] Workbench: Beam, Cross Beam, Diagonal Beam (and Left), Shallow Beam (and Left),
+      Steep Beam (and Left), X Brace, and the same nine as Rough. 2 from a wood each.
+- [ ] Shallow and Steep beams cover two tiles; a run of them up a slope is one brace, and
+      their ends tuck into posts, cross beams and rock.
+- [ ] Two 45 degree braces meeting at a peak: put an X Brace at the peak.
+- [ ] The Capped beams are gone (the palette keeps their spots empty).
+
 **Phase 117b: timber beams (branch phase-117b-timber-beams)**
 - [ ] Beams are thick and dark (Valheim): posts and cross beams meet with no gap, braces
       tuck behind posts and cross beams and into blocks, free ends are beveled with nails.

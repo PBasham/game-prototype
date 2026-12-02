@@ -37,7 +37,13 @@
 		"display": 2,
 		"firefly_lamp": 5,
 		"rope": 4,
-		"torch": 3
+		"rough_beam": 18,
+		"rough_cross_beam": 17,
+		"rough_diagonal_beam": 14,
+		"rough_diagonal_beam_left": 15,
+		"rough_x_brace": 16,
+		"torch": 3,
+		"x_brace": 13
 	},
 	"walls": {
 		"clay_wall": 12,

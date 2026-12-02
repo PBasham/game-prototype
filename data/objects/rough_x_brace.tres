@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/rough_x_brace.png" id="1_6cuyl"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_5xx74"]
+
+[resource]
+script = ExtResource("2_5xx74")
+frames = ExtResource("1_6cuyl")
+style = 2
+detail = 2
+joins = 9
+overdraw_px = 4
+flips = false
+health = 1.0
+drop_item = &"rough_x_brace"
+id = &"rough_x_brace"
+display_name = "Rough X Brace"

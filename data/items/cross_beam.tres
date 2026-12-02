@@ -24,4 +24,4 @@ places_object = &"cross_beam"
 place_area_max = 1
 id = &"cross_beam"
 display_name = "Cross Beam"
-description = "A wooden crosspiece. Decoration: you walk past it."
+description = "A thick wooden crosspiece. Decoration: you walk past it."

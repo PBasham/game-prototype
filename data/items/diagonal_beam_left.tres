@@ -24,4 +24,4 @@ places_object = &"diagonal_beam_left"
 place_area_max = 1
 id = &"diagonal_beam_left"
 display_name = "Diagonal Beam (Left)"
-description = "A wooden brace rising to the left. Decoration: you walk past it."
+description = "A brace rising to the left at 45 degrees. Decoration: you walk past it."

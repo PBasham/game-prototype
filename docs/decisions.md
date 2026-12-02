@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 117c, beam sets and angles
+
+- **Patrick's two picks** (not the first look): the clean thick dark set stays as Beam,
+  the cracked, streaky one is the **Rough** set. The Capped set is gone.
+- **Valheim angles:** Shallow Beam (2 across, 1 up) and Steep Beam (1 across, 2 up), each
+  rising right or left, beside the 45 degree Diagonal Beams; an **X Brace** for braces
+  meeting at a peak or crossing (Claude's reading of "a cross beam section").
+- Every piece, both sets: Workbench, 2 from a wood.
+
 ## 2026-12-01: Phase 117b, timber beams
 
 - **Patrick:** beams didn't connect; make them like Valheim's: thick, darker wood. Now

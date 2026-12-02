@@ -47,7 +47,10 @@ enum Style {
 @export var frame := 0
 ## Phase 115e: 1x1 pieces that join their own kind in a line (beams). The strip then has
 ## four frames: alone, first end, middle, last end (top or left or lower end first).
-enum Joins { NONE, VERTICAL, HORIZONTAL, RISING_RIGHT, RISING_LEFT }
+## Phase 117c: braces at Valheim's other angles cover two tiles: SHALLOW (2 across, 1 up)
+## and STEEP (1 across, 2 up); CROSSING (the X brace) has one frame and joins everything.
+enum Joins { NONE, VERTICAL, HORIZONTAL, RISING_RIGHT, RISING_LEFT, SHALLOW_RIGHT, SHALLOW_LEFT,
+	STEEP_RIGHT, STEEP_LEFT, CROSSING }
 @export var joins := Joins.NONE
 ## World pixels its art reaches past its tile on every side (the strip's frames are that
 ## much bigger): diagonal beams overlap at the corners so the line doesn't pinch.

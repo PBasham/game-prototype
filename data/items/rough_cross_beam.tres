@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_2fan3"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_dydb5"]
+[ext_resource type="Texture2D" path="res://assets/items/held/rough_cross_beam.png" id="3_j8ot3"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/rough_cross_beam.png" id="4_erm4o"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_v6fh5"]
+
+[sub_resource type="Resource" id="Resource_7t1ab"]
+script = ExtResource("2_dydb5")
+id = &"rough_cross_beam"
+texture = ExtResource("3_j8ot3")
+type = &"block"
+grip = Vector2(3, 5)
+
+[resource]
+script = ExtResource("5_v6fh5")
+kind = 1
+icon = ExtResource("4_erm4o")
+max_stack = 9999
+held = SubResource("Resource_7t1ab")
+impact_at = 0.2
+places_object = &"rough_cross_beam"
+place_area_max = 1
+id = &"rough_cross_beam"
+display_name = "Rough Cross Beam"
+description = "A thick wooden crosspiece. Decoration: you walk past it."

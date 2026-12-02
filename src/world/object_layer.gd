@@ -613,13 +613,25 @@ static func shelf_color(it: ItemData) -> Color:
 
 
 ## Phase 115e: a beam's frame from what's at each end of its line: 0 alone, 1 first end
-## (top, left, lower), 2 middle, 3 last end. An end joins (no cap, the art runs on) where
-## it meets the same beam, another beam or a solid block, so it looks built in.
+## (top, left, lower) free, 2 middle, 3 last end free. An end joins (no cap, the art runs
+## on) where it meets the same beam, another beam or a solid block, so it looks built in.
+## `tile` is the piece's anchor (bottom-left); braces covering two tiles step by two.
+const JOIN_STEPS := {
+	ObjectDef.Joins.VERTICAL: Vector2i(0, 1), ObjectDef.Joins.HORIZONTAL: Vector2i(1, 0),
+	ObjectDef.Joins.RISING_RIGHT: Vector2i(1, -1), ObjectDef.Joins.RISING_LEFT: Vector2i(-1, -1),
+	ObjectDef.Joins.SHALLOW_RIGHT: Vector2i(2, -1), ObjectDef.Joins.SHALLOW_LEFT: Vector2i(-2, -1),
+	ObjectDef.Joins.STEEP_RIGHT: Vector2i(1, -2), ObjectDef.Joins.STEEP_LEFT: Vector2i(-1, -2),
+}
+
+
 func join_frame(joins: ObjectDef.Joins, tile: Vector2i, id: int) -> int:
-	var step: Vector2i = {ObjectDef.Joins.VERTICAL: Vector2i(0, 1), ObjectDef.Joins.HORIZONTAL: Vector2i(1, 0),
-		ObjectDef.Joins.RISING_RIGHT: Vector2i(1, -1), ObjectDef.Joins.RISING_LEFT: Vector2i(-1, -1)}[joins]
-	var prev := _joins_at(tile, -step, id)
-	var next := _joins_at(tile, step, id)
+	if joins == ObjectDef.Joins.CROSSING or not JOIN_STEPS.has(joins):
+		return 0
+	var def := world.objects.def(id) as ObjectDef
+	var size := Vector2i(maxi(def.width_tiles, 1), maxi(def.height_tiles, 1)) if def else Vector2i.ONE
+	var step: Vector2i = JOIN_STEPS[joins]
+	var prev := _joins_end(tile, size, step, false, id)
+	var next := _joins_end(tile, size, step, true, id)
 	if prev and next:
 		return 2
 	if next:
@@ -629,21 +641,29 @@ func join_frame(joins: ObjectDef.Joins, tile: Vector2i, id: int) -> int:
 	return 0
 
 
-## True if a beam's end toward `dir` meets something it joins: the next tile along (or,
-## for a diagonal, either tile beside that corner) holds a beam or a solid block.
-func _joins_at(tile: Vector2i, dir: Vector2i, id: int) -> bool:
-	var spots: Array[Vector2i] = [tile + dir]
-	if dir.x != 0 and dir.y != 0:
-		spots.append(tile + Vector2i(dir.x, 0))
-		spots.append(tile + Vector2i(0, dir.y))
+## True if a beam's end (`last`: the end toward `step`) meets something it joins: the next
+## piece of the same kind along its line, or a beam or solid block beside that end's tile
+## (for a slanted piece, any of the three tiles around its corner).
+func _joins_end(anchor: Vector2i, size: Vector2i, step: Vector2i, last: bool, id: int) -> bool:
+	var dir := step if last else -step
+	var other := anchor + dir
+	if world.data.get_object(other.x, other.y) == id:
+		return true
+	# The footprint tile at this end, and the way out of the piece there.
+	var out := Vector2i(signi(dir.x), signi(dir.y))
+	var end := anchor
+	if out.x > 0:
+		end.x = anchor.x + size.x - 1
+	if out.y < 0:
+		end.y = anchor.y - size.y + 1
+	var spots: Array[Vector2i] = [end + out]
+	if out.x != 0 and out.y != 0:
+		spots.append(end + Vector2i(out.x, 0))
+		spots.append(end + Vector2i(0, out.y))
 	for t in spots:
-		var o := world.data.get_object(t.x, t.y)
-		if o == id:
+		var od := world.object_def_at(t)  # through fillers: a two-tile brace counts
+		if od and od.joins != ObjectDef.Joins.NONE:
 			return true
-		if o > 0:
-			var od := world.objects.def(o) as ObjectDef
-			if od and od.joins != ObjectDef.Joins.NONE:
-				return true
 		if world.is_solid(t):
 			return true
 	return false

@@ -463,21 +463,16 @@ func _items() -> Array[ItemData]:
 		furn.max_stack = 99
 		furn.obsolete = furn.id == &"shelf"  # the old display Shelf (Phase 46: the Shelf is potion_shelf)
 		out.append(furn)
-	# Phase 114: support beams, decoration you walk past (in a tile like rope).
-	for f: Array in [[&"beam", "Beam", "A wooden support post. Decoration: you walk past it."],
-			[&"cross_beam", "Cross Beam", "A wooden crosspiece. Decoration: you walk past it."],
-			[&"diagonal_beam", "Diagonal Beam", "A wooden brace rising to the right. Decoration: you walk past it."],
-			[&"diagonal_beam_left", "Diagonal Beam (Left)", "A wooden brace rising to the left. Decoration: you walk past it."],
-			# Phase 117b: the lighter capped look, as its own set (Patrick liked both).
-			[&"capped_beam", "Capped Beam", "A lighter wooden post with end caps. Decoration: you walk past it."],
-			[&"capped_cross_beam", "Capped Cross Beam", "A lighter wooden crosspiece with end caps. Decoration: you walk past it."],
-			[&"capped_diagonal_beam", "Capped Diagonal Beam", "A lighter wooden brace rising to the right. Decoration: you walk past it."],
-			[&"capped_diagonal_beam_left", "Capped Diagonal Beam (Left)", "A lighter wooden brace rising to the left. Decoration: you walk past it."]]:
-		var beam := _block(f[0], f[1], f[2])
-		beam.places_block = &""
-		beam.places_object = f[0]
-		beam.place_area_max = 1
-		out.append(beam)
+	# Phase 114: support beams, decoration you walk past (in a tile like rope). Phase 117c:
+	# two sets (BEAM_SETS) of BEAM_PIECES each.
+	for prefix: String in BEAM_SETS:
+		for piece: Array in BEAM_PIECES:
+			var id := StringName(prefix + piece[0])
+			var beam := _block(id, (BEAM_SETS[prefix] + " " + piece[1]).strip_edges(), piece[2] + " Decoration: you walk past it.")
+			beam.places_block = &""
+			beam.places_object = id
+			beam.place_area_max = 1
+			out.append(beam)
 	# Phase 115e: a timber-frame back wall (wall only: left or right click places it).
 	var timber := _block(&"timber_frame_wall", "Timber Frame Wall", "A back wall of wooden framing and plaster panels.", &"timber_frame_wall")
 	timber.places_block = &""
@@ -1329,28 +1324,27 @@ func _objects() -> Array[ObjectDef]:
 		o.detail = 2  # Phase 105b: bigger, clearer art
 		o.height_tiles = 1 if v[0] == &"button" else 2
 		out.append(o)
-	# Phase 114: support beams, 1x1 decoration (no floor needed, you walk past them).
-	for id: StringName in [&"beam", &"cross_beam", &"diagonal_beam", &"diagonal_beam_left",
-			&"capped_beam", &"capped_cross_beam", &"capped_diagonal_beam", &"capped_diagonal_beam_left"]:
-		var b := ObjectDef.new()
-		b.id = id
-		b.display_name = String(id).capitalize()
-		b.style = ObjectDef.Style.FURNITURE
-		b.width_tiles = 1
-		b.height_tiles = 1
-		b.health = 1.0
-		b.drop_item = id
-		b.flips = false
-		b.frames = load("res://assets/objects/%s.png" % id) as Texture2D
-		# Phase 115e: timber-frame art (detail 2) that joins along its line, with caps.
-		b.detail = 2
-		var kind := String(id).trim_prefix("capped_")
-		b.joins = {"beam": ObjectDef.Joins.VERTICAL, "cross_beam": ObjectDef.Joins.HORIZONTAL,
-			"diagonal_beam": ObjectDef.Joins.RISING_RIGHT, "diagonal_beam_left": ObjectDef.Joins.RISING_LEFT}[kind]
-		if kind.begins_with("diagonal"):
-			# Reaches into what it joins (drawn behind posts and crosspieces).
-			b.overdraw_px = 2 if String(id).begins_with("capped_") else 4
-		out.append(b)
+	# Phase 114: support beams (no floor needed, you walk past them). Phase 117c: thick
+	# timbers at three brace angles and an X brace, in two sets; braces reach past their
+	# tiles into what they join (overdraw_px, drawn behind posts and crosspieces).
+	for prefix: String in BEAM_SETS:
+		for piece: Array in BEAM_PIECES:
+			var id := StringName(prefix + piece[0])
+			var b := ObjectDef.new()
+			b.id = id
+			b.display_name = (BEAM_SETS[prefix] + " " + piece[1]).strip_edges()
+			b.style = ObjectDef.Style.FURNITURE
+			b.width_tiles = piece[3].x
+			b.height_tiles = piece[3].y
+			b.health = 1.0
+			b.drop_item = id
+			b.flips = false
+			b.frames = load("res://assets/objects/%s.png" % id) as Texture2D
+			b.detail = 2
+			b.joins = piece[4]
+			if piece[0] not in ["beam", "cross_beam"]:
+				b.overdraw_px = 4
+			out.append(b)
 	return out
 
 
@@ -1567,15 +1561,7 @@ func _recipes() -> Array[RecipeData]:
 		[&"poison_coating", &"alchemy", {&"clay_flask": 1, &"duskcap": 2}, &"poison_coating", 1, []],
 		[&"poison_flask", &"alchemy", {&"clay_flask": 1, &"duskcap": 1, &"slime": 1}, &"poison_flask", 2, []],
 		[&"workbench", &"", {&"wood": 10}, &"workbench", 1, []],
-		# Phase 114: support beams (2 from a wood).
-		[&"beam", &"workbench", {&"wood": 1}, &"beam", 2, []],
-		[&"cross_beam", &"workbench", {&"wood": 1}, &"cross_beam", 2, []],
-		[&"diagonal_beam", &"workbench", {&"wood": 1}, &"diagonal_beam", 2, []],
-		[&"diagonal_beam_left", &"workbench", {&"wood": 1}, &"diagonal_beam_left", 2, []],
-		[&"capped_beam", &"workbench", {&"wood": 1}, &"capped_beam", 2, []],
-		[&"capped_cross_beam", &"workbench", {&"wood": 1}, &"capped_cross_beam", 2, []],
-		[&"capped_diagonal_beam", &"workbench", {&"wood": 1}, &"capped_diagonal_beam", 2, []],
-		[&"capped_diagonal_beam_left", &"workbench", {&"wood": 1}, &"capped_diagonal_beam_left", 2, []],
+		# Phase 114: support beams (2 from a wood); added for every set below (_beam_recipes).
 		# Phase 115e: timber frame wall (4 from a wood, like Terraria's walls).
 		[&"timber_frame_wall", &"workbench", {&"wood": 1}, &"timber_frame_wall", 4, []],
 		# Workbench.
@@ -1639,6 +1625,11 @@ func _recipes() -> Array[RecipeData]:
 		[&"reinforced_wood", &"workbench", {&"wood": 4, &"iron_bar": 1}, &"reinforced_wood", 4, []],
 		[&"reinforced_darkwood", &"workbench", {&"darkwood": 4, &"iron_bar": 1}, &"reinforced_darkwood", 4, []],
 	])
+	# Phase 117c: beams, every piece of every set, 2 from a wood at the workbench.
+	for prefix: String in BEAM_SETS:
+		for piece: Array in BEAM_PIECES:
+			var id := StringName(prefix + piece[0])
+			table.append([id, &"workbench", {&"wood": 1}, id, 2, []])
 	# One scroll per spell at the Spell Weaving Table: a Blank Scroll plus copper bars by
 	# tier (placeholder until each spell gets its own materials). Only spells you know can
 	# be scribed (Crafting.scroll_recipes).
@@ -1904,6 +1895,21 @@ func _spell(spell_id: StringName, label: String, text: String) -> SpellData:
 
 ## Filled bottles: [bottle id, its name, strength x, sickness x]. Thin clay is the
 ## plain Healing / Mana Potion.
+## Phase 117c: beam sets (id prefix: name prefix): the clean dark Beam set and the
+## cracked Rough set (Patrick's two picks).
+const BEAM_SETS := {"": "", "rough_": "Rough"}
+## [piece id, name, description, footprint tiles, ObjectDef.Joins]
+const BEAM_PIECES := [
+	["beam", "Beam", "A thick wooden post.", Vector2i(1, 1), ObjectDef.Joins.VERTICAL],
+	["cross_beam", "Cross Beam", "A thick wooden crosspiece.", Vector2i(1, 1), ObjectDef.Joins.HORIZONTAL],
+	["diagonal_beam", "Diagonal Beam", "A brace rising to the right at 45 degrees.", Vector2i(1, 1), ObjectDef.Joins.RISING_RIGHT],
+	["diagonal_beam_left", "Diagonal Beam (Left)", "A brace rising to the left at 45 degrees.", Vector2i(1, 1), ObjectDef.Joins.RISING_LEFT],
+	["shallow_beam", "Shallow Beam", "A low brace rising to the right (2 across, 1 up).", Vector2i(2, 1), ObjectDef.Joins.SHALLOW_RIGHT],
+	["shallow_beam_left", "Shallow Beam (Left)", "A low brace rising to the left (2 across, 1 up).", Vector2i(2, 1), ObjectDef.Joins.SHALLOW_LEFT],
+	["steep_beam", "Steep Beam", "A steep brace rising to the right (1 across, 2 up).", Vector2i(1, 2), ObjectDef.Joins.STEEP_RIGHT],
+	["steep_beam_left", "Steep Beam (Left)", "A steep brace rising to the left (1 across, 2 up).", Vector2i(1, 2), ObjectDef.Joins.STEEP_LEFT],
+	["x_brace", "X Brace", "Two braces crossing: joins braces meeting at a peak or crossing.", Vector2i(1, 1), ObjectDef.Joins.CROSSING],
+]
 const FILLED_BOTTLES := [[&"clay_bottle", "Clay Bottle", 1.5, 1.35], [&"clay_jug", "Clay Jug", 2.0, 1.7],
 	[&"glass_vial", "Glass Vial", 1.3, 1.0], [&"glass_bottle", "Glass Bottle", 1.95, 1.35],
 	[&"glass_flask", "Glass Flask", 2.6, 1.7]]
