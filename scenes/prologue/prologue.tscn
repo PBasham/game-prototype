@@ -81,7 +81,7 @@ script = ExtResource("2_50cnf")
 object = &"barrel"
 
 [node name="Barrel2" type="Node2D" parent="Objects" unique_id=1641487242]
-position = Vector2(1360, 312)
+position = Vector2(1384, 312)
 script = ExtResource("2_50cnf")
 object = &"barrel"
 
@@ -105,12 +105,12 @@ position = Vector2(864, 312)
 script = ExtResource("2_50cnf")
 
 [node name="SpellWeavingTable" type="Node2D" parent="Objects" unique_id=1503736793]
-position = Vector2(1400, 312)
+position = Vector2(1416, 312)
 script = ExtResource("2_50cnf")
 object = &"spell_weaving_table"
 
 [node name="TallBookshelf" type="Node2D" parent="Objects" unique_id=1237205015]
-position = Vector2(1328, 312)
+position = Vector2(1352, 312)
 script = ExtResource("2_50cnf")
 object = &"tall_bookshelf"
 
