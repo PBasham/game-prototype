@@ -534,9 +534,17 @@ func _process(delta: float) -> void:
 		paused = true  # the map covers the screen: no playing under it
 	_update_wheel(paused)
 	var p := world.player
-	var rows := 5 if _shows_breath(p) else 4
-	if rows != int(_status.get_meta(&"rows", 4)):
-		_status.set_meta(&"rows", rows)
+	# Phase 115e: no hunger or thirst bar in a world without them.
+	var kinds := [0, 1]
+	if p.hunger_on:
+		kinds.append(2)
+	if p.thirst_on:
+		kinds.append(3)
+	if _shows_breath(p):
+		kinds.append(4)
+	if kinds != _status.get_meta(&"kinds", [0, 1, 2, 3]):
+		_status.set_meta(&"kinds", kinds)
+		_status.set_meta(&"rows", kinds.size())
 		_layout()
 	var over := _over_pane()
 	# The stack on the mouse is held and used like the hotbar (placing shows the preview).
@@ -1668,8 +1676,10 @@ func _draw_status(g: Control) -> void:
 	]
 	var potion := p.water_breathing_left()
 	values.append([p.max_breath if potion > 0.0 else p.breath, p.max_breath, false])
-	for i in int(g.get_meta(&"rows", 4)):
-		var y := 6.0 + i * 11.0
+	var kinds: Array = g.get_meta(&"kinds", [0, 1, 2, 3])
+	for row in kinds.size():
+		var i: int = kinds[row]
+		var y := 6.0 + row * 11.0
 		if _status_icons[i]:
 			g.draw_texture(_status_icons[i], Vector2(7, y))
 		var r := Rect2(18, y + 1, 82, 6)

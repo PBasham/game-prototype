@@ -956,6 +956,8 @@ func _mode_for(item: ItemData, on_back: bool) -> Mode:
 		return Mode.NONE if on_back else Mode.PAGE
 	if on_back:
 		return Mode.PLACE_WALL if item.places_wall != &"" else Mode.NONE
+	if item.places_wall != &"" and item.places_block == &"" and item.places_object == &"":
+		return Mode.PLACE_WALL  # Phase 115e: a wall-only item places with either button
 	if item.axe_damage > 0.0:
 		return Mode.CHOP
 	if item.places_block != &"":
@@ -1675,8 +1677,9 @@ func _draw() -> void:
 			var mirror := p.facing < 0 and World.can_flip(furn)
 			if mirror:  # it'll face the way you do
 				draw_set_transform(Vector2(gr.position.x * 2.0 + gr.size.x, 0), 0.0, Vector2(-1, 1))
-			draw_texture_rect_region(furn.frames, gr,
-				Rect2(furn.frame * w * det, 0, w * det, h * det), Color(1, 1, 1, ghost_alpha if not valid.is_empty() else 0.25))
+			var m := furn.overdraw_px  # art past the tile on every side (diagonal beams)
+			draw_texture_rect_region(furn.frames, gr.grow(m),
+				Rect2(furn.frame * (w + 2 * m) * det, 0, (w + 2 * m) * det, (h + 2 * m) * det), Color(1, 1, 1, ghost_alpha if not valid.is_empty() else 0.25))
 			if mirror:
 				draw_set_transform(Vector2.ZERO)
 		for t in valid if not (furn and furn.style == ObjectDef.Style.FURNITURE) else []:

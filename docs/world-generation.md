@@ -445,9 +445,9 @@ under a pond or trees right beside it. Phase 81: each `pond_spacing` stretch tri
 open (a cave entrance) is skipped, so nothing leaks.
 
 **The spawn pond (Phase 113):** a small fresh pond is always placed first, near spawn
-(`spawn_pond` on, `spawn_pond_width` 10, `spawn_pond_depth` 3), its middle
-`spawn_pond_near` (14) to `spawn_pond_far` (70) tiles from spawn, but never inside the
-flat spawn area (`spawn_flat_radius` 30) or its banks, so in practice about 42 tiles
+(`spawn_pond` on, `spawn_pond_width` 24, `spawn_pond_depth` 6; Phase 115e, was 10 and 3,
+"a puddle"), its middle `spawn_pond_near` (14) to `spawn_pond_far` (90) tiles from spawn, but never inside the
+flat spawn area (`spawn_flat_radius` 30) or its banks, so in practice about 50 tiles
 out; nearest spot first, both sides; if the ground is too steep everywhere, it tries again allowing twice
 `pond_max_slope`. A new character's first drink.
 

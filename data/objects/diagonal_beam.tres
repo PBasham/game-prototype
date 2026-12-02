@@ -7,6 +7,9 @@
 script = ExtResource("2_a36ds")
 frames = ExtResource("1_8u8lg")
 style = 2
+detail = 2
+joins = 3
+overdraw_px = 2
 flips = false
 health = 1.0
 drop_item = &"diagonal_beam"

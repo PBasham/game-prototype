@@ -62,6 +62,10 @@ var sky_scale := PackedFloat32Array()
 var object_solid := PackedByteArray()
 var object_h := PackedByteArray()
 
+## Phase 115e: rows added above the area that's shown, so sunlight coming down from
+## open sky above it is counted (cropped off the outputs after the run).
+var pad_top := 0
+
 # --- outputs ---
 ## rect.size.x * rect.size.y * 4 bytes, FORMAT_RGBA8 (RGB torches, A sky).
 var bytes := PackedByteArray()
@@ -80,6 +84,7 @@ func run() -> void:
 		var out: Dictionary = step.call("run", _inputs())
 		bytes = out["bytes"]
 		solid_bytes = out["solid"]
+		_crop()
 		usec = Time.get_ticks_usec() - t
 		return
 	var w := rect.size.x
@@ -142,13 +147,21 @@ func run() -> void:
 	# step multiplies by the decay of the tile it moves into.
 	var mult := PackedFloat32Array()
 	mult.resize(w * h)
-	for i in w * h:
-		if solid_at[i] == 1:
-			mult[i] = solid_decay
-		elif not sky_floor.is_empty() and i / w >= sky_floor[i % w] - ground_above + cave_air_below:
-			mult[i] = cave_air_decay  # a cave: daylight dies out soon
-		else:
-			mult[i] = air_decay
+	# Phase 115e: like Terraria, walls don't eat light. Air fades at cave_air_decay only
+	# when it's covered (a block somewhere above it in its column) and deep enough: an
+	# open ravine or shaft fades like any air.
+	var covered := PackedByteArray()
+	covered.resize(w)
+	for y in h:
+		for x in w:
+			var i := y * w + x
+			if solid_at[i] == 1:
+				covered[x] = 1
+				mult[i] = solid_decay
+			elif covered[x] == 1 and not sky_floor.is_empty() and y >= sky_floor[x] - ground_above + cave_air_below:
+				mult[i] = cave_air_decay  # a cave: daylight dies out soon
+			else:
+				mult[i] = air_decay
 	for _round in 2:
 		for y in h:
 			var row := y * w
@@ -183,7 +196,19 @@ func run() -> void:
 			bytes[i * 4 + ch] = int(clampf(l, 0.0, 1.0) * 255.0 + 0.5)
 		bytes[i * 4 + 3] = int(clampf(light[i], 0.0, 1.0) * 255.0 + 0.5)
 		solid_bytes[i] = 255 if solid_at[i] == 1 else 0
+	_crop()
 	usec = Time.get_ticks_usec() - t
+
+
+## Drops the pad_top rows: the outputs cover rect without them.
+func _crop() -> void:
+	if pad_top <= 0:
+		return
+	var w := rect.size.x
+	bytes = bytes.slice(pad_top * w * 4)
+	solid_bytes = solid_bytes.slice(pad_top * w)
+	rect = Rect2i(rect.position.x, rect.position.y + pad_top, w, rect.size.y - pad_top)
+	pad_top = 0
 
 
 ## Everything the C++ LightStep needs, as a Dictionary.

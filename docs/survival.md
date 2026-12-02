@@ -105,7 +105,7 @@ A fourth bar under hunger (`Player`, "Thirst" exports):
 | `thirst_run_multiplier` | 1.5 | Running makes you thirsty this much faster |
 | `parched_damage`, `parched_interval` | 1, 3 | At 0 thirst: no health regen, and 1 damage every 3 seconds |
 
-Sleeping uses thirst like hunger. With the world's Thirst option off, the bar stays full.
+Sleeping uses thirst like hunger. With the world's Thirst option off, there's no thirst bar (Phase 115e; the hunger bar likewise when Hunger is off).
 
 **Water bottles (Phase 80: sips):** a bottle of water holds sips (`ItemData.charges`);
 each sip is +20 thirst (`SIP_THIRST` in `tools/make_items.gd`, the items' `thirst_value`).

@@ -7,6 +7,8 @@
 script = ExtResource("2_qr11x")
 frames = ExtResource("1_rf8r5")
 style = 2
+detail = 2
+joins = 2
 flips = false
 health = 1.0
 drop_item = &"cross_beam"

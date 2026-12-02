@@ -272,8 +272,11 @@ static func create(char_name: String) -> CharacterData:
 
 
 ## Spells everyone knows from the start: the gathering spells (tools are spells; R and
-## Ctrl + R take them in hand). Empower makes them stronger.
-const STARTING_SPELLS: Array[StringName] = [&"mining_spell", &"chopping_spell", &"shaping_spell", &"command"]
+## Ctrl + R take them in hand). Empower makes them stronger. Phase 115e: Command isn't
+## one: it comes with your first summon spell (SUMMON_CASTS).
+const STARTING_SPELLS: Array[StringName] = [&"mining_spell", &"chopping_spell", &"shaping_spell"]
+## Spells that call something you can direct: learning the first one teaches Command.
+const SUMMON_CASTS: Array[int] = [SpellData.Cast.SUMMON, SpellData.Cast.ANIMATE, SpellData.Cast.DANCE]
 ## Items a new character starts with (first hotbar slots).
 const STARTING_ITEMS: Array = [[&"copper_dagger", 1]]
 
@@ -549,6 +552,11 @@ func learn_spell(spell_id: StringName) -> void:
 		known_spells.append(spell_id)
 		magic_changed.emit()
 		spell_learned.emit(spell_id)
+		if not knows(&"command"):
+			var spell := ItemData.find(ItemData.spell_key(spell_id)) as SpellData
+			if spell and spell.cast in SUMMON_CASTS:
+				learn_spell(&"command")
+				_give_command_slot()
 
 
 ## Phase 113: writes a journal line (once per entry id). False if already written.

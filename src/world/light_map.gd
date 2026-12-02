@@ -60,6 +60,10 @@ var _solid_bytes := PackedByteArray()
 ## cliff, under an overhang) shows the sky and lets sunlight in; with a back wall it stays
 ## shaded; deeper it's underground. Generated ground has back walls from 4 tiles down.
 @export var sky_depth_tiles := 20
+## Phase 115e: when the area being lit starts below the open sky, this much more above
+## it (at most, in tiles) is lit too, so sunlight down a ravine or shaft from above the
+## screen still reaches it.
+@export var light_from_above_tiles := 128
 ## Minimum seconds between recomputes.
 @export var min_interval := 0.12
 ## Each new light map fades in over the last one over this long, so moving lights
@@ -239,6 +243,17 @@ func _make_job() -> LightJob:
 	if rect.size.x <= 0:
 		return null
 	var job := LightJob.new()
+	# Sunlight from above the loaded area: start the work high enough to include the
+	# open sky over it (cropped off again after the run).
+	var top_ground := rect.position.y
+	for x in rect.size.x:
+		top_ground = mini(top_ground, _surface(rect.position.x + x))
+	var pad := 0
+	if top_ground < rect.position.y:
+		var S := ChunkData.SIZE
+		pad = mini(ceili(float(rect.position.y - top_ground + 1) / S) * S, ceili(float(light_from_above_tiles) / S) * S)
+	rect = Rect2i(rect.position.x, rect.position.y - pad, rect.size.x, rect.size.y + pad)
+	job.pad_top = pad
 	job.rect = rect
 	job.sky_floor.resize(rect.size.x)
 	job.sky_scale.resize(rect.size.x)
@@ -282,10 +297,31 @@ func _make_job() -> LightJob:
 	for cy in count.y:
 		for cx in count.x:
 			var chunk := world.data.peek_chunk(first + Vector2i(cx, cy))
+			if chunk == null and cy * ChunkData.SIZE < pad:
+				# Above the loaded area and not in memory: open sky above the ground.
+				var fake := _fake_chunk(first + Vector2i(cx, cy))
+				var no_walls := PackedInt32Array()
+				no_walls.resize(ChunkData.AREA)
+				job.blocks.append(fake)
+				job.walls.append(no_walls)
+				job.objects.append(PackedInt32Array())
+				continue
 			job.blocks.append(chunk.blocks if chunk else PackedInt32Array())
 			job.walls.append(chunk.walls if chunk else PackedInt32Array())
 			job.objects.append(chunk.objects if chunk else PackedInt32Array())
 	return job
+
+
+## A chunk that isn't in memory, as blocks: air above the natural ground, solid below.
+func _fake_chunk(coord: Vector2i) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(ChunkData.AREA)
+	for x in ChunkData.SIZE:
+		var ground := _surface(coord.x * ChunkData.SIZE + x)
+		for y in ChunkData.SIZE:
+			if coord.y * ChunkData.SIZE + y >= ground:
+				out[y * ChunkData.SIZE + x] = -1
+	return out
 
 
 ## Around the real light map: sky light above the natural ground, dark below, so

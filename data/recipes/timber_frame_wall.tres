@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_emkqc"]
+
+[resource]
+script = ExtResource("1_emkqc")
+station = &"workbench"
+tab = "Building"
+inputs = Dictionary[StringName, int]({
+&"wood": 1
+})
+output = &"timber_frame_wall"
+output_count = 4
+id = &"timber_frame_wall"
+display_name = "Timber Frame Wall"

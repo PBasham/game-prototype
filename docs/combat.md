@@ -92,9 +92,10 @@ More forms as more slimes are added (add them to `summon_enemy_ranks`, raise the
 node's `max_rank`). It shares the summon limit with the Forest Spirit (one, two with
 the Pendant).
 
-**Command** (Phase 73, `data/spells/command.tres`, `SpellData.Cast.COMMAND`): everyone
-knows it and it starts on the **middle mouse** quick slot (`CharacterData.MIDDLE`; old
-characters get it once, if the slot is free). Cast it at an enemy (within 2 tiles of the
+**Command** (Phase 73, `data/spells/command.tres`, `SpellData.Cast.COMMAND`): learned
+with your first summon spell (Phase 115e, Patrick: `CharacterData.SUMMON_CASTS`, summon,
+animate and dance spells), and put on the **middle mouse** quick slot
+(`CharacterData.MIDDLE`) if it's free. Characters from before keep it. Cast it at an enemy (within 2 tiles of the
 cursor): "Target!", a red reticle over it, and every summon goes after it instead of the
 nearest (`World.command_summons`, `summon_target`, `commanded_target`; the slime while
 it's within `SUMMON_LEASH_TILES` of it, familiars within twice their `summon_tiles`).

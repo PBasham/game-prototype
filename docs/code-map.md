@@ -620,7 +620,10 @@ saves still load.
 | Running | `src/world/prologue/prologue.gd` (`Prologue`: furniture, clock, peaceful, areas, `locked`, `checkpoint`, `triggered`); `World.prologue`, `World.locked` (in `_damage_tile`, `request_set_shape`; `PlantLayer.request_hit_tree`; `ItemUser` placing), `respawn_position`; `WorldInfo.prologue()`; `Journal.write_entry`; data/journal `prologue_*` (trigger `area`) |
 | Starting it | main menu Dev "Prologue", console `prologue`, `-- --world=prologue` (all with `Prologue.test_character()`, a new character's kit) |
 | F6 rebuild (114b) | `World.regenerate` → `Prologue.reload` (restarts with `reload_at`, put back in `start`); `PrologueMap.load_scene` reads from disk (`CACHE_MODE_IGNORE`) |
-| Beams | data/objects, data/items, data/recipes `beam`, `cross_beam`, `diagonal_beam`, `diagonal_beam_left`; art `tools/make_item_art.gd -- --beams` |
+| Beams | data/objects, data/items, data/recipes `beam`, `cross_beam`, `diagonal_beam`, `diagonal_beam_left`; art `python3 tools/make_timber_art.py` (Phase 115e, `--force` overwrites); joining frames `ObjectDef.joins`, `ObjectLayer.join_frame`; diagonals overlap their tile `ObjectDef.overdraw_px` |
+| Timber Frame Wall | `data/walls/timber_frame_wall.tres`, item and recipe `timber_frame_wall` (make_items), texture `assets/terrain/timber_frame_wall.png` (make_timber_art.py); wall-only items place with either button (`ItemUser`, PLACE_WALL) |
+| Command learned with the first summon | `CharacterData.SUMMON_CASTS`, `learn_spell` |
+| Status panel rows (hunger, thirst hidden when off) | `Hud` `_status` meta `kinds`, `_draw_status` |
 | Tests | `tests/unit/test_prologue.gd` |
 | Docs | docs/prologue.md |
 
@@ -1181,7 +1184,8 @@ compiles godot-cpp (several minutes); after that only our files.
 
 | Change | Where |
 | --- | --- |
-| Daylight fades fast in caves | `LightMap.cave_air_decay`, `cave_air_below_tiles`; `LightJob` (sky pass `mult`) |
+| Daylight fades fast in caves | `LightMap.cave_air_decay`, `cave_air_below_tiles`; `LightJob` (sky pass `mult`: only under cover, Phase 115e; C++ the same in `light_step.cpp`) |
+| Sunlight from above the lit area | `LightMap.light_from_above_tiles`, `_make_job` (pads the rect up, `_fake_chunk` for chunks not in memory); `LightJob.pad_top`, `_crop` |
 
 ## Phase 59: turn log walls
 

@@ -358,6 +358,24 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 115e: playtest fixes (branch phase-115e-playtest-fixes)**
+- [ ] A ravine or a shaft open to the sky, even with its natural back walls: light comes
+      down it and fades gradually over many tiles (like Terraria), not within a few.
+- [ ] A cave with rock above it (covered) still goes dark quickly past its entrance.
+- [ ] Stand in or above a ravine, then move down a little: the ravine's light doesn't
+      suddenly drop (the light now counts sunlight from above the screen).
+- [ ] Near the ocean, fly up and down past the sea surface: the water's light stays steady.
+- [ ] Beams: place a column of Beams (caps top and bottom), a row of Cross Beams (caps
+      left and right), a run of Diagonal Beams (one solid brace, no pinching where tiles
+      meet). Where a beam touches a block or another beam, no cap: it runs into it.
+- [ ] Timber Frame Wall: Workbench, 1 wood makes 4. Left or right click places it. Posts,
+      rails, plain plaster panels and boards below.
+- [ ] New character: no Command spell, middle mouse empty. Learn Summon Slime (or Animate
+      Weapon): Command is learned and goes on the middle mouse. Old characters keep it.
+- [ ] Prologue (Dev, Prologue): no Command spell.
+- [ ] World with hunger off: no hunger bar; thirst off: no thirst bar; the panel shrinks.
+- [ ] New world: the spawn pond is a real pond now, about 24 wide and 6 deep.
+
 **Phase 115d: no light from back walls (branch phase-115d-no-wall-glow)**
 - [ ] A sealed room with back walls above ground is dark by day without torches; light
       comes in through a door, a gap or a broken back wall; torches light it as before.

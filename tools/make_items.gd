@@ -473,6 +473,10 @@ func _items() -> Array[ItemData]:
 		beam.places_object = f[0]
 		beam.place_area_max = 1
 		out.append(beam)
+	# Phase 115e: a timber-frame back wall (wall only: left or right click places it).
+	var timber := _block(&"timber_frame_wall", "Timber Frame Wall", "A back wall of wooden framing and plaster panels.", &"timber_frame_wall")
+	timber.places_block = &""
+	out.append(timber)
 	var acorn := _small(&"tree_seed", "Sapling", "From pine trees. Plant on grass to grow a pine.")
 	acorn.kind = ItemData.Kind.SEED
 	acorn.plants = &"tree"
@@ -1332,6 +1336,12 @@ func _objects() -> Array[ObjectDef]:
 		b.drop_item = id
 		b.flips = false
 		b.frames = load("res://assets/objects/%s.png" % id) as Texture2D
+		# Phase 115e: timber-frame art (detail 2) that joins along its line, with caps.
+		b.detail = 2
+		b.joins = {&"beam": ObjectDef.Joins.VERTICAL, &"cross_beam": ObjectDef.Joins.HORIZONTAL,
+			&"diagonal_beam": ObjectDef.Joins.RISING_RIGHT, &"diagonal_beam_left": ObjectDef.Joins.RISING_LEFT}[id]
+		if id in [&"diagonal_beam", &"diagonal_beam_left"]:
+			b.overdraw_px = 2  # overlaps at the corners instead of pinching
 		out.append(b)
 	return out
 
@@ -1554,6 +1564,8 @@ func _recipes() -> Array[RecipeData]:
 		[&"cross_beam", &"workbench", {&"wood": 1}, &"cross_beam", 2, []],
 		[&"diagonal_beam", &"workbench", {&"wood": 1}, &"diagonal_beam", 2, []],
 		[&"diagonal_beam_left", &"workbench", {&"wood": 1}, &"diagonal_beam_left", 2, []],
+		# Phase 115e: timber frame wall (4 from a wood, like Terraria's walls).
+		[&"timber_frame_wall", &"workbench", {&"wood": 1}, &"timber_frame_wall", 4, []],
 		# Workbench.
 		[&"chest", &"workbench", {&"wood": 8, &"copper_bar": 2}, &"chest", 1, []],
 		[&"door", &"workbench", {&"wood": 6}, &"door", 1, []],
@@ -1813,6 +1825,7 @@ const RECIPE_TABS := {
 	&"stone_bricks": "Bricks",
 	&"table": "Furniture",
 	&"tall_bookshelf": "Furniture",
+	&"timber_frame_wall": "Building",
 	&"torch_from_slime": "Furniture",
 	&"water_clay_bottle": "Items",
 	&"water_clay_flask": "Items",

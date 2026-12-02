@@ -21,10 +21,15 @@ func after_each() -> void:
 	Game.world_info = null
 
 
-func test_everyone_has_command_on_the_middle_mouse() -> void:
+func test_command_comes_with_the_first_summon_spell() -> void:
 	var c := CharacterData.create("Test")
-	assert_true(c.knows(&"command"))
-	assert_eq(c.quick_spell(CharacterData.MIDDLE), &"command")
+	assert_false(c.knows(&"command"), "Phase 115e: not from the start")
+	assert_eq(c.quick_spell(CharacterData.MIDDLE), &"")
+	c.learn_spell(&"arrow_shot")
+	assert_false(c.knows(&"command"), "not from an attack spell")
+	c.learn_spell(&"summon_slime")
+	assert_true(c.knows(&"command"), "a summon spell teaches it")
+	assert_eq(c.quick_spell(CharacterData.MIDDLE), &"command", "on the middle mouse button")
 	assert_true(InputMap.has_action(&"quick_m"), "the middle mouse button's action")
 	var ev := InputMap.action_get_events(&"quick_m")[0] as InputEventMouseButton
 	assert_eq(ev.button_index, MOUSE_BUTTON_MIDDLE)

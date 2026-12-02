@@ -363,4 +363,5 @@ or .ogg); the generator never overwrites without `--force`.
 | `sounds/{crossbow_shot,cast_crossbow}.wav` | **Placeholder** (`tools/make_sounds.gd`, Phase 101) |
 | `items/{icons,held}/{wrench,wire,actuator,lever,button}.png`, `objects/{lever,lever_on,button}.png` | **Placeholder** (`tools/make_wiring_art_105.py`, Phase 105) |
 | `sounds/{lever,wire_trigger,wire_place}.wav` | **Placeholder** (`tools/make_sounds.gd`, Phase 105) |
-| `items/{icons,held}/{beam,cross_beam,diagonal_beam,diagonal_beam_left}.png`, `objects/{beam,cross_beam,diagonal_beam,diagonal_beam_left}.png` | **Placeholder** (`tools/make_item_art.gd --beams`, Phase 114) |
+| `items/{icons,held}/{beam,cross_beam,diagonal_beam,diagonal_beam_left}.png`, `objects/{beam,cross_beam,diagonal_beam,diagonal_beam_left}.png` | **Placeholder**, timber-frame look from Patrick's reference (`python3 tools/make_timber_art.py`, Phase 115e; icons and strips: alone, first end, middle, last end; diagonals 24x24 frames that overlap their tile). Held sprites still from `make_item_art.gd --beams` |
+| `terrain/timber_frame_wall.png` (128x128 seamless), `items/icons/timber_frame_wall.png`, `items/held/timber_frame_wall.png` | **Placeholder**: posts, rails, plain plaster panels and board wainscot (`tools/make_timber_art.py`, Phase 115e) |

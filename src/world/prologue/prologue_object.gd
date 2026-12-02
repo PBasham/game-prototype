@@ -49,8 +49,9 @@ func _draw() -> void:
 	var w := maxi(_def.width_tiles, 1) if _def.style == ObjectDef.Style.FURNITURE else 1
 	var h := maxi(_def.height_tiles, 1)
 	var d := maxi(_def.detail, 1)
-	var src := Rect2(_def.frame * w * 8 * d, 0, w * 8 * d, h * 8 * d)
-	var dst := Rect2(0, -(h - 1) * 8, w * 8, h * 8)
+	var m := _def.overdraw_px
+	var src := Rect2(_def.frame * (w * 8 + 2 * m) * d, 0, (w * 8 + 2 * m) * d, (h * 8 + 2 * m) * d)
+	var dst := Rect2(0, -(h - 1) * 8, w * 8, h * 8).grow(m)
 	if facing_left:
 		draw_set_transform(Vector2(w * 8, 0), 0.0, Vector2(-1, 1))
 	draw_texture_rect_region(_def.frames, dst, src)

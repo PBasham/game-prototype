@@ -137,6 +137,10 @@ func draw_chunk(view: ChunkObjects) -> void:
 			var d := def.detail
 			var dest := Rect2(x, (ly - h + 1) * TILE, sw, h * TILE)
 			var src := Rect2(frame * sw * d, 0, sw * d, h * TILE * d)
+			if def.overdraw_px > 0:
+				var m := def.overdraw_px
+				dest = dest.grow(m)
+				src = Rect2(frame * (sw + 2 * m) * d, 0, (sw + 2 * m) * d, (h * TILE + 2 * m) * d)
 			if def.style == ObjectDef.Style.FURNITURE and world.is_flipped(origin + Vector2i(lx, ly)):
 				# Placed facing left: mirrored around its footprint.
 				view.draw_set_transform(Vector2(dest.position.x * 2.0 + dest.size.x, 0), 0.0, Vector2(-1, 1))
@@ -579,6 +583,43 @@ static func shelf_color(it: ItemData) -> Color:
 	return c
 
 
+## Phase 115e: a beam's frame from what's at each end of its line: 0 alone, 1 first end
+## (top, left, lower), 2 middle, 3 last end. An end joins (no cap, the art runs on) where
+## it meets the same beam, another beam or a solid block, so it looks built in.
+func join_frame(joins: ObjectDef.Joins, tile: Vector2i, id: int) -> int:
+	var step: Vector2i = {ObjectDef.Joins.VERTICAL: Vector2i(0, 1), ObjectDef.Joins.HORIZONTAL: Vector2i(1, 0),
+		ObjectDef.Joins.RISING_RIGHT: Vector2i(1, -1), ObjectDef.Joins.RISING_LEFT: Vector2i(-1, -1)}[joins]
+	var prev := _joins_at(tile, -step, id)
+	var next := _joins_at(tile, step, id)
+	if prev and next:
+		return 2
+	if next:
+		return 1
+	if prev:
+		return 3
+	return 0
+
+
+## True if a beam's end toward `dir` meets something it joins: the next tile along (or,
+## for a diagonal, either tile beside that corner) holds a beam or a solid block.
+func _joins_at(tile: Vector2i, dir: Vector2i, id: int) -> bool:
+	var spots: Array[Vector2i] = [tile + dir]
+	if dir.x != 0 and dir.y != 0:
+		spots.append(tile + Vector2i(dir.x, 0))
+		spots.append(tile + Vector2i(0, dir.y))
+	for t in spots:
+		var o := world.data.get_object(t.x, t.y)
+		if o == id:
+			return true
+		if o > 0:
+			var od := world.objects.def(o) as ObjectDef
+			if od and od.joins != ObjectDef.Joins.NONE:
+				return true
+		if world.is_solid(t):
+			return true
+	return false
+
+
 ## Which frame of the strip an object shows at a tile.
 func frame_for(def: ObjectDef, tile: Vector2i, id: int) -> int:
 	match def.style:
@@ -601,6 +642,8 @@ func frame_for(def: ObjectDef, tile: Vector2i, id: int) -> int:
 				return 2
 			return 3
 		ObjectDef.Style.FURNITURE:
+			if def.joins != ObjectDef.Joins.NONE:
+				return join_frame(def.joins, tile, id)
 			if def.fill_look == ObjectDef.FillLook.FRAMES:
 				var inv := world.container_at(tile)
 				return roundi((inv.fill() if inv else 0.0) * 10.0)  # 0% to 100% in 10% steps

@@ -45,6 +45,13 @@ enum Style {
 @export var width_tiles := 1
 ## Which frame of the strip to show (a door's open version uses frame 1).
 @export var frame := 0
+## Phase 115e: 1x1 pieces that join their own kind in a line (beams). The strip then has
+## four frames: alone, first end, middle, last end (top or left or lower end first).
+enum Joins { NONE, VERTICAL, HORIZONTAL, RISING_RIGHT, RISING_LEFT }
+@export var joins := Joins.NONE
+## World pixels its art reaches past its tile on every side (the strip's frames are that
+## much bigger): diagonal beams overlap at the corners so the line doesn't pinch.
+@export var overdraw_px := 0
 ## Needs solid blocks or platforms under its whole bottom row. Those blocks can't be
 ## mined while it stands.
 @export var needs_floor := false

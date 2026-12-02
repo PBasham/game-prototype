@@ -161,14 +161,20 @@ Dictionary LightStep::run(const Dictionary &in) {
 		}
 	}
 
+	// Phase 115e: walls don't eat light; cave fade only under cover (a block above).
 	std::vector<float> mult(n);
-	for (int i = 0; i < n; i++) {
-		if (solid_at[i] == 1) {
-			mult[i] = float(solid_decay);
-		} else if (have_floor && i / w >= sky_floor[i % w] - ground_above + cave_air_below) {
-			mult[i] = float(cave_air_decay);
-		} else {
-			mult[i] = float(air_decay);
+	std::vector<uint8_t> covered(w, 0);
+	for (int y = 0; y < h; y++) {
+		for (int x = 0; x < w; x++) {
+			int i = y * w + x;
+			if (solid_at[i] == 1) {
+				covered[x] = 1;
+				mult[i] = float(solid_decay);
+			} else if (covered[x] && have_floor && y >= sky_floor[x] - ground_above + cave_air_below) {
+				mult[i] = float(cave_air_decay);
+			} else {
+				mult[i] = float(air_decay);
+			}
 		}
 	}
 	auto step = [&](int to, int from) -> double {

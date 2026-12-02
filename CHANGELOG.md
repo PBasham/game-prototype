@@ -13,9 +13,12 @@ the version also goes in `project.godot` (`application/config/version`).
   in Settings.
 - **Well Fed, Hungry and Thirsty:** eating and drinking well makes your mana refill
   faster; going hungry or thirsty weakens your spells and slows mining and chopping.
-- A small pond is always near where you start.
+- A pond is always near where you start.
 - **Beams:** Beam, Cross Beam and two Diagonal Beams, wooden supports to decorate mines
-  and buildings. You walk past them. Workbench, 2 from a piece of wood.
+  and buildings, in a timber-frame look: pieces in a line join up with caps at the ends.
+  You walk past them. Workbench, 2 from a piece of wood.
+- **Timber Frame Wall:** a back wall of wooden posts, braces and plaster panels.
+  Workbench, 4 from a piece of wood.
 - **Body type** on the New Character page: Masculine or Feminine. The feminine Scholar
   has her own drawn body, and copper and iron armor are fitted to it.
 - **Ten new hairstyles:** Buzz, Side Part, Spiky, Curly, Shaggy, Bob, Long, Ponytail,
@@ -36,6 +39,10 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Sunlight now comes down open ravines and shafts, fading gradually, even past their
+  back walls; covered caves still go dark quickly.
+- You learn the **Command** spell with your first summon spell instead of starting with it.
+- Worlds without hunger or thirst don't show those bars.
 - Back walls no longer glow with daylight: a closed room is dark inside until light gets
   in through an opening or you light a torch.
 - Sunlight reaches open air near the surface: a hole dug into a hillside with its back
@@ -82,6 +89,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rock from under water stays dry (an air pocket you can breathe in).
 
 ### Fixed
+- The ground no longer darkens when you move down a little near a ravine or the sea.
 - Water that flowed on its own (into a room you dug, out of a place it drained) wasn't
   drawn until you mined or placed something: rooms looked dry while you swam in them.
 - Big frame drops while exploring, worst by the ocean: the world map was building the

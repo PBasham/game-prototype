@@ -2,6 +2,26 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-01: Phase 115e, playtest fixes
+
+- **Lighting (Patrick: "walls shouldn't absorb the light"):** like Terraria, walls never
+  eat light; they just aren't a sunlight source. Air open to the sky above (a ravine, a
+  shaft) fades at `air_decay`; the fast cave fade only applies under cover. Patrick
+  approved this fix. `solid_decay` stays 0.8.
+- **Darkening when moving down** (Patrick's P2/P3; I wrongly blamed rain first): the
+  light was only worked out over the loaded area, so open sky just above it didn't count.
+  Now the work starts up to `light_from_above_tiles` (128) higher.
+- **Beams:** timber-frame art like Patrick's reference, thicker (Patrick, twice); diagonals
+  overlap their tile so a run is one solid brace. Ends get caps, except where they meet
+  another beam or a solid block: there they run on, looking built in (Patrick).
+- **Timber Frame Wall** (Patrick: "add that nice type of backwall"; material undecided):
+  Claude's default is wood, 1 makes 4 at the Workbench (like Terraria's walls). No braces
+  on its plaster panels (Patrick).
+- **Command:** learned with your first summon spell, not from the start (Patrick).
+- **Depth Meter:** later phase, recipe includes copper wire (Patrick); noted in backlog.
+- **Spawn pond:** 24 wide, 6 deep (was a puddle; Patrick OK'd).
+- **Hunger and thirst bars** hidden when the world turns them off (Patrick).
+
 ## 2026-12-01: Phase 115d, no light from back walls
 
 - **Patrick:** nothing gives light unless it's sunlight reaching it (open air, a back wall

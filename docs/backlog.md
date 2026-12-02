@@ -43,3 +43,10 @@ brief and his go. Newest at the bottom of each section.
   hundreds of thousands of pixels, so only a window round the player can run, and the
   edges of that window (sea refill, saving back to tiles) were the hardest part. The
   code is in git history (Phase 110b, branch phase-110b-pixel-water-fixes).
+
+## Tools and gear
+
+- **Depth Meter** (Patrick, 2026-12-01; planned for a later phase): shows the depth
+  layer and tiles above or below sea level ("Caverns, 74 below") while it's anywhere in
+  your inventory. Recipe: copper, copper wire and glass (needs Copper Wire to exist;
+  amounts to be decided). The F3 overlay shows depth for dev only.

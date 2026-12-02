@@ -174,9 +174,11 @@ func test_dug_out_air_underground_isnt_sky() -> void:
 	assert_lt(at.call(6, ChunkData.SIZE + 21), 30, "a dug pocket 20 tiles down is dark")
 
 
-func test_daylight_dies_out_down_a_shaft() -> void:
+func test_daylight_fades_down_an_open_shaft() -> void:
 	# Ground at row SIZE; a shaft 4 wide dug straight down from it, 3 chunks deep, with
-	# back walls (a cave). Daylight lights its top, but not far down.
+	# back walls. Phase 115e: walls don't eat light (Terraria), so it fades like air:
+	# lit at the top, dimmer 30 down, dark deep down. A walled pocket off to the side,
+	# under the rock, is a covered cave and fades much faster.
 	var stone := blocks.index_of(&"stone")
 	var dirt_wall := TileTypes.new(&"walls").index_of(&"dirt_wall")
 	var sky := PackedInt32Array()
@@ -192,9 +194,13 @@ func test_daylight_dies_out_down_a_shaft() -> void:
 	for y in ChunkData.SIZE:
 		for x in range(14, 18):
 			rock[y * ChunkData.SIZE + x] = WorldData.AIR
+	var top := rock.duplicate()
+	for y in range(8, 14):
+		for x in range(18, 30):
+			top[y * ChunkData.SIZE + x] = WorldData.AIR  # a side pocket, covered
 	var job := LightJob.new()
 	job.rect = Rect2i(0, 0, ChunkData.SIZE, ChunkData.SIZE * 4)
-	job.blocks = [sky, rock, rock, rock]
+	job.blocks = [sky, top, rock, rock]
 	job.walls = [no_walls, walled, walled, walled]
 	job.sky_floor.resize(ChunkData.SIZE)
 	job.sky_floor.fill(ChunkData.SIZE)
@@ -203,12 +209,19 @@ func test_daylight_dies_out_down_a_shaft() -> void:
 	job.solid.resize(table.size())
 	for i in table.size():
 		job.solid[i] = 1 if table[i] == TileDef.Collision.SOLID else 0
-	job.run()
-	var w := ChunkData.SIZE
-	var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 4 + 3]
-	assert_gt(at.call(15, ChunkData.SIZE + 3), 150, "the top of the shaft is lit")
-	assert_lt(at.call(15, ChunkData.SIZE + 30), 20, "30 tiles down it's dark")
-	assert_lt(at.call(15, ChunkData.SIZE * 3 + 20), 3, "deep down: black")
+	for native in [false, true]:
+		if native and not ClassDB.class_exists(&"LightStep"):
+			continue
+		job.use_native = native
+		job.run()
+		var w := ChunkData.SIZE
+		var at := func(x: int, y: int) -> int: return job.bytes[(y * w + x) * 4 + 3]
+		var shaft_10 := at.call(15, ChunkData.SIZE + 10) as int
+		assert_gt(at.call(15, ChunkData.SIZE + 3), 150, "the top of the shaft is lit")
+		assert_gt(at.call(15, ChunkData.SIZE + 30), 50, "30 tiles down it's dimmer but lit")
+		assert_lt(at.call(15, ChunkData.SIZE + 30), shaft_10, "and darker than 10 down")
+		assert_lt(at.call(15, ChunkData.SIZE * 3 + 20), 20, "deep down: dark")
+		assert_lt(at.call(28, ChunkData.SIZE + 10), shaft_10 / 3, "the covered side pocket fades fast")
 
 
 func test_torches_light_a_dark_cave_warm() -> void:
@@ -483,3 +496,44 @@ func test_wall_less_air_near_the_surface_is_sky() -> void:
 	job.ground_above = lm_depth
 	job.run()
 	assert_lt(at.call(16, ChunkData.SIZE + 8), 60, "a walled cave under the ground isn't lit by walled_sky")
+
+
+## Phase 115e: an area that starts below the open sky still gets the sunlight coming
+## down a shaft from above it (pad_top rows are lit too, then cropped off).
+func test_sunlight_from_above_the_loaded_area() -> void:
+	var stone := blocks.index_of(&"stone")
+	var sky := PackedInt32Array()
+	sky.resize(ChunkData.AREA)
+	var rock := PackedInt32Array()
+	rock.resize(ChunkData.AREA)
+	rock.fill(stone)
+	for y in ChunkData.SIZE:
+		for x in range(14, 18):
+			rock[y * ChunkData.SIZE + x] = WorldData.AIR
+	var none := PackedInt32Array()
+	none.resize(ChunkData.AREA)
+	var table := blocks.collision_table()
+	var make := func(top_chunk: int, pad: int) -> LightJob:
+		var job := LightJob.new()
+		var all: Array[PackedInt32Array] = [sky, rock, rock]
+		for c in range(top_chunk, all.size()):
+			job.blocks.append(all[c])
+			job.walls.append(none)
+		job.rect = Rect2i(0, top_chunk * ChunkData.SIZE, ChunkData.SIZE, ChunkData.SIZE * job.blocks.size())
+		job.pad_top = pad
+		job.sky_floor.resize(ChunkData.SIZE)
+		job.sky_floor.fill(ChunkData.SIZE - job.rect.position.y)
+		job.solid.resize(table.size())
+		for i in table.size():
+			job.solid[i] = 1 if table[i] == TileDef.Collision.SOLID else 0
+		job.run()
+		return job
+	var whole: LightJob = make.call(0, 0)
+	var padded: LightJob = make.call(0, ChunkData.SIZE)
+	var bare: LightJob = make.call(1, 0)
+	assert_eq(padded.rect, bare.rect, "cropped back to the shown area")
+	var w := ChunkData.SIZE
+	var i := (10 * w + 15) * 4 + 3  # 10 tiles down the shaft
+	assert_eq(padded.bytes[i], whole.bytes[i + ChunkData.AREA * 4], "same light as lighting it all")
+	assert_gt(padded.bytes[i], 100, "the shaft is lit from above")
+	assert_lt(bare.bytes[i], padded.bytes[i], "without the pad it would be dark")
