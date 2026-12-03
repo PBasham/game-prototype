@@ -1,6 +1,6 @@
 # Architecture refactoring roadmap
 
-Status: **Technical audit complete; consolidation and design review pending**  
+Status: **Target architecture drafted; developer and Claude review pending**  
 Last updated: 2026-12-03  
 Audit baseline: [b1846a8](https://github.com/PBasham/game-prototype/tree/b1846a8e4681ced1406b4b52d425521b6e0212b4)
 
@@ -33,11 +33,12 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [x] Review persistence, migrations, save failure recovery and character/world consistency (static review; see [audit Part 4](architecture-audit.md#part-4--persistence-and-save-architecture)).
 - [x] Review UI, input, animation, audio and presentation boundaries (static review; see [audit Part 5](architecture-audit.md#part-5--ui-input-and-presentation)).
 - [x] Review test coverage, CI, development tooling and performance evidence (static review and retrieved CI logs; see [audit Part 6](architecture-audit.md#part-6-testing-ci-tooling-and-performance)).
-- [ ] Consolidate findings with severity, source references, trade-offs and keep/refactor recommendations.
+- [x] Consolidate findings with severity, source references, trade-offs and keep/refactor recommendations in [architecture audit](architecture-audit.md).
+- [x] Draft cohesive [target architecture](target-architecture.md), including ownership, dependencies, multiplayer, persistence and proposed migration phases.
 - [ ] Discuss findings with developer; obtain Claude's independent challenge.
 - [ ] Agree on target architecture and dependency-ordered roadmap; update design and decision docs.
 
-**Next action:** Consolidate the proposed target architecture and dependency order; discuss with developer and obtain Claude's independent challenge. Technical source review complete; existing CI logs reviewed, not independently executed.
+**Next action:** Review [target architecture](target-architecture.md) with the developer and obtain Claude's independent source-backed challenge; reconcile disagreements and finalize phase order before implementation.
 
 ## Goal 1 — Establish a safe engineering baseline
 
@@ -152,4 +153,4 @@ Developer direction: current water is temporary and unsatisfactory; experimental
 - [World save replacement](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/world/world_save.gd#L62-L88) deletes prior save before rename; test failure recovery.
 - Preserve Registry, resource definitions, existing tests, chunk data/generation separation, and existing useful world mutation boundaries unless deeper evidence warrants change.
 
-Implementation goals and ordering are provisional until Goal 0 is complete. No gameplay code has been changed as part of this audit.
+Implementation goals and ordering are provisional until Goal 0 is complete. The target architecture proposes an earlier narrow network proof before mass spell migration, and minimal region support before remote terrain interaction; reconcile this dependency order here after review. No gameplay code has been changed as part of this audit.
