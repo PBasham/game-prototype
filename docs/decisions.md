@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-03: Architecture review answers
+
+- **Water:** the current water is the Starbound water (Phase 112); it is the interim water
+  until the redesign after the refactor. The old pixel water (107 to 110b) is gone.
+- **Saves:** the refactor may break existing worlds and characters (no migration needed).
+- **Fizzle:** a failed cast returns its reagents as well as mana and cooldown.
+- **Testers:** friends and family, so multiplayer trusts clients with their own movement;
+  the host owns the world, items, enemies and damage.
+- **Open:** network test before or after the spell rework; Claude and ChatGPT debate it
+  (docs/architecture-peer-review.md).
+
 ## 2026-12-02: Phase 119b, Timber Frame Wall panels
 
 - **Patrick:** keep just the wooden frame around plaster panels, no board section in the

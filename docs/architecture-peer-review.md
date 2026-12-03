@@ -7,7 +7,7 @@ Code baseline: main at 3777b53. The audit cites b1846a8; every commit since is d
 
 Method: I read the four docs, then opened the cited code and grepped for the patterns the claims depend on. I did not run the game or the test suite for this review. "Confirmed" below means I read the code and the claim follows from it; "plausible" means the code shape supports it but I did not trace every caller; "not reproduced" means nobody has seen it happen at runtime.
 
-Verdict up front: the audit is accurate and careful, and I agree with most of its findings. My disagreements are about **order and weight**, not direction: (1) one factual premise about water is wrong and changes scope a lot, (2) the first network proof is placed too late and tests too little, (3) several proposals are sized for a public, competitive game rather than co-op with friends and family, and (4) a handful of multiplayer dependencies are missing.
+Verdict up front: the audit is accurate and careful, and I agree with most of its findings. My disagreements are about **order and weight**, not direction: (1) the docs' water wording is ambiguous enough that someone could delete the live Starbound water, (2) the first network proof is placed too late and tests too little, (3) several proposals are sized for a public, competitive game rather than co-op with friends and family, and (4) a handful of multiplayer dependencies are missing.
 
 ---
 
@@ -38,18 +38,22 @@ Verdict up front: the audit is accurate and careful, and I agree with most of it
 - **Plant, forage, weather tied to view events.** Plausible from the cited lines. Agree it matters once two players are far apart; it does not matter for the first network slice if both players start together.
 - **W1 region policy (five region kinds).** The need is real (the host must have collision around a remote player it cannot see). The five-way split (residency, collision, simulation, rendering, replication) is more than the first version needs. Start with "union of loaded rects around every player for data and collision; rendering stays local". Split further only when profiling or a bug demands it.
 
-### Disagree: the water premise
+### Clarify: which water is "voxel water"
 
-The audit (Developer direction update, W2) and target-architecture section 8 say experimental voxel water "is not actively used in gameplay" and "will likely be shelved/removed". **In this repository, `VoxelLayer.water` is the only water in the game.** Every water feature runs on it:
+Corrected after Patrick's reply (2026-12-03). My first draft said "voxel water is all the water in the game". That conflated a class name with a water system:
 
-- The ocean, beaches, ponds and lakes are generated into it (`src/world/generation/forest_generator.gd:72-79`, `chunk_data.gd:20-22` hands generator water to the voxel layer).
+- The experimental pixel/cell water (Phases 107 to 110b) was dropped in Phase 111.
+- The current water is **Starbound-style** (Phase 112, `docs/decisions.md` 2026-12-01): a level and pressure per tile, stepped by native `WaterStep`, host simulates and players receive tile amounts. It still lives inside the `VoxelLayer` class (`VoxelLayer.water`, `src/world/voxel_layer.gd:104`), whose name predates it.
+
+That Starbound water is what every water feature uses today:
+
+- The ocean, beaches, ponds and lakes are generated into it (`src/world/generation/forest_generator.gd:72-79`, `chunk_data.gd:20-22`).
 - Swimming and breath: `src/player/player.gd:1138-1143` (`world.voxels.liquid_at`).
 - Fish and crab floating, swimming and pathing: `src/combat/enemy.gd:258-263, 425-506, 836`.
-- Bottles of water, thirst, salt water, rain catchers, the Clay Bucket, Siphon Liquid: `take_liquid`/`pour_liquid` via `item_user.gd` and `world.gd:1865`.
-- Saves: `world.gd:636` writes `META_VOXELS`, `META_CHUNK_WATER`, `META_LIQUIDS`.
-- The prologue saver writes a Water layer (`src/world/prologue/prologue_saver.gd`).
+- Bottles, thirst, salt water, rain catchers, the Clay Bucket, Siphon Liquid: `take_liquid`/`pour_liquid` via `item_user.gd` and `world.gd:1865`.
+- Saves: `world.gd:636` writes `META_VOXELS`, `META_CHUNK_WATER`, `META_LIQUIDS`; the prologue saver writes a Water layer.
 
-So "shelve voxel water" as written means "remove water from the game", including the ocean and swimming. I suspect Patrick means "stop investing in the flow simulation" (or the water test labels, `water_test_labels.gd`), not "delete the ocean". This must be resolved before Phase A (see section 10). My recommendation: **freeze, don't remove.** Keep the current water working single-player, fix the rounding defect, and in multiplayer v1 either replicate water tile changes from the host or treat water as static for clients. Redesign later as planned.
+So the point for ChatGPT is narrower than my first draft: the audit's wording ("experimental voxel water is not actively used ... trace dependencies before removing it") is right if it means leftover pixel-water code, but a reader could take it to mean `VoxelLayer.water`, which is live. Recommendation: name it "the Starbound water (Phase 112)" in all four docs; keep it as the interim water until the redesign; fix the rounding defect in `take_liquid`/`pour_liquid`; remove only code that is provably pixel-water leftovers. Good news for multiplayer: Phase 112 was already designed as "host simulates, clients get tile amounts", which answers most of the water replication question in section 4.
 
 The same layer also runs **voxel sand** (Phase 94 native step, Sand Bricks, the Bomb). Nothing in the proposal says what happens to sand in multiplayer; see section 4.
 
@@ -185,19 +189,21 @@ Agree with the audit's keep list and add to it:
 
 ## 10. Decisions to resolve before implementation
 
+Patrick's answers (2026-12-03) are marked **Decided**.
+
 Before step 1:
 
-1. **Water:** does "shelve voxel water" mean freeze the current simulation (keep ocean, ponds, swimming, bottles, siphon), make water static, or remove it? My recommendation: freeze and keep. Same question for voxel sand in multiplayer.
-2. **Save compatibility:** may the refactor break existing worlds and characters, or must every format bump migrate? (Recommendation: migrate once per bump, refuse very old saves, never overwrite.)
-3. **Fizzle refund:** should a failed cast return reagents too?
+1. **Water:** **Decided** in effect: the current water is the Starbound water (Phase 112); it stays as the interim water until the redesign. Open: whether any leftover pixel-water code remains to delete, and what voxel sand does in multiplayer.
+2. **Save compatibility:** **Decided:** the refactor may break existing worlds and characters. (Still: a save that fails to load must never be overwritten silently; that is about not destroying files, not about compatibility.)
+3. **Fizzle refund:** **Decided:** a failed cast returns its reagents too.
 
 Before step 2 and 3:
 
-4. **Trust level:** friends and family (client-owned movement, light validation) or untrusted public servers (full validation)? This changes the size of the network work by a lot.
-5. **Order:** network spike before the combat and spell rework (my proposal), or after (ChatGPT's)?
-6. **Shared or per character:** map exploration, journal, Catalog, sleeping (all in bed vs host).
-7. **Prologue:** single-player only?
-8. **Topology:** listen server first (host plays too) is my default; dedicated server later.
+4. **Trust level:** **Decided:** testers would be friends and family. Why it matters: it sets how much the host must check. With trusted players, each client can own its own movement and the host only checks cheap things (ownership, costs). With strangers, the host must simulate every player's movement itself, add prediction so it doesn't feel laggy, and reject impossible requests, which is several times the network work. So the multiplayer plan should be client-owned movement, host-owned world, items, enemies and damage.
+5. **Order:** network spike before the combat and spell rework (Claude) or after (ChatGPT). **Open:** Patrick asked Claude and ChatGPT to debate it.
+6. **Shared or per character:** map exploration, journal, Catalog, sleeping (all in bed vs host). Open.
+7. **Prologue:** single-player only? Open.
+8. **Topology:** listen server first (host plays too) is my default; dedicated server later. Open.
 
 Later, as the proposal already lists: damage types and mitigation order, status stacking, mastery formulas, weaving discovery, PvP and friendly fire, external character trust, account identity.
 
@@ -212,9 +218,9 @@ Later, as the proposal already lists: damage types and mitigation order, status 
 | Shared Hit/HitResult, one damage path | Agree; after the network spike |
 | Spells as abilities, gathering spells stay spells, shared gathering op | Agree; the op largely exists already |
 | Preserve chunk pipeline, native light and sand, Registry, UI skin | Agree |
-| Voxel water unused, likely removed | Disagree: it is all the water; needs Patrick's decision |
+| Experimental voxel water unused, likely removed | Agree if it means pixel-water leftovers; the Starbound water in `VoxelLayer.water` is live and stays until the redesign |
 | Liquid rounding "suspected" | Confirmed defect |
 | Network proof after combat and ability slices, on a dry course | Disagree: earlier, on a real world, with edits, items and an enemy |
-| Full input, rate and timing validation; debug clients untrusted | Partially: depends on trust level; co-op needs much less |
+| Full input, rate and timing validation; debug clients untrusted | Partially: Patrick decided testers are friends and family, so client-owned movement and light checks |
 | Five region kinds, cross-file journal, persistence layers | Partially: start with one union of rects, `.bak` files, one helper |
 | Avoid ECS, DI, event buses, bulk file moves | Agree |
