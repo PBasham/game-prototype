@@ -31,6 +31,8 @@ uniform float overhang_slots[32];
 // Back walls whose runs end sticking out with rounded tips (log walls), and blocks that
 // stand upright when stacked in a single column (logs).
 uniform float overhang_walls[32];
+// Phase 119: how dark a log wall's end outline is where it meets another wall or a block.
+uniform float log_end_dark = 0.55;
 uniform float turn_slots[32];
 // Per wall slot: brightness so every wall is the same step darker than its block.
 uniform float wall_mult[32];
@@ -401,6 +403,25 @@ void fragment() {
 			col = built_px(wall_tex, wh, p, wall_open(here_t + ivec2(0, -1)), wall_open(here_t + ivec2(0, 1)),
 				wall_open(here_t + ivec2(-1, 0)), wall_open(here_t + ivec2(1, 0)), 0.6, false, bvec4(false), clear_walls[wh] > 0.5,
 				overhang_walls[wh], upright_wall(here_t));
+			if (overhang_walls[wh] > 0.5 && !upright_wall(here_t)) {
+				// Phase 119 (Patrick): a log wall's end against another wall or a block gets a
+				// thin outline (an art pixel) instead of ending flat; open ends stick out round.
+				vec2 elp = p - floor(p / T) * T;
+				ivec2 lt = here_t + ivec2(-1, 0);
+				ivec2 rt = here_t + ivec2(1, 0);
+				bool lmeet = wal(lt) != wh && !wall_open(lt);
+				bool rmeet = wal(rt) != wh && !wall_open(rt);
+				// From the meeting edge inward (world px): a dark end, its log's corners darker
+				// (rounded), a light rim just inside.
+				float d = lmeet ? elp.x : (rmeet ? 7.999 - elp.x : 99.0);
+				if (lmeet && rmeet) d = min(elp.x, 7.999 - elp.x);
+				bool corner = elp.y < 1.5 || elp.y >= 6.5;
+				if (d < 1.0) {
+					col.rgb *= corner ? log_end_dark * 0.6 : log_end_dark;
+				} else if (d < 1.5 && !corner) {
+					col.rgb = min(col.rgb * 1.3, vec3(1.0));
+				}
+			}
 			col.rgb = min(shade_wall(col.rgb) * built_wall_shade * wall_mult[wh], vec3(1.0));
 		} else if (!done && field_w(p) + nz(p) * 0.6 > 0.5) {
 			int w = wall_at(p);

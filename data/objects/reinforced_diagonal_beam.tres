@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/reinforced_diagonal_beam.png" id="1_h6g7k"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_mvfop"]
+
+[resource]
+script = ExtResource("2_mvfop")
+frames = ExtResource("1_h6g7k")
+style = 2
+detail = 2
+joins = 3
+band_every = 3
+overdraw_px = 4
+health = 1.0
+drop_item = &"reinforced_diagonal_beam"
+id = &"reinforced_diagonal_beam"
+display_name = "Reinforced Diagonal Beam"

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_765ce"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_qfgbm"]
+[ext_resource type="Texture2D" path="res://assets/items/held/reinforced_diagonal_beam.png" id="3_77lsl"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/reinforced_diagonal_beam.png" id="4_pj56c"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_txlnq"]
+
+[sub_resource type="Resource" id="Resource_5kq7m"]
+script = ExtResource("2_qfgbm")
+id = &"reinforced_diagonal_beam"
+texture = ExtResource("3_77lsl")
+type = &"block"
+grip = Vector2(3, 5)
+
+[resource]
+script = ExtResource("5_txlnq")
+kind = 1
+icon = ExtResource("4_pj56c")
+max_stack = 9999
+held = SubResource("Resource_5kq7m")
+impact_at = 0.2
+places_object = &"reinforced_diagonal_beam"
+place_area_max = 1
+id = &"reinforced_diagonal_beam"
+display_name = "Reinforced Diagonal Beam"
+description = "A brace at 45 degrees, rising the way you face. Decoration: you walk past it."

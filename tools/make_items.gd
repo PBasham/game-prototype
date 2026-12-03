@@ -473,6 +473,14 @@ func _items() -> Array[ItemData]:
 			beam.places_object = id
 			beam.place_area_max = 1
 			out.append(beam)
+	# Phase 119: building blocks to go with the beams (art/concepts/timber).
+	out.append(_block(&"wood_paneling", "Wood Paneling", "Upright wooden boards: a building block (right click: a back wall).", &"wood_paneling_wall"))
+	out.append(_block(&"wood_paneling_horizontal", "Wood Paneling (Horizontal)", "Wooden boards laid flat: a building block or floor (right click: a back wall).", &"wood_paneling_horizontal_wall"))
+	out.append(_block(&"wood_shingles", "Wood Shingles", "Overlapping wooden shingles for roofs (shape them into slopes)."))
+	out.append(_block(&"fieldstone", "Fieldstone", "Rough rounded stones set in mortar, for foundations (right click: a back wall).", &"fieldstone_wall"))
+	var wattle := _block(&"wattle_and_daub", "Wattle and Daub", "Woven sticks plastered with clay: a back wall to fill a timber frame.", &"wattle_and_daub_wall")
+	wattle.places_block = &""
+	out.append(wattle)
 	# Phase 115e: a timber-frame back wall (wall only: left or right click places it).
 	var timber := _block(&"timber_frame_wall", "Timber Frame Wall", "A back wall of wooden framing and plaster panels.", &"timber_frame_wall")
 	timber.places_block = &""
@@ -1344,7 +1352,25 @@ func _objects() -> Array[ObjectDef]:
 			b.joins = piece[4]
 			if piece[0] not in ["beam", "cross_beam"]:
 				b.overdraw_px = 4
+			b.flips = piece[0] in ["diagonal_beam", "shallow_beam", "steep_beam"]  # faces the way you do
+			if prefix == "reinforced_" and piece[0] != "x_brace":
+				b.band_every = 3  # an iron band every third tile (frame 4: the plain middle)
 			out.append(b)
+	for l: Array in LEGACY_BEAMS:
+		var o := ObjectDef.new()
+		o.id = StringName(l[0])
+		o.display_name = String(l[0]).capitalize()
+		o.style = ObjectDef.Style.FURNITURE
+		o.width_tiles = l[1].x
+		o.height_tiles = l[1].y
+		o.health = 1.0
+		o.drop_item = StringName(l[3])
+		o.flips = false
+		o.frames = load("res://assets/objects/%s.png" % l[0]) as Texture2D
+		o.detail = 2
+		o.joins = l[2]
+		o.overdraw_px = 0 if l[2] in [ObjectDef.Joins.VERTICAL, ObjectDef.Joins.HORIZONTAL] else 4
+		out.append(o)
 	return out
 
 
@@ -1562,6 +1588,12 @@ func _recipes() -> Array[RecipeData]:
 		[&"poison_flask", &"alchemy", {&"clay_flask": 1, &"duskcap": 1, &"slime": 1}, &"poison_flask", 2, []],
 		[&"workbench", &"", {&"wood": 10}, &"workbench", 1, []],
 		# Phase 114: support beams (2 from a wood); added for every set below (_beam_recipes).
+		# Phase 119: building blocks (1 makes 4, Patrick OK'd).
+		[&"wood_paneling", &"workbench", {&"wood": 1}, &"wood_paneling", 4, []],
+		[&"wood_paneling_horizontal", &"workbench", {&"wood": 1}, &"wood_paneling_horizontal", 4, []],
+		[&"wood_shingles", &"workbench", {&"wood": 1}, &"wood_shingles", 4, []],
+		[&"fieldstone", &"workbench", {&"stone": 1}, &"fieldstone", 4, []],
+		[&"wattle_and_daub", &"workbench", {&"clay": 1, &"wood": 1}, &"wattle_and_daub", 4, []],
 		# Phase 115e: timber frame wall (4 from a wood, like Terraria's walls).
 		[&"timber_frame_wall", &"workbench", {&"wood": 1}, &"timber_frame_wall", 4, []],
 		# Workbench.
@@ -1625,11 +1657,15 @@ func _recipes() -> Array[RecipeData]:
 		[&"reinforced_wood", &"workbench", {&"wood": 4, &"iron_bar": 1}, &"reinforced_wood", 4, []],
 		[&"reinforced_darkwood", &"workbench", {&"darkwood": 4, &"iron_bar": 1}, &"reinforced_darkwood", 4, []],
 	])
-	# Phase 117c: beams, every piece of every set, 2 from a wood at the workbench.
+	# Phase 117c: beams, every piece, 2 from a wood at the workbench. Phase 118: Reinforced
+	# ones like Reinforced Wood: 4 wood and an iron bar make 4 (the Darkwood Workbench).
 	for prefix: String in BEAM_SETS:
 		for piece: Array in BEAM_PIECES:
 			var id := StringName(prefix + piece[0])
-			table.append([id, &"workbench", {&"wood": 1}, id, 2, []])
+			if prefix == "reinforced_":
+				table.append([id, &"workbench", {&"wood": 4, &"iron_bar": 1}, id, 4, []])
+			else:
+				table.append([id, &"workbench", {&"wood": 1}, id, 2, []])
 	# One scroll per spell at the Spell Weaving Table: a Blank Scroll plus copper bars by
 	# tier (placeholder until each spell gets its own materials). Only spells you know can
 	# be scribed (Crafting.scroll_recipes).
@@ -1651,7 +1687,7 @@ func _recipes() -> Array[RecipeData]:
 		for q: StringName in e[5]:
 			r.requires.append(q)
 		r.display_name = String(e[3]).capitalize()
-		if r.id in [&"reinforced_wood", &"reinforced_darkwood"]:
+		if r.id in [&"reinforced_wood", &"reinforced_darkwood"] or String(r.id).begins_with("reinforced_"):
 			r.station_tier = 2  # the Darkwood Workbench
 		for u: StringName in UNLOCKS.get(r.id, key_items(r.inputs)):
 			r.unlock_items.append(u)
@@ -1829,6 +1865,11 @@ const RECIPE_TABS := {
 	&"table": "Furniture",
 	&"tall_bookshelf": "Furniture",
 	&"timber_frame_wall": "Building",
+	&"wood_paneling": "Building",
+	&"wood_paneling_horizontal": "Building",
+	&"wood_shingles": "Building",
+	&"fieldstone": "Building",
+	&"wattle_and_daub": "Building",
 	&"torch_from_slime": "Furniture",
 	&"water_clay_bottle": "Items",
 	&"water_clay_flask": "Items",
@@ -1895,20 +1936,35 @@ func _spell(spell_id: StringName, label: String, text: String) -> SpellData:
 
 ## Filled bottles: [bottle id, its name, strength x, sickness x]. Thin clay is the
 ## plain Healing / Mana Potion.
-## Phase 117c: beam sets (id prefix: name prefix): the clean dark Beam set and the
-## cracked Rough set (Patrick's two picks).
-const BEAM_SETS := {"": "", "rough_": "Rough"}
-## [piece id, name, description, footprint tiles, ObjectDef.Joins]
+## Phase 117c / 118: beam sets (id prefix: name prefix): plain thick dark Beams and
+## Reinforced Beams (the same with iron bands and plates; Patrick).
+const BEAM_SETS := {"": "", "reinforced_": "Reinforced"}
+## [piece id, name, description, footprint tiles, ObjectDef.Joins]. Braces face the way
+## you face when you place them (Phase 118: no separate Left pieces).
 const BEAM_PIECES := [
 	["beam", "Beam", "A thick wooden post.", Vector2i(1, 1), ObjectDef.Joins.VERTICAL],
 	["cross_beam", "Cross Beam", "A thick wooden crosspiece.", Vector2i(1, 1), ObjectDef.Joins.HORIZONTAL],
-	["diagonal_beam", "Diagonal Beam", "A brace rising to the right at 45 degrees.", Vector2i(1, 1), ObjectDef.Joins.RISING_RIGHT],
-	["diagonal_beam_left", "Diagonal Beam (Left)", "A brace rising to the left at 45 degrees.", Vector2i(1, 1), ObjectDef.Joins.RISING_LEFT],
-	["shallow_beam", "Shallow Beam", "A low brace rising to the right (2 across, 1 up).", Vector2i(2, 1), ObjectDef.Joins.SHALLOW_RIGHT],
-	["shallow_beam_left", "Shallow Beam (Left)", "A low brace rising to the left (2 across, 1 up).", Vector2i(2, 1), ObjectDef.Joins.SHALLOW_LEFT],
-	["steep_beam", "Steep Beam", "A steep brace rising to the right (1 across, 2 up).", Vector2i(1, 2), ObjectDef.Joins.STEEP_RIGHT],
-	["steep_beam_left", "Steep Beam (Left)", "A steep brace rising to the left (1 across, 2 up).", Vector2i(1, 2), ObjectDef.Joins.STEEP_LEFT],
+	["diagonal_beam", "Diagonal Beam", "A brace at 45 degrees, rising the way you face.", Vector2i(1, 1), ObjectDef.Joins.RISING_RIGHT],
+	["shallow_beam", "Shallow Beam", "A low brace (2 across, 1 up), rising the way you face.", Vector2i(2, 1), ObjectDef.Joins.SHALLOW_RIGHT],
+	["steep_beam", "Steep Beam", "A steep brace (1 across, 2 up), rising the way you face.", Vector2i(1, 2), ObjectDef.Joins.STEEP_RIGHT],
 	["x_brace", "X Brace", "Two braces crossing: joins braces meeting at a peak or crossing.", Vector2i(1, 1), ObjectDef.Joins.CROSSING],
+]
+## Phase 118: pieces from before (Left braces, the Rough set): kept so placed ones still
+## show; their items are obsolete (no recipe) and break into the plain piece.
+## [id, art, footprint, joins, drops]
+const LEGACY_BEAMS := [
+	["diagonal_beam_left", Vector2i(1, 1), ObjectDef.Joins.RISING_LEFT, "diagonal_beam"],
+	["shallow_beam_left", Vector2i(2, 1), ObjectDef.Joins.SHALLOW_LEFT, "shallow_beam"],
+	["steep_beam_left", Vector2i(1, 2), ObjectDef.Joins.STEEP_LEFT, "steep_beam"],
+	["rough_beam", Vector2i(1, 1), ObjectDef.Joins.VERTICAL, "beam"],
+	["rough_cross_beam", Vector2i(1, 1), ObjectDef.Joins.HORIZONTAL, "cross_beam"],
+	["rough_diagonal_beam", Vector2i(1, 1), ObjectDef.Joins.RISING_RIGHT, "diagonal_beam"],
+	["rough_diagonal_beam_left", Vector2i(1, 1), ObjectDef.Joins.RISING_LEFT, "diagonal_beam"],
+	["rough_shallow_beam", Vector2i(2, 1), ObjectDef.Joins.SHALLOW_RIGHT, "shallow_beam"],
+	["rough_shallow_beam_left", Vector2i(2, 1), ObjectDef.Joins.SHALLOW_LEFT, "shallow_beam"],
+	["rough_steep_beam", Vector2i(1, 2), ObjectDef.Joins.STEEP_RIGHT, "steep_beam"],
+	["rough_steep_beam_left", Vector2i(1, 2), ObjectDef.Joins.STEEP_LEFT, "steep_beam"],
+	["rough_x_brace", Vector2i(1, 1), ObjectDef.Joins.CROSSING, "x_brace"],
 ]
 const FILLED_BOTTLES := [[&"clay_bottle", "Clay Bottle", 1.5, 1.35], [&"clay_jug", "Clay Jug", 2.0, 1.7],
 	[&"glass_vial", "Glass Vial", 1.3, 1.0], [&"glass_bottle", "Glass Bottle", 1.95, 1.35],

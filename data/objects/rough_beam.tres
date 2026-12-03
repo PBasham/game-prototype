@@ -11,6 +11,6 @@ detail = 2
 joins = 1
 flips = false
 health = 1.0
-drop_item = &"rough_beam"
+drop_item = &"beam"
 id = &"rough_beam"
 display_name = "Rough Beam"

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_ohc5n"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_lwgp4"]
+[ext_resource type="Texture2D" path="res://assets/items/held/reinforced_beam.png" id="3_gid4n"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/reinforced_beam.png" id="4_q7njh"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_rlv3v"]
+
+[sub_resource type="Resource" id="Resource_em3qo"]
+script = ExtResource("2_lwgp4")
+id = &"reinforced_beam"
+texture = ExtResource("3_gid4n")
+type = &"block"
+grip = Vector2(3, 5)
+
+[resource]
+script = ExtResource("5_rlv3v")
+kind = 1
+icon = ExtResource("4_q7njh")
+max_stack = 9999
+held = SubResource("Resource_em3qo")
+impact_at = 0.2
+places_object = &"reinforced_beam"
+place_area_max = 1
+id = &"reinforced_beam"
+display_name = "Reinforced Beam"
+description = "A thick wooden post. Decoration: you walk past it."

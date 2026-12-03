@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/reinforced_shallow_beam.png" id="1_yx0i0"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_gghy8"]
+
+[resource]
+script = ExtResource("2_gghy8")
+frames = ExtResource("1_yx0i0")
+style = 2
+detail = 2
+width_tiles = 2
+joins = 5
+band_every = 3
+overdraw_px = 4
+health = 1.0
+drop_item = &"reinforced_shallow_beam"
+id = &"reinforced_shallow_beam"
+display_name = "Reinforced Shallow Beam"

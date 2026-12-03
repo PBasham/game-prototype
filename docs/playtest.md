@@ -358,6 +358,29 @@ New worlds only for the ground (old chunks keep their blocks). `tp dark` gets yo
       near you otherwise. Evolve at the Empower tab: it's a Blue Slime next cast.
 - [ ] With the Pendant: a slime and a spirit together.
 
+**Phase 119b: Timber Frame Wall (branch phase-119b-timber-wall)**
+- [ ] The Timber Frame Wall is square plaster panels framed by wooden posts and rails, no
+      boards in the middle.
+
+**Phase 119: building blocks (branch phase-119-building-blocks)**
+- [ ] Workbench, Building tab: Wood Paneling, Wood Paneling (Horizontal), Wood Shingles
+      (1 wood makes 4), Fieldstone (1 stone makes 4), Wattle and Daub (a clay and a wood
+      make 4). Place each; right click places the walls (Wattle and Daub: either click).
+- [ ] Shingles shaped into slopes with the Shaping Spell make a roof.
+- [ ] A log wall next to another wall or a block: its end has a thin dark outline with
+      rounded log corners; with nothing beside it, the logs still stick out round.
+- [ ] A row (or two) of X Braces makes a lattice; their arms run into posts, cross beams
+      and blocks at the ends.
+- [ ] Braces running into rock never draw over the rock.
+
+**Phase 118: reinforced beams (branch phase-118-reinforced-beams)**
+- [ ] Workbench: Beam, Cross Beam, Diagonal Beam, Shallow Beam, Steep Beam, X Brace (2 from
+      a wood) and their Reinforced versions (Darkwood Workbench, 4 wood + 1 iron bar make 4).
+- [ ] Face left and place a brace: it rises to the left; face right: to the right. Runs
+      still join.
+- [ ] Reinforced runs: an iron band every third tile, iron plates on free ends. New icons.
+- [ ] Your prologue's old Left diagonals still show.
+
 **Phase 117c: beam sets and angles (branch phase-117c-beam-sets)**
 - [ ] Workbench: Beam, Cross Beam, Diagonal Beam (and Left), Shallow Beam (and Left),
       Steep Beam (and Left), X Brace, and the same nine as Rough. 2 from a wood each.

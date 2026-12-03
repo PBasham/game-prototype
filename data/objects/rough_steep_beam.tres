@@ -13,6 +13,6 @@ joins = 7
 overdraw_px = 4
 flips = false
 health = 1.0
-drop_item = &"rough_steep_beam"
+drop_item = &"steep_beam"
 id = &"rough_steep_beam"
 display_name = "Rough Steep Beam"

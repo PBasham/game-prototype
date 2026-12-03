@@ -11,7 +11,6 @@ detail = 2
 width_tiles = 2
 joins = 5
 overdraw_px = 4
-flips = false
 health = 1.0
 drop_item = &"shallow_beam"
 id = &"shallow_beam"

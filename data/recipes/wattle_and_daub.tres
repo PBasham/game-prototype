@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_n3ujj"]
+
+[resource]
+script = ExtResource("1_n3ujj")
+station = &"workbench"
+tab = "Building"
+inputs = Dictionary[StringName, int]({
+&"clay": 1,
+&"wood": 1
+})
+unlock_items = Array[StringName]([&"clay"])
+output = &"wattle_and_daub"
+output_count = 4
+id = &"wattle_and_daub"
+display_name = "Wattle And Daub"

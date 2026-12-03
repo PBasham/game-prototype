@@ -7,6 +7,8 @@ the version also goes in `project.godot` (`application/config/version`).
 ## Unreleased
 
 ### New
+- **New building blocks:** Wood Paneling (upright or horizontal), Wood Shingles for
+  roofs, Fieldstone for foundations, and Wattle and Daub back walls. Workbench, 1 makes 4.
 - **Depth layers:** the world now has a Sky, Surface, Underground and Caverns, counted from
   sea level. Underground there's a rock backdrop behind open caves (darker and bluer in
   the Caverns) instead of the sky.
@@ -19,8 +21,9 @@ the version also goes in `project.godot` (`application/config/version`).
 - A pond is always near where you start.
 - **Beams:** Beam, Cross Beam and two Diagonal Beams, wooden supports to decorate mines
   and buildings: thick, dark timbers that join each other and the blocks they touch.
-  Braces come at three slopes (Diagonal, Shallow, Steep) plus an X Brace, and there's a
-  cracked Rough set too. You walk past them. Workbench, 2 from a piece of wood.
+  Braces come at three slopes (Diagonal, Shallow, Steep) plus an X Brace, and rise the
+  way you face when you place them. Reinforced Beams add iron bands and plates. You walk
+  past them. Workbench, 2 from a piece of wood (Reinforced: 4 wood and an iron bar make 4).
 - **Timber Frame Wall:** a back wall of wooden posts, braces and plaster panels.
   Workbench, 4 from a piece of wood.
 - **Body type** on the New Character page: Masculine or Feminine. The feminine Scholar
@@ -43,6 +46,7 @@ the version also goes in `project.godot` (`application/config/version`).
   rare tome.
 
 ### Changed
+- Log walls get a neat outlined end where they meet another wall or a block.
 - Sunlight now comes down open ravines and shafts, fading gradually, even past their
   back walls; covered caves still go dark quickly.
 - You learn the **Command** spell with your first summon spell instead of starting with it.

@@ -2,6 +2,42 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-02: Phase 119b, Timber Frame Wall panels
+
+- **Patrick:** keep just the wooden frame around plaster panels, no board section in the
+  middle. Posts every 4 tiles, rails every 4 tiles: square plaster panels.
+
+## 2026-12-02: Phase 119, building blocks, log wall ends
+
+- **Patrick's picks from the concepts** (art/concepts/timber), named as regular wood:
+  Wood Paneling (block and wall), Wood Paneling (Horizontal) (block and wall), Wood
+  Shingles (block), Fieldstone (block and wall), Wattle and Daub (wall). Workbench, 1 makes
+  4: wood for the wood ones, stone for Fieldstone, a clay and a wood for Wattle and Daub
+  (Claude's, Patrick OK'd).
+- **Log walls** (Patrick: "roundness, or a thin outline"; he chose the outline): where a
+  log wall meets another wall or a block, its end gets a dark outline with darker rounded
+  log corners and a light rim inside (`log_end_dark` 0.55 in terrain.gdshader). Open ends
+  still stick out round.
+- **X Braces connect** (Patrick): slimmer arms so the X reads; each arm reaches past its
+  tile only where something continues it (a beam or block at that corner), and stops
+  flush against another X Brace beside it, so a row makes a lattice (16 frames, `x_frame`).
+- **Beams never draw over blocks** (Patrick): braces' art that reaches past their tile is
+  drawn tile by tile, leaving out solid blocks (`ObjectLayer._draw_clipped`). Objects draw
+  over the terrain, so this is how they tuck behind blocks.
+- The new blocks got their own collision atlas rows (24 to 27, copies of the planks and
+  stone bricks rows in assets/tiles/blocks.png; `generate_tiles.gd`'s GAME_BLOCKS list
+  is already behind the atlas, so it wasn't regenerated).
+
+## 2026-12-02: Phase 118, reinforced beams, one brace for both directions
+
+- **Patrick:** the two sets looked alike; instead, Beams and **Reinforced** Beams (iron
+  bands every third tile, iron plates on free ends, rivets; new icons). Recipe like
+  Reinforced Wood: 4 wood and an iron bar make 4 (Darkwood Workbench). The Rough set is
+  retired.
+- **Patrick:** braces face the way you face when you place them (furniture flipping), so
+  there are no Left items. Placed Left and Rough pieces stay (legacy objects, kept in the
+  prologue palette because the scene uses them) and break into the plain piece.
+
 ## 2026-12-01: Phase 117c, beam sets and angles
 
 - **Patrick's two picks** (not the first look): the clean thick dark set stays as Beam,

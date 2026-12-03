@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/reinforced_steep_beam.png" id="1_jhk38"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_h1kod"]
+
+[resource]
+script = ExtResource("2_h1kod")
+frames = ExtResource("1_jhk38")
+style = 2
+height_tiles = 2
+detail = 2
+joins = 7
+band_every = 3
+overdraw_px = 4
+health = 1.0
+drop_item = &"reinforced_steep_beam"
+id = &"reinforced_steep_beam"
+display_name = "Reinforced Steep Beam"

@@ -52,6 +52,10 @@ enum Style {
 enum Joins { NONE, VERTICAL, HORIZONTAL, RISING_RIGHT, RISING_LEFT, SHALLOW_RIGHT, SHALLOW_LEFT,
 	STEEP_RIGHT, STEEP_LEFT, CROSSING }
 @export var joins := Joins.NONE
+## Phase 118: joined pieces with a fifth frame (a plain middle) use it except on every
+## `band_every`th tile along the line (Reinforced beams: an iron band every few tiles).
+## 0: no fifth frame.
+@export var band_every := 0
 ## World pixels its art reaches past its tile on every side (the strip's frames are that
 ## much bigger): diagonal beams overlap at the corners so the line doesn't pinch.
 @export var overdraw_px := 0

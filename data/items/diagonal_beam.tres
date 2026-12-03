@@ -24,4 +24,4 @@ places_object = &"diagonal_beam"
 place_area_max = 1
 id = &"diagonal_beam"
 display_name = "Diagonal Beam"
-description = "A brace rising to the right at 45 degrees. Decoration: you walk past it."
+description = "A brace at 45 degrees, rising the way you face. Decoration: you walk past it."

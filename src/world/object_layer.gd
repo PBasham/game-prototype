@@ -170,7 +170,10 @@ func draw_chunk(view: ChunkObjects) -> void:
 				var m := def.overdraw_px
 				dest = dest.grow(m)
 				src = Rect2(frame * (sw + 2 * m) * d, 0, (sw + 2 * m) * d, (h * TILE + 2 * m) * d)
-			if def.style == ObjectDef.Style.FURNITURE and world.is_flipped(origin + Vector2i(lx, ly)):
+			if def.overdraw_px > 0:
+				# Phase 119: its art reaches past its tiles; never over a solid block.
+				_draw_clipped(view, def, dest, src, origin, world.is_flipped(origin + Vector2i(lx, ly)))
+			elif def.style == ObjectDef.Style.FURNITURE and world.is_flipped(origin + Vector2i(lx, ly)):
 				# Placed facing left: mirrored around its footprint.
 				view.draw_set_transform(Vector2(dest.position.x * 2.0 + dest.size.x, 0), 0.0, Vector2(-1, 1))
 				view.draw_texture_rect_region(def.frames, dest, src)
@@ -197,6 +200,33 @@ func draw_chunk(view: ChunkObjects) -> void:
 					view.draw_set_transform(Vector2.ZERO)
 				else:
 					view.draw_texture_rect_region(def.frames, dest, over)
+
+
+## Draws an object whose art reaches past its tiles (braces) one tile cell at a time,
+## leaving out cells with a solid block, so it tucks behind blocks instead of drawing over
+## them (objects draw over the terrain). `dest` is in the chunk view's space, `origin` the
+## chunk's first tile; `flip` mirrors it around `dest` (placed facing left).
+func _draw_clipped(view: ChunkObjects, def: ObjectDef, dest: Rect2, src: Rect2, origin: Vector2i, flip: bool) -> void:
+	var k := src.size.x / dest.size.x  # art pixels per world pixel
+	var t0 := Vector2i(floori(dest.position.x / TILE), floori(dest.position.y / TILE))
+	var t1 := Vector2i(ceili(dest.end.x / TILE), ceili(dest.end.y / TILE))
+	for ty in range(t0.y, t1.y):
+		for tx in range(t0.x, t1.x):
+			if world.is_solid(origin + Vector2i(tx, ty)):
+				continue
+			var cell := Rect2(tx * TILE, ty * TILE, TILE, TILE).intersection(dest)
+			if cell.size.x <= 0.0 or cell.size.y <= 0.0:
+				continue
+			var off := cell.position - dest.position
+			if flip:
+				off.x = dest.size.x - off.x - cell.size.x  # the mirrored part of the art
+			var part := Rect2(src.position + off * k, cell.size * k)
+			if flip:
+				view.draw_set_transform(Vector2(cell.position.x * 2.0 + cell.size.x, 0), 0.0, Vector2(-1, 1))
+				view.draw_texture_rect_region(def.frames, cell, part)
+				view.draw_set_transform(Vector2.ZERO)
+			else:
+				view.draw_texture_rect_region(def.frames, cell, part)
 
 
 ## Redraws every shown chunk's objects (a storage's fill changed).
@@ -624,8 +654,18 @@ const JOIN_STEPS := {
 }
 
 
+## Phase 118: a brace placed facing left is drawn mirrored and joins the other way.
+const MIRRORED_JOINS := {
+	ObjectDef.Joins.RISING_RIGHT: ObjectDef.Joins.RISING_LEFT, ObjectDef.Joins.RISING_LEFT: ObjectDef.Joins.RISING_RIGHT,
+	ObjectDef.Joins.SHALLOW_RIGHT: ObjectDef.Joins.SHALLOW_LEFT, ObjectDef.Joins.SHALLOW_LEFT: ObjectDef.Joins.SHALLOW_RIGHT,
+	ObjectDef.Joins.STEEP_RIGHT: ObjectDef.Joins.STEEP_LEFT, ObjectDef.Joins.STEEP_LEFT: ObjectDef.Joins.STEEP_RIGHT,
+}
+
+
 func join_frame(joins: ObjectDef.Joins, tile: Vector2i, id: int) -> int:
-	if joins == ObjectDef.Joins.CROSSING or not JOIN_STEPS.has(joins):
+	if joins == ObjectDef.Joins.CROSSING:
+		return x_frame(tile)
+	if not JOIN_STEPS.has(joins):
 		return 0
 	var def := world.objects.def(id) as ObjectDef
 	var size := Vector2i(maxi(def.width_tiles, 1), maxi(def.height_tiles, 1)) if def else Vector2i.ONE
@@ -633,12 +673,44 @@ func join_frame(joins: ObjectDef.Joins, tile: Vector2i, id: int) -> int:
 	var prev := _joins_end(tile, size, step, false, id)
 	var next := _joins_end(tile, size, step, true, id)
 	if prev and next:
+		if def and def.band_every > 0:
+			# The coordinate that steps by one along the line.
+			var along := tile.x if absi(step.x) == 1 else tile.y
+			if posmod(along, def.band_every) != 0:
+				return 4  # the plain middle
 		return 2
 	if next:
 		return 1
 	if prev:
 		return 3
 	return 0
+
+
+## Phase 119: the X Brace's frame: a bit per arm (1 upper right, 2 upper left, 4 lower
+## right, 8 lower left) that reaches past its tile's corner because something continues
+## it there: a beam or a block at the diagonal tile, or a block or another kind of beam
+## beside that corner. Another X Brace beside it doesn't: the arms meet flush (a lattice).
+func x_frame(tile: Vector2i) -> int:
+	var mask := 0
+	var dirs := [[Vector2i(1, -1), 1], [Vector2i(-1, -1), 2], [Vector2i(1, 1), 4], [Vector2i(-1, 1), 8]]
+	for e: Array in dirs:
+		var d: Vector2i = e[0]
+		var reach := _beam_or_block(tile + d, true)
+		for side in [Vector2i(d.x, 0), Vector2i(0, d.y)]:
+			reach = reach or _beam_or_block(tile + side, false)
+		if reach:
+			mask |= int(e[1])
+	return mask
+
+
+## A solid block, or a beam (`any_x`: X Braces count too).
+func _beam_or_block(t: Vector2i, any_x: bool) -> bool:
+	if world.is_solid(t):
+		return true
+	var od := world.object_def_at(t)
+	if od == null or od.joins == ObjectDef.Joins.NONE:
+		return false
+	return any_x or od.joins != ObjectDef.Joins.CROSSING
 
 
 ## True if a beam's end (`last`: the end toward `step`) meets something it joins: the next
@@ -692,7 +764,10 @@ func frame_for(def: ObjectDef, tile: Vector2i, id: int) -> int:
 			return 3
 		ObjectDef.Style.FURNITURE:
 			if def.joins != ObjectDef.Joins.NONE:
-				return join_frame(def.joins, tile, id)
+				var joins := def.joins
+				if world.is_flipped(tile):
+					joins = MIRRORED_JOINS.get(joins, joins)  # placed facing left
+				return join_frame(joins, tile, id)
 			if def.fill_look == ObjectDef.FillLook.FRAMES:
 				var inv := world.container_at(tile)
 				return roundi((inv.fill() if inv else 0.0) * 10.0)  # 0% to 100% in 10% steps

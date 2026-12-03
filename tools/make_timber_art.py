@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Timber placeholder art: beams (Phase 117c: thick dark Valheim-style timbers in two
-sets, Beam and Rough Beam, at three brace angles plus an X brace) and the Timber Frame
-Wall (Phase 115e, lighter wood).
+"""Timber placeholder art: beams (thick dark Valheim-style timbers, Phase 117c; at three
+brace angles plus an X brace; Phase 118: plain and Reinforced, with iron bands and end
+plates; braces face right, the game mirrors them) and the Timber Frame Wall (Phase 115e,
+lighter wood). The Rough set and the Left braces' art (Phase 117c) is legacy: kept,
+no longer drawn here.
 
   python3 tools/make_timber_art.py           # writes only missing files
   python3 tools/make_timber_art.py --force   # overwrites them
 
-Writes, for each set (prefix "" or "rough_"):
+Writes, for each set (prefix "" or "reinforced_"):
   assets/objects/<prefix><piece>.png: strips at detail 2 (16 art px a tile), four frames:
       alone, first end, middle, last end (ObjectDef.joins); braces have a margin of M
       art px on every side (ObjectDef.overdraw_px = M / 2) so joined ends reach into
       what they meet.
-      pieces: beam, cross_beam (1x1), diagonal_beam(_left) (1x1, 45 degrees),
-      shallow_beam(_left) (2x1), steep_beam(_left) (1x2), x_brace (1x1, one frame)
+      pieces: beam, cross_beam (1x1), diagonal_beam (1x1, 45 degrees), shallow_beam
+      (2x1), steep_beam (1x2), x_brace (1x1, one frame)
   assets/items/icons/<prefix><piece>.png (32x32)
   assets/terrain/timber_frame_wall.png (128x128 seamless) and its icon and held sprite
 """
@@ -73,7 +75,17 @@ def grain_rough(across: int, along: int, period: int, seed: int) -> tuple:
     return P["mid2"] if streak == 2 else P["mid"]
 
 
-SETS = {"": grain_clean, "rough_": grain_rough}
+IRON_DARK = (40, 42, 48)
+IRON = (70, 74, 82)
+IRON_HI = (120, 126, 136)
+RIVET = (176, 180, 188)
+## Phase 118: the sets drawn now: plain, and Reinforced (iron bands and end plates).
+SETS = {"": False, "reinforced_": True}
+
+
+def iron_row(k: int, rows: int) -> tuple:
+    """An iron strap's color by row across it: lit edge, body, shadowed edge."""
+    return IRON_HI if k == 0 else (IRON_DARK if k == rows - 1 else IRON)
 
 
 def nail(px, x: int, y: int) -> None:
@@ -103,7 +115,7 @@ def shade(across: float, half: float) -> tuple | None:
     return None
 
 
-def post_frame(top_end: bool, bottom_end: bool, grain) -> Image.Image:
+def post_frame(top_end: bool, bottom_end: bool, grain, iron: bool = False) -> Image.Image:
     """16x16 vertical timber filling its tile, lit from the left. A free end gets a bevel
     and nails; a joined end runs to the tile's edge."""
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -130,8 +142,29 @@ def post_frame(top_end: bool, bottom_end: bool, grain) -> Image.Image:
         px[15, 14] = (0, 0, 0, 0)
         nail(px, 4, 11)
         nail(px, 10, 11)
+    if iron:
+        _post_iron(px, top_end, bottom_end)
     return img
 
+
+def _post_iron(px, top_end: bool, bottom_end: bool) -> None:
+    """Reinforced: an iron plate over each free end, a band round the middle of the rest."""
+    def band(y0: int, rows: int, inset: int) -> None:
+        for k in range(rows):
+            for x in range(inset, 16 - inset):
+                px[x, y0 + k] = iron_row(k, rows) + (255,)
+    if top_end:
+        band(0, 4, 1)
+        px[4, 2] = RIVET + (255,)
+        px[11, 2] = RIVET + (255,)
+    if bottom_end:
+        band(12, 4, 1)
+        px[4, 13] = RIVET + (255,)
+        px[11, 13] = RIVET + (255,)
+    if not top_end and not bottom_end:
+        band(6, 3, 0)
+        px[3, 7] = RIVET + (255,)
+        px[12, 7] = RIVET + (255,)
 
 def strip(frames: list) -> Image.Image:
     w, h_ = frames[0].size
@@ -141,12 +174,17 @@ def strip(frames: list) -> Image.Image:
     return out
 
 
-def four(make) -> Image.Image:
-    """alone, first end free only, middle, last end free only"""
-    return strip([make(True, True), make(True, False), make(False, False), make(False, True)])
+def four(make, plain=None) -> Image.Image:
+    """alone, first end free only, middle, last end free only (and, given `plain`, a
+    fifth frame: the middle without its band, ObjectDef.band_every)"""
+    frames = [make(True, True), make(True, False), make(False, False), make(False, True)]
+    if plain is not None:
+        frames.append(plain(False, False))
+    return strip(frames)
 
 
-def brace_frame(wt: int, ht: int, first_free: bool, last_free: bool, grain, mirror: bool = False) -> Image.Image:
+def brace_frame(wt: int, ht: int, first_free: bool, last_free: bool, grain, mirror: bool = False,
+		iron: bool = False, half: float = 8.0) -> Image.Image:
     """A brace across a wt x ht tile footprint from its lower-left corner to its upper-right
     (mirror: lower-right to upper-left), 16 art px thick, with an M px margin. Free ends are
     cut square a little inside the footprint, with nails; joined ends run on into the margin."""
@@ -157,7 +195,6 @@ def brace_frame(wt: int, ht: int, first_free: bool, last_free: bool, grain, mirr
     L = math.hypot(W, H)
     dx, dy = W / L, -H / L  # along, from the lower-left corner
     nx, ny = H / L, W / L  # across, toward the lower right
-    half = 8.0
     for y in range(size_h):
         for x in range(size_w):
             ax, ay = x + 0.5 - M, y + 0.5 - M - H  # from the lower-left corner
@@ -174,27 +211,68 @@ def brace_frame(wt: int, ht: int, first_free: bool, last_free: bool, grain, mirr
                 c = grain(int(across + 16), int(along / 2), 64, 13)
             if (first_free and along < lo + 1) or (last_free and along > hi - 1):
                 c = P["darkest"] if across > 0 else P["dark"]  # end grain
+            if iron:
+                # Reinforced: a band round the middle and a plate over each free end.
+                for c0, rows in ((L / 2 - 2.0, 4), (lo, 5) if first_free else (None, 0), (hi - 5, 5) if last_free else (None, 0)):
+                    if c0 is not None and c0 <= along < c0 + rows and abs(across) < half - 0.5:
+                        c = iron_row(int(along - c0), rows)
             px[x, y] = c + (255,)
-    for free, at in ((first_free, 8.0), (last_free, L - 8.0)):
+    rivets = []
+    for free, at in ((first_free, 8.0 if not iron else 6.5), (last_free, L - (8.0 if not iron else 6.5))):
         if free:
-            for k in (-3.5, 3.5):
-                cx = at * dx + k * nx + M
-                cy = at * dy + k * ny + M + H
+            rivets.append(at)
+    if iron:
+        rivets.append(L / 2)
+    for at in rivets:
+        for k in (-4.0, 4.0):
+            cx = at * dx + k * nx + M
+            cy = at * dy + k * ny + M + H
+            if iron:
+                px[int(cx), int(cy)] = RIVET + (255,)
+            else:
                 nail(px, int(cx) - 1, int(cy) - 1)
     if mirror:
         img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     return img
 
 
-def x_brace(grain) -> Image.Image:
-    """Both 45 degree braces crossing in one tile (one frame), with a nail at the middle."""
-    a = brace_frame(1, 1, False, False, grain)
-    b = brace_frame(1, 1, False, False, grain, True)
-    out = b.copy()
-    out.alpha_composite(a)
+def x_arm_frame(mask: int, grain, iron: bool = False) -> Image.Image:
+    """The X Brace, one frame per `mask` (ObjectLayer x_frame): bit 1 the upper-right arm
+    reaches on past the tile's corner (something continues it there), 2 upper left, 4
+    lower right, 8 lower left. An arm that doesn't stops flush at its tile's edges, so X
+    braces side by side make a clean lattice."""
+    out = Image.new("RGBA", (16 + 2 * M, 16 + 2 * M), (0, 0, 0, 0))
+    for mirror in (True, False):
+        full = brace_frame(1, 1, False, False, grain, mirror, False, 3.5)  # slimmer: the X shows
+        px = full.load()
+        for y in range(full.size[1]):
+            for x in range(full.size[0]):
+                tx, ty = x - M, y - M
+                inside = 0 <= tx < 16 and 0 <= ty < 16
+                if inside:
+                    continue
+                # Which arm this pixel belongs to (by the quadrant around the middle).
+                right = tx >= 8
+                up = ty < 8
+                bit = (1 if up else 4) if right else (2 if up else 8)
+                if not mask & bit:
+                    px[x, y] = (0, 0, 0, 0)
+        out.alpha_composite(full)
     px = out.load()
-    nail(px, M + 7, M + 7)
+    if iron:
+        for y in range(6):
+            for x in range(6):
+                px[M + 5 + x, M + 5 + y] = iron_row(y, 6) + (255,)
+        px[M + 7, M + 7] = RIVET + (255,)
+        px[M + 8, M + 8] = RIVET + (255,)
+    else:
+        nail(px, M + 7, M + 7)
     return out
+
+
+def x_brace(grain, iron: bool = False) -> Image.Image:
+    """All 16 X Brace frames (mask 0 to 15)."""
+    return strip([x_arm_frame(mask, grain, iron) for mask in range(16)])
 
 
 def icon_from(frame: Image.Image, margin: int) -> Image.Image:
@@ -236,7 +314,7 @@ def capped_grain(across: int, along: int, period: int, seed: int) -> tuple:
 
 def wall_texture() -> Image.Image:
     """(Lighter wood, like the capped beams.) 128x128 seamless timber-frame wall: posts every 64 px, a top rail, a middle rail,
-    plain plaster panels above (no braces: Patrick), vertical boards below."""
+    plain plaster panels (no braces, no boards: Patrick)."""
     size = 128
     img = Image.new("RGBA", (size, size), (0, 0, 0, 255))
     px = img.load()
@@ -244,21 +322,9 @@ def wall_texture() -> Image.Image:
     for y in range(size):
         for x in range(size):
             px[x, y] = (PLASTER2 if h(x // 2, y // 2, 3) % 7 == 0 else PLASTER) + (255,)
-    # Lower boards (wainscot): y 82..127, boards 8 px with dark seams.
-    for y in range(82, size):
-        for x in range(size):
-            bx = x % 8
-            if bx == 0:
-                c = C_DARKEST
-            elif bx == 1:
-                c = C_LIGHT
-            elif bx == 7:
-                c = C_DARK
-            else:
-                c = capped_grain(x, y, 46, 21)
-            px[x, y] = c + (255,)
-    # Rails (horizontal timbers): top y 0..7, middle y 74..81.
-    for top in (0, 74):
+    # Rails (horizontal timbers) every 64 rows: square plaster panels (Phase 119b, Patrick:
+    # just the frame, no boards in the middle).
+    for top in (0, 64):
         for y in range(top, top + 8):
             r = y - top
             for x in range(size):
@@ -274,9 +340,8 @@ def wall_texture() -> Image.Image:
                     c = capped_grain(r + top, x, size, 31)
                 px[x, y] = c + (255,)
         # shadow under the rail on plaster
-        if top == 0:
-            for x in range(size):
-                px[x, 8] = PLASTER_SHADE + (255,)
+        for x in range(size):
+            px[x, top + 8] = PLASTER_SHADE + (255,)
     # Posts: x 0..9 and 64..73, full height, drawn last (over rails and braces).
     for post_x in (0, 64):
         for y in range(size):
@@ -300,7 +365,7 @@ def wall_texture() -> Image.Image:
             if px[sx, y][:3] in (PLASTER, PLASTER2):
                 px[sx, y] = PLASTER_SHADE + (255,)
         # pegs where the rails cross the posts
-        for ry in (3, 77):
+        for ry in (3, 67):
             for dy in (0, 1):
                 px[post_x + 4, ry + dy] = C_PEG + (255,)
                 px[post_x + 5, ry + dy] = C_PEG + (255,)
@@ -318,22 +383,29 @@ def save(img: Image.Image, rel: str) -> None:
 
 
 def main() -> None:
-    for prefix, grain in SETS.items():
+    g = grain_clean
+    for prefix, iron in SETS.items():
+        def plain(make):
+            return make if iron else None
+        post = lambda a, b: post_frame(a, b, g)
+        cross = lambda a, b: post_frame(a, b, g).transpose(Image.Transpose.TRANSPOSE)
+        diag = lambda a, b: brace_frame(1, 1, a, b, g)
+        shallow = lambda a, b: brace_frame(2, 1, a, b, g)
+        steep = lambda a, b: brace_frame(1, 2, a, b, g)
         pieces = {
-            "beam": (four(lambda a, b: post_frame(a, b, grain)), 0),
-            "cross_beam": (four(lambda a, b: post_frame(a, b, grain).transpose(Image.Transpose.TRANSPOSE)), 0),
-            "diagonal_beam": (four(lambda a, b: brace_frame(1, 1, a, b, grain)), M),
-            "diagonal_beam_left": (four(lambda a, b: brace_frame(1, 1, a, b, grain, True)), M),
-            "shallow_beam": (four(lambda a, b: brace_frame(2, 1, a, b, grain)), M),
-            "shallow_beam_left": (four(lambda a, b: brace_frame(2, 1, a, b, grain, True)), M),
-            "steep_beam": (four(lambda a, b: brace_frame(1, 2, a, b, grain)), M),
-            "steep_beam_left": (four(lambda a, b: brace_frame(1, 2, a, b, grain, True)), M),
-            "x_brace": (x_brace(grain), M),
+            "beam": (four(lambda a, b: post_frame(a, b, g, iron), plain(post)), 0),
+            "cross_beam": (four(lambda a, b: post_frame(a, b, g, iron).transpose(Image.Transpose.TRANSPOSE), plain(cross)), 0),
+            "diagonal_beam": (four(lambda a, b: brace_frame(1, 1, a, b, g, False, iron), plain(diag)), M),
+            "shallow_beam": (four(lambda a, b: brace_frame(2, 1, a, b, g, False, iron), plain(shallow)), M),
+            "steep_beam": (four(lambda a, b: brace_frame(1, 2, a, b, g, False, iron), plain(steep)), M),
+            "x_brace": (x_brace(g, iron), M),
         }
         for name, (art, margin) in pieces.items():
             save(art, "assets/objects/%s%s.png" % (prefix, name))
-            frame_w = art.size[0] // (1 if name == "x_brace" else 4)
-            save(icon_from(art.crop((0, 0, frame_w, art.size[1])), margin), "assets/items/icons/%s%s.png" % (prefix, name))
+            frame_w = art.size[0] // (16 if name == "x_brace" else (5 if iron else 4))
+            icon_frame = 0 if name != "x_brace" else 0
+            save(icon_from(art.crop((icon_frame * frame_w, 0, icon_frame * frame_w + frame_w, art.size[1])), margin),
+                "assets/items/icons/%s%s.png" % (prefix, name))
     wall = wall_texture()
     save(wall, "assets/terrain/timber_frame_wall.png")
     save(wall.crop((0, 0, 64, 64)).resize((32, 32), Image.Resampling.BOX), "assets/items/icons/timber_frame_wall.png")
