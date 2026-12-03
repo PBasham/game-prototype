@@ -30,14 +30,14 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [x] Deep-review terrain edits, chunk streaming, simulation regions and collision. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
 - [x] Deep-review liquids, voxel simulation, wiring, objects, plants and environment. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
 - [x] Review world generation, rendering, lighting, native C++ extensions and thread boundaries. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
-- [ ] Review persistence, migrations, save failure recovery and character/world consistency.
+- [x] Review persistence, migrations, save failure recovery and character/world consistency (static review; see [audit Part 4](architecture-audit.md#part-4--persistence-and-save-architecture)).
 - [ ] Review UI, input, animation, audio and presentation boundaries.
 - [ ] Review test coverage, CI, development tooling and performance evidence.
 - [ ] Consolidate findings with severity, source references, trade-offs and keep/refactor recommendations.
 - [ ] Discuss findings with developer; obtain Claude's independent challenge.
 - [ ] Agree on target architecture and dependency-ordered roadmap; update design and decision docs.
 
-**Next action:** Review persistence and save recovery, then presentation and engineering. World audit findings are recorded in [architecture-audit.md](architecture-audit.md). Audit is static so far; tests and gameplay have not been executed.
+**Next action:** Review presentation, UI, input, animation, audio, testing, CI and development tooling. World audit findings are recorded in [architecture-audit.md](architecture-audit.md). Audit is static so far; tests and gameplay have not been executed.
 
 ## Goal 1 — Establish a safe engineering baseline
 
@@ -45,6 +45,9 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] Run existing GUT suite, import check and smoke test; record baseline and existing failures.
 - [ ] Add regression tests for spell costs/refunds, ritual and charge timing, death, summons, gathering and inventory transfers.
 - [ ] Verify world save replacement failure window; design/test recovery and backup behavior.
+- [ ] Distinguish absent, corrupt, incompatible and inaccessible saves; prevent automatic overwrite on failed load.
+- [ ] Propagate character/world save failures and block save-and-quit on failure unless user explicitly chooses to discard.
+- [ ] Add corrupt/truncated payload, migration fixture and interrupted cross-file checkpoint tests.
 - [ ] Define compatibility expectations for existing saves and content IDs.
 - [ ] Establish incremental migration and review conventions.
 
@@ -110,13 +113,23 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 
 - [ ] Refine world/session orchestration based on audit findings.
 - [ ] Separate simulation, loaded data, collision, rendering and replication regions where needed; prove two-region and wrap-seam behavior.
-- [ ] Verify liquid transfer conservation and unify quantity units; validate supported liquid types.
+- [ ] Establish narrow liquid interaction API; verify interim quantity conservation where necessary. Defer final water simulation work to Goal 9.
 - [ ] Verify wiring and furniture mutation failure behavior; define partial success policies.
 - [ ] Move environment initialization and simulation eligibility away from view events.
-- [ ] Define generator version/settings compatibility and verify native extension availability, packaging and headless operation.
+- [ ] Define generator version/settings compatibility and verify required native extensions, packaging and headless operation.
 - [ ] Harden persistence and migrations; verify recovery and consistency.
 - [ ] Refine UI/presentation, testing, tooling and performance based on measured needs.
 - [ ] Retire compatibility paths, update architecture docs and perform final regression review.
+
+## Goal 9 — Future water redesign (deferred)
+
+Developer direction: current water is temporary and unsatisfactory; experimental voxel water is not actively used and will likely be shelved/removed. Do not invest in multiplayer-specific native water rewrites now. Preserve unrelated terrain/material systems and keep necessary interim behavior working. This supersedes the previous recommendation to preserve water algorithms.
+
+- [ ] After foundational refactoring, define desired water gameplay and multiplayer simulation constraints.
+- [ ] Trace dependencies and safely retire unused experimental voxel-water code where appropriate; decide save migration.
+- [ ] Evaluate alternative algorithms and representations with small prototypes and measured performance.
+- [ ] Choose authoritative simulation, region/replication and liquid quantity contracts.
+- [ ] Implement and test water redesign, including Siphon and other liquid interactions.
 
 ## Evidence and risks from the initial audit
 
