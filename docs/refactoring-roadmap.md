@@ -35,7 +35,7 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [x] Review test coverage, CI, development tooling and performance evidence (static review and retrieved CI logs; see [audit Part 6](architecture-audit.md#part-6-testing-ci-tooling-and-performance)).
 - [x] Consolidate findings with severity, source references, trade-offs and keep/refactor recommendations in [architecture audit](architecture-audit.md).
 - [x] Draft cohesive [target architecture](target-architecture.md), including ownership, dependencies, multiplayer, persistence and proposed migration phases.
-- [ ] Discuss findings with developer; obtain Claude's independent challenge.
+- [ ] Discuss findings with developer; obtain Claude's independent challenge (Claude's review: [architecture-peer-review.md](architecture-peer-review.md); reconciliation pending).
 - [ ] Agree on target architecture and dependency-ordered roadmap; update design and decision docs.
 
 **Next action:** Review [target architecture](target-architecture.md) with the developer and obtain Claude's independent source-backed challenge; reconcile disagreements and finalize phase order before implementation.
