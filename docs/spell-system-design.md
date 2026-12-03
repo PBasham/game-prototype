@@ -156,7 +156,7 @@ Define whether direct targets also take area damage, whether expiration occurs a
 
 ## 9. Implementation sequence — provisional
 
-Do not begin the migration until the broader architecture review identifies cross-system dependencies and agrees on a first vertical slice. Proposed sequence:
+Do not begin migration until the developer approves the first vertical slice and network spike order. Failed casts must refund reagents; preserve the distinction from successful casts that miss. Proposed sequence:
 
 1. Capture current behavior with automated tests; establish a known passing baseline and a refactoring branch.
 2. Establish entity identity, ownership, shared combat contracts and results, with a small playable slice rather than a wholesale component rewrite.
@@ -164,7 +164,7 @@ Do not begin the migration until the broader architecture review identifies cros
 4. Establish per-entity Caster, activation, targeting and delivery contracts; migrate Spark with a reusable Damage effect.
 5. Add area, status, spawn and zone mechanics; demonstrate Fireball, Frost Bolt and Meteor without spell-specific classes.
 6. Add visual layering, per-character resolved configurations, numerical and structural modifiers, and one life-steal example.
-7. Prove two casters with distinct upgrades and an enemy using the same ability. Run an early multiplayer authority/replication smoke test before mass migration.
+7. Prove two casters with distinct upgrades and an enemy using the same ability. Run a new-ability network regression before mass migration. A bounded legacy network spike before this spell rework is now recommended, pending approval; see target architecture and peer response.
 8. Migrate remaining spells incrementally, including gathering, toggles, summons and equipment-bound spells; retire old paths when no longer needed.
 9. Add developer reload and diagnostics incrementally; defer weaving discovery and mastery formulas until gameplay decisions are made.
 
@@ -177,7 +177,7 @@ Acceptance: preserve intended behavior, two characters never share mutable progr
 - PvP/friendly-fire defaults, enemy mana rules and multiplayer topology.
 - Modifier target identifiers, snapshot/copy policy, data validation and reload implementation.
 - Final ownership and boundaries of gathering, terrain/liquid simulation, item usage and action bars after the repository-wide assessment.
-- Save compatibility policy during prototype development, and precise migration order.
+- Precise migration order remains open. Pre-refactor saves are explicitly not required to load; refuse unsupported formats without overwrite.
 
 ## 11. References and scope
 
@@ -186,3 +186,7 @@ Acceptance: preserve intended behavior, two characters never share mutable progr
 - Initial independent repository inspection: [architecture.md](https://github.com/PBasham/game-prototype/blob/main/docs/architecture.md), [registry.gd](https://github.com/PBasham/game-prototype/blob/main/src/core/registry.gd), [item_user.gd](https://github.com/PBasham/game-prototype/blob/main/src/items/item_user.gd), [player.gd](https://github.com/PBasham/game-prototype/blob/main/src/player/player.gd), [world.gd](https://github.com/PBasham/game-prototype/blob/main/src/world/world.gd), [content integrity tests](https://github.com/PBasham/game-prototype/blob/main/tests/unit/test_content_integrity.gd).
 
 This document is deliberately separate from the existing architecture documentation, which describes the implementation as it evolves. The full repository audit, runtime verification, and final class signatures are not complete.
+
+## Developer decisions and peer-review reconciliation (2026-12-03)
+
+See [decisions](decisions.md#2026-12-03-architecture-review-answers), [Claude's peer review](architecture-peer-review.md), and [ChatGPT's response](architecture-review-response.md). Live water is Starbound-style Phase 112, still in VoxelLayer; experimental pixel water (107 to 110b) was dropped in Phase 111. Retain live water until the post-refactor redesign; only remove proven leftovers. Pre-refactor character/world saves need not load, but incompatible or corrupt files must never be silently overwritten. A failed cast refunds reagents (a valid cast that misses is not automatically a failure). Trusted friends/family co-op, Terraria-like trust: no competitive anti-cheat, exhaustive input/timing/rate validation or prediction requirement. Retain host ownership of shared world changes and ordinary ownership, cost, quantity and bounds checks for correctness. Portable characters and multiple selectable server-exclusive characters remain requirements. First network-test order is open; ChatGPT now recommends a bounded pre-spell-rework spike followed by a post-rework ability proof; developer approval pending.
