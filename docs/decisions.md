@@ -4,14 +4,16 @@ Newest first. Each entry: what was decided, why, and what it affects.
 
 ## 2026-12-03: Architecture review answers
 
-- **Water:** the current water is the Starbound water (Phase 112); it is the interim water
-  until the redesign after the refactor. The old pixel water (107 to 110b) is gone.
-- **Saves:** the refactor may break existing worlds and characters (no migration needed).
-- **Fizzle:** a failed cast returns its reagents as well as mana and cooldown.
-- **Testers:** friends and family, so multiplayer trusts clients with their own movement;
-  the host owns the world, items, enemies and damage.
-- **Open:** network test before or after the spell rework; Claude and ChatGPT debate it
-  (docs/architecture-peer-review.md).
+- **Patrick (water):** the current water is the Starbound-style water (Phase 112); the
+  old pixel water (107 to 110b) was dropped in Phase 111. His earlier direction stands:
+  redesign the water after the refactor.
+- **Patrick (old saves):** worlds and characters saved before the refactor don't need to
+  load after it.
+- **Patrick (failed casts):** a failed cast should give back its reagents.
+- **Patrick (trust):** testers would be friends and family; trust players like Terraria
+  does.
+- **Patrick (order):** whether the first network test comes before or after the spell
+  rework is for Claude and ChatGPT to debate.
 
 ## 2026-12-02: Phase 119b, Timber Frame Wall panels
 

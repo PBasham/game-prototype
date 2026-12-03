@@ -193,13 +193,13 @@ Patrick's answers (2026-12-03) are marked **Decided**.
 
 Before step 1:
 
-1. **Water:** **Decided** in effect: the current water is the Starbound water (Phase 112); it stays as the interim water until the redesign. Open: whether any leftover pixel-water code remains to delete, and what voxel sand does in multiplayer.
-2. **Save compatibility:** **Decided:** the refactor may break existing worlds and characters. (Still: a save that fails to load must never be overwritten silently; that is about not destroying files, not about compatibility.)
-3. **Fizzle refund:** **Decided:** a failed cast returns its reagents too.
+1. **Water:** **Patrick:** the current water is the Starbound water (Phase 112); the redesign after the refactor stands. Open: whether any leftover pixel-water code remains to delete, and what voxel sand does in multiplayer.
+2. **Save compatibility:** **Decided (Patrick):** worlds and characters saved before the refactor don't need to load after it. (Claude's note: separate from this, a save that fails to load should still never be overwritten silently; that is about not destroying files, not about carrying them over.)
+3. **Fizzle refund:** **Decided (Patrick):** a failed cast should give back its reagents.
 
 Before step 2 and 3:
 
-4. **Trust level:** **Decided:** testers would be friends and family. Why it matters: it sets how much the host must check. With trusted players, each client can own its own movement and the host only checks cheap things (ownership, costs). With strangers, the host must simulate every player's movement itself, add prediction so it doesn't feel laggy, and reject impossible requests, which is several times the network work. So the multiplayer plan should be client-owned movement, host-owned world, items, enemies and damage.
+4. **Trust level:** **Decided (Patrick):** testers would be friends and family; trust players like Terraria does. (Claude's note: Terraria lets each client control its own movement and largely its own inventory and damage, with no anti-cheat in the base game. Claude's own view is that inventory changes still go through the host, as a guard against duplication bugs; that is Claude's opinion, not part of the decision.)
 5. **Order:** network spike before the combat and spell rework (Claude) or after (ChatGPT). **Open:** Patrick asked Claude and ChatGPT to debate it.
 6. **Shared or per character:** map exploration, journal, Catalog, sleeping (all in bed vs host). Open.
 7. **Prologue:** single-player only? Open.
@@ -221,6 +221,6 @@ Later, as the proposal already lists: damage types and mitigation order, status 
 | Experimental voxel water unused, likely removed | Agree if it means pixel-water leftovers; the Starbound water in `VoxelLayer.water` is live and stays until the redesign |
 | Liquid rounding "suspected" | Confirmed defect |
 | Network proof after combat and ability slices, on a dry course | Disagree: earlier, on a real world, with edits, items and an enemy |
-| Full input, rate and timing validation; debug clients untrusted | Partially: Patrick decided testers are friends and family, so client-owned movement and light checks |
+| Full input, rate and timing validation; debug clients untrusted | Partially: Patrick decided to trust players like Terraria does |
 | Five region kinds, cross-file journal, persistence layers | Partially: start with one union of rects, `.bak` files, one helper |
 | Avoid ECS, DI, event buses, bulk file moves | Agree |
