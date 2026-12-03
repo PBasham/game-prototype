@@ -1,6 +1,6 @@
 # Architecture refactoring roadmap
 
-Status: **Architecture audit in progress**  
+Status: **Technical audit complete; consolidation and design review pending**  
 Last updated: 2026-12-03  
 Audit baseline: [b1846a8](https://github.com/PBasham/game-prototype/tree/b1846a8e4681ced1406b4b52d425521b6e0212b4)
 
@@ -32,17 +32,20 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [x] Review world generation, rendering, lighting, native C++ extensions and thread boundaries. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
 - [x] Review persistence, migrations, save failure recovery and character/world consistency (static review; see [audit Part 4](architecture-audit.md#part-4--persistence-and-save-architecture)).
 - [x] Review UI, input, animation, audio and presentation boundaries (static review; see [audit Part 5](architecture-audit.md#part-5--ui-input-and-presentation)).
-- [ ] Review test coverage, CI, development tooling and performance evidence.
+- [x] Review test coverage, CI, development tooling and performance evidence (static review and retrieved CI logs; see [audit Part 6](architecture-audit.md#part-6-testing-ci-tooling-and-performance)).
 - [ ] Consolidate findings with severity, source references, trade-offs and keep/refactor recommendations.
 - [ ] Discuss findings with developer; obtain Claude's independent challenge.
 - [ ] Agree on target architecture and dependency-ordered roadmap; update design and decision docs.
 
-**Next action:** Review test coverage, CI, native build/export, development tooling and performance instrumentation; consolidate the audit. World audit findings are recorded in [architecture-audit.md](architecture-audit.md). Audit is static so far; tests and gameplay have not been executed.
+**Next action:** Consolidate the proposed target architecture and dependency order; discuss with developer and obtain Claude's independent challenge. Technical source review complete; existing CI logs reviewed, not independently executed.
 
 ## Goal 1 — Establish a safe engineering baseline
 
 - [ ] Create a dedicated refactoring branch when implementation begins.
-- [ ] Run existing GUT suite, import check and smoke test; record baseline and existing failures.
+- [x] Record observed CI baseline: [607/607 passed](https://github.com/PBasham/game-prototype/actions/runs/47046623550); [intermittent fish test failure](https://github.com/PBasham/game-prototype/actions/runs/47044337186) on a documentation-only commit.
+- [ ] Re-run GUT, import and menu/forest smoke on implementation branch; investigate fish test timing/seed/isolation.
+- [ ] Introduce isolated test fixtures and temporary save directories; preserve existing integration tests.
+- [ ] Harden CI exit handling and diagnostics; retain test logs/reports, add export smoke and native build verification.
 - [ ] Add regression tests for spell costs/refunds, ritual and charge timing, death, summons, gathering and inventory transfers.
 - [ ] Verify world save replacement failure window; design/test recovery and backup behavior.
 - [ ] Distinguish absent, corrupt, incompatible and inaccessible saves; prevent automatic overwrite on failed load.
@@ -125,6 +128,9 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] Define generator version/settings compatibility and verify required native extensions, packaging and headless operation.
 - [ ] Harden persistence and migrations; verify recovery and consistency.
 - [ ] Refine UI/presentation, testing, tooling and performance based on measured needs; scope presentation events by actor/session.
+- [ ] Bound performance samples and define reproducible benchmark scenarios.
+- [ ] Simplify content scaffolding, validate resource references and debug reloads, check generator writes.
+- [ ] Separate developer command execution from UI; enforce debug and host permissions.
 - [ ] Retire compatibility paths, update architecture docs and perform final regression review.
 
 ## Goal 9 — Future water redesign (deferred)
