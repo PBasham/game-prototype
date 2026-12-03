@@ -14,6 +14,15 @@ Newest first. Each entry: what was decided, why, and what it affects.
   does.
 - **Patrick (order):** whether the first network test comes before or after the spell
   rework is for Claude and ChatGPT to debate.
+- **Patrick (agreed with ChatGPT's response):** shared inventory transactions go through
+  the host to prevent accidental duplication, within the Terraria-style trust; start with
+  the simpler save implementation, but test interrupted saves and make recovery pick a
+  consistent character and world pair; don't refactor legacy spells for multiplayer just
+  to replace them; fix the other failed-cast cases ChatGPT found; per-character spell
+  changes must never affect other characters.
+- **Patrick (crash duplication):** acceptable for now that items can be duplicated if a
+  remote player crashes after dropping items the host has saved (portable characters).
+- **Patrick (sleeping in multiplayer):** all players must be in bed to sleep until morning.
 
 ## 2026-12-02: Phase 119b, Timber Frame Wall panels
 
