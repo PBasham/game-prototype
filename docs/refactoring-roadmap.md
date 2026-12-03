@@ -31,13 +31,13 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [x] Deep-review liquids, voxel simulation, wiring, objects, plants and environment. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
 - [x] Review world generation, rendering, lighting, native C++ extensions and thread boundaries. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
 - [x] Review persistence, migrations, save failure recovery and character/world consistency (static review; see [audit Part 4](architecture-audit.md#part-4--persistence-and-save-architecture)).
-- [ ] Review UI, input, animation, audio and presentation boundaries.
+- [x] Review UI, input, animation, audio and presentation boundaries (static review; see [audit Part 5](architecture-audit.md#part-5--ui-input-and-presentation)).
 - [ ] Review test coverage, CI, development tooling and performance evidence.
 - [ ] Consolidate findings with severity, source references, trade-offs and keep/refactor recommendations.
 - [ ] Discuss findings with developer; obtain Claude's independent challenge.
 - [ ] Agree on target architecture and dependency-ordered roadmap; update design and decision docs.
 
-**Next action:** Review presentation, UI, input, animation, audio, testing, CI and development tooling. World audit findings are recorded in [architecture-audit.md](architecture-audit.md). Audit is static so far; tests and gameplay have not been executed.
+**Next action:** Review test coverage, CI, native build/export, development tooling and performance instrumentation; consolidate the audit. World audit findings are recorded in [architecture-audit.md](architecture-audit.md). Audit is static so far; tests and gameplay have not been executed.
 
 ## Goal 1 — Establish a safe engineering baseline
 
@@ -73,6 +73,8 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 ## Goal 4 — Gameplay intent and action transactions
 
 - [ ] Separate local input and AI decisions from gameplay execution.
+- [ ] Route local focus, text entry and button capture explicitly; keep offline pause separate from multiplayer menu behavior.
+- [ ] Separate authoritative activation timing/origin from cosmetic animation, preserving synchronized visuals.
 - [ ] Define authoritative action request and validation boundaries usable offline and online.
 - [ ] Centralize casting costs, reservations/refunds, cooldowns and activation payment timing.
 - [ ] Distinguish failed delivery from intentional misses; test reagent and mana outcomes.
@@ -99,10 +101,14 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] Replace inappropriate CraftStock inheritance if validated by deeper review.
 - [ ] Verify metadata, overflow, transfers, failures and existing save compatibility.
 - [ ] Decompose ItemUser and HUD selectively; preserve gameplay and UI behavior.
+- [ ] Move actual cursor-held items into actor-owned state or reservations; test save, death, disconnect and metadata conservation.
+- [ ] Test failed station upgrades and move authoritative UI-driven transactions into gameplay APIs.
 
 ## Goal 7 — Multiplayer vertical slice
 
+- [x] Confirm host option to allow external characters; multiple selectable characters per player in both portable and server-exclusive modes (design agreement only).
 - [ ] Define host-authoritative request validation, ownership and replication strategy.
+- [ ] Implement character selection and storage policy for portable and server-exclusive characters; test rejection of external characters when disabled.
 - [ ] Support two participants with independent input, movement, inventory and progression.
 - [ ] Prove shared spellcasting, damage attribution and summon ownership.
 - [ ] Prove terrain edits and interactions in separate active regions.
@@ -118,7 +124,7 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] Move environment initialization and simulation eligibility away from view events.
 - [ ] Define generator version/settings compatibility and verify required native extensions, packaging and headless operation.
 - [ ] Harden persistence and migrations; verify recovery and consistency.
-- [ ] Refine UI/presentation, testing, tooling and performance based on measured needs.
+- [ ] Refine UI/presentation, testing, tooling and performance based on measured needs; scope presentation events by actor/session.
 - [ ] Retire compatibility paths, update architecture docs and perform final regression review.
 
 ## Goal 9 — Future water redesign (deferred)
