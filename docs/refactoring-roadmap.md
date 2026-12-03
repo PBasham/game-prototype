@@ -1,0 +1,126 @@
+# Architecture refactoring roadmap
+
+Status: **Architecture audit in progress**  
+Last updated: 2026-12-03  
+Audit baseline: [b1846a8](https://github.com/PBasham/game-prototype/tree/b1846a8e4681ced1406b4b52d425521b6e0212b4)
+
+## Purpose and working agreements
+
+Build a robust, maintainable, magic-first sandbox game with multiplayer in mind. Choose architecture based on intended gameplay, not convenience of the existing implementation. Preserve good systems; refactor weak boundaries as necessary. Avoid speculative abstractions. The developer owns design decisions and may implement changes personally or delegate them.
+
+- `[x]` means the stated task is completed with evidence; `[ ]` means pending, in progress, or blocked (annotate when useful).
+- A design decision is not an implemented feature. Audit completion does not imply runtime verification.
+- Update this file when a milestone changes; link relevant commits, tests, and decision records.
+- Keep the game playable at each migration checkpoint. No broad implementation begins until the target and dependencies have been reviewed.
+- See [current architecture](architecture.md), [spell target design](spell-system-design.md), and [decision history](decisions.md).
+
+## Goal 0 — Establish design direction and audit the game
+
+### 0.1 — Gameplay and spell architecture
+- [x] Confirm magic-first gameplay; gathering and liquid manipulation remain spells; optional physical tools may coexist.
+- [x] Confirm authored hybrid spells, independent Empower progression and applicable shared mastery.
+- [x] Agree on separate activation, delivery, effects and presentation; multi-stage delivery spawning, shared combat results and per-caster resolved abilities.
+- [x] Record provisional spell target architecture in [spell-system-design.md](spell-system-design.md).
+- [ ] Resolve outstanding gameplay rules only when needed (mastery formulas, discovery, status stacking, friendly fire, charge and payment policies).
+
+### 0.2 — Independent architecture audit
+- [x] Map repository structure and inspect core architecture documentation.
+- [x] Complete initial static review of session, player and enemy lifecycle, ownership, combat, abilities, stats and character state.
+- [x] Complete initial static review of inventory, crafting, gathering and world orchestration.
+- [ ] Deep-review terrain edits, chunk streaming, simulation regions and collision.
+- [ ] Deep-review liquids, voxel simulation, wiring, objects, plants and environment.
+- [ ] Review world generation, rendering, lighting, native C++ extensions and thread boundaries.
+- [ ] Review persistence, migrations, save failure recovery and character/world consistency.
+- [ ] Review UI, input, animation, audio and presentation boundaries.
+- [ ] Review test coverage, CI, development tooling and performance evidence.
+- [ ] Consolidate findings with severity, source references, trade-offs and keep/refactor recommendations.
+- [ ] Discuss findings with developer; obtain Claude's independent challenge.
+- [ ] Agree on target architecture and dependency-ordered roadmap; update design and decision docs.
+
+**Next action:** Deep-review world simulation and chunk streaming, then persistence, presentation and engineering. Audit is static so far; tests and gameplay have not been executed.
+
+## Goal 1 — Establish a safe engineering baseline
+
+- [ ] Create a dedicated refactoring branch when implementation begins.
+- [ ] Run existing GUT suite, import check and smoke test; record baseline and existing failures.
+- [ ] Add regression tests for spell costs/refunds, ritual and charge timing, death, summons, gathering and inventory transfers.
+- [ ] Verify world save replacement failure window; design/test recovery and backup behavior.
+- [ ] Define compatibility expectations for existing saves and content IDs.
+- [ ] Establish incremental migration and review conventions.
+
+## Goal 2 — Session and explicit ownership
+
+- [ ] Agree on session/world/local presentation boundaries.
+- [ ] Define stable character identity, runtime entity identity and peer identity.
+- [ ] Introduce explicit actor/source/owner attribution and team rules.
+- [ ] Move per-character Empower lookup and other mutable state out of global definition lookup.
+- [ ] Scope summons, ward limits, command targets, death and cleanup by owner.
+- [ ] Bind HUD and local controls to the correct participant, not an implicit world singleton player.
+- [ ] Verify two characters can coexist with independent state in tests.
+
+## Goal 3 — Shared entity and combat foundations
+
+- [ ] Define typed Hit / HitResult, damage types and source attribution.
+- [ ] Centralize damage, defense, shields, healing and death outcomes while preserving intentional differences.
+- [ ] Extract reusable health, resource and status capabilities where justified.
+- [ ] Define common stat/modifier vocabulary and calculation order; separate mastery from spell Empower.
+- [ ] Ensure tooltips and gameplay use the same resolved values.
+- [ ] Prove player/enemy/summon reuse through tests; keep presentation outside combat rules.
+
+## Goal 4 — Gameplay intent and action transactions
+
+- [ ] Separate local input and AI decisions from gameplay execution.
+- [ ] Define authoritative action request and validation boundaries usable offline and online.
+- [ ] Centralize casting costs, reservations/refunds, cooldowns and activation payment timing.
+- [ ] Distinguish failed delivery from intentional misses; test reagent and mana outcomes.
+- [ ] Establish actor-scoped targeting, action results and event notifications.
+
+## Goal 5 — Ability and spell rework
+
+- [ ] Implement thin ability/spell definitions, separate from items.
+- [ ] Implement activation, targeting, delivery, effect and presentation contracts.
+- [ ] Migrate Spark as first vertical slice; verify current behavior.
+- [ ] Prove Fireball, area effects, multi-stage spawn, statuses and layered visuals.
+- [ ] Implement per-caster resolved definitions and numeric/mechanical modifiers with stable targeting.
+- [ ] Prove life steal using scoped actual damage results; test piercing and area effects.
+- [ ] Prove independent Empower and applicable mastery on authored hybrid spells.
+- [ ] Implement safe debug content reload and validation.
+- [ ] Migrate remaining spells incrementally, including gathering and liquid utility spells.
+- [ ] Remove obsolete spell-as-item paths and generation duplication only when replacements work.
+
+## Goal 6 — Items, gathering, crafting and world interaction
+
+- [ ] Establish independent action bar entries and inventory item semantics.
+- [ ] Extract reusable gathering actions over existing terrain/plant/liquid operations.
+- [ ] Move inventory, equipment, learning and crafting transactions behind gameplay APIs.
+- [ ] Replace inappropriate CraftStock inheritance if validated by deeper review.
+- [ ] Verify metadata, overflow, transfers, failures and existing save compatibility.
+- [ ] Decompose ItemUser and HUD selectively; preserve gameplay and UI behavior.
+
+## Goal 7 — Multiplayer vertical slice
+
+- [ ] Define host-authoritative request validation, ownership and replication strategy.
+- [ ] Support two participants with independent input, movement, inventory and progression.
+- [ ] Prove shared spellcasting, damage attribution and summon ownership.
+- [ ] Prove terrain edits and interactions in separate active regions.
+- [ ] Test disconnect, death, reconnect, invalid requests and conflicting mutations.
+- [ ] Review performance and synchronization before expanding multiplayer scope.
+
+## Goal 8 — Remaining architecture improvements
+
+- [ ] Refine world/session orchestration based on audit findings.
+- [ ] Separate simulation, loaded data, rendering and replication regions where needed.
+- [ ] Harden persistence and migrations; verify recovery and consistency.
+- [ ] Refine UI/presentation, testing, tooling and performance based on measured needs.
+- [ ] Retire compatibility paths, update architecture docs and perform final regression review.
+
+## Evidence and risks from the initial audit
+
+- [Global empowered spell lookup](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/items/item_data.gd#L293-L345) and [character publication](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/items/character_data.gd#L135-L160).
+- [World-wide summon limits and target](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/world/world.gd#L938-L1038); [death cleanup](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/world/world.gd#L696-L751).
+- [Player damage](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/player/player.gd#L1327-L1376) and [enemy damage](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/combat/enemy.gd#L186-L241) have different paths.
+- [Cast failure](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/items/item_user.gd#L1154-L1172) refunds mana and cooldown but not consumed reagents; intended behavior needs confirmation and regression testing.
+- [World save replacement](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/world/world_save.gd#L62-L88) deletes prior save before rename; test failure recovery.
+- Preserve Registry, resource definitions, existing tests, chunk data/generation separation, and existing useful world mutation boundaries unless deeper evidence warrants change.
+
+Implementation goals and ordering are provisional until Goal 0 is complete. No gameplay code has been changed as part of this audit.
