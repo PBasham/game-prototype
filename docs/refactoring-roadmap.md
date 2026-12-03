@@ -38,7 +38,7 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] Discuss findings with developer; obtain Claude's independent challenge (Claude's review: [architecture-peer-review.md](architecture-peer-review.md); reconciliation pending).
 - [ ] Agree on target architecture and dependency-ordered roadmap; update design and decision docs.
 
-**Next action:** Review [target architecture](target-architecture.md) with the developer and obtain Claude's independent source-backed challenge; reconcile disagreements and finalize phase order before implementation.
+**Next action:** Review peer response and agree on bounded pre-rework network spike versus later spell-first proof; finalize ordering. No implementation yet.
 
 ## Goal 1 — Establish a safe engineering baseline
 
@@ -51,8 +51,8 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] Verify world save replacement failure window; design/test recovery and backup behavior.
 - [ ] Distinguish absent, corrupt, incompatible and inaccessible saves; prevent automatic overwrite on failed load.
 - [ ] Propagate character/world save failures and block save-and-quit on failure unless user explicitly chooses to discard.
-- [ ] Add corrupt/truncated payload, migration fixture and interrupted cross-file checkpoint tests.
-- [ ] Define compatibility expectations for existing saves and content IDs.
+- [ ] Add corrupt/truncated payload, incompatible-version refusal and interrupted paired-save recovery tests.
+- [x] Confirm compatibility policy: pre-refactor saves need not load; refuse incompatible files without overwrite. Preserve stable content IDs as appropriate.
 - [ ] Establish incremental migration and review conventions.
 
 ## Goal 2 — Session and explicit ownership
@@ -103,7 +103,7 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] Extract reusable gathering actions over existing terrain/plant/liquid operations.
 - [ ] Move inventory, equipment, learning and crafting transactions behind gameplay APIs.
 - [ ] Replace inappropriate CraftStock inheritance if validated by deeper review.
-- [ ] Verify metadata, overflow, transfers, failures and existing save compatibility.
+- [ ] Verify metadata, overflow, transfers, failures and supported post-refactor save integrity.
 - [ ] Decompose ItemUser and HUD selectively; preserve gameplay and UI behavior.
 - [ ] Move actual cursor-held items into actor-owned state or reservations; test save, death, disconnect and metadata conservation.
 - [ ] Test failed station upgrades and move authoritative UI-driven transactions into gameplay APIs.
@@ -111,7 +111,7 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 ## Goal 7 — Multiplayer vertical slice
 
 - [x] Confirm host option to allow external characters; multiple selectable characters per player in both portable and server-exclusive modes (design agreement only).
-- [ ] Define host-authoritative request validation, ownership and replication strategy.
+- [ ] Define trusted co-op authority boundaries and replication; no competitive anti-cheat. Basic correctness checks, client-owned movement candidate, host shared state.
 - [ ] Implement character selection and storage policy for portable and server-exclusive characters; test rejection of external characters when disabled.
 - [ ] Support two participants with independent input, movement, inventory and progression.
 - [ ] Prove shared spellcasting, damage attribution and summon ownership.
@@ -123,7 +123,7 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 
 - [ ] Refine world/session orchestration based on audit findings.
 - [ ] Separate simulation, loaded data, collision, rendering and replication regions where needed; prove two-region and wrap-seam behavior.
-- [ ] Establish narrow liquid interaction API; verify interim quantity conservation where necessary. Defer final water simulation work to Goal 9.
+- [ ] Establish narrow liquid interaction API; fix confirmed Phase 112 transfer rounding and test quantity conservation. Defer final water simulation work to Goal 9.
 - [ ] Verify wiring and furniture mutation failure behavior; define partial success policies.
 - [ ] Move environment initialization and simulation eligibility away from view events.
 - [ ] Define generator version/settings compatibility and verify required native extensions, packaging and headless operation.
@@ -136,10 +136,10 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 
 ## Goal 9 — Future water redesign (deferred)
 
-Developer direction: current water is temporary and unsatisfactory; experimental voxel water is not actively used and will likely be shelved/removed. Do not invest in multiplayer-specific native water rewrites now. Preserve unrelated terrain/material systems and keep necessary interim behavior working. This supersedes the previous recommendation to preserve water algorithms.
+Developer direction: retain live Starbound-style water (Phase 112) until redesign. Experimental pixel water (107 to 110b) was dropped in Phase 111. Remove only proven leftovers; preserve unrelated voxel sand and necessary interim gameplay. No full native multiplayer water redesign now.
 
 - [ ] After foundational refactoring, define desired water gameplay and multiplayer simulation constraints.
-- [ ] Trace dependencies and safely retire unused experimental voxel-water code where appropriate; decide save migration.
+- [ ] Trace dependencies and remove only proven pixel-water leftovers; preserve live Phase 112 water and voxel sand until replacement.
 - [ ] Evaluate alternative algorithms and representations with small prototypes and measured performance.
 - [ ] Choose authoritative simulation, region/replication and liquid quantity contracts.
 - [ ] Implement and test water redesign, including Siphon and other liquid interactions.
@@ -149,8 +149,12 @@ Developer direction: current water is temporary and unsatisfactory; experimental
 - [Global empowered spell lookup](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/items/item_data.gd#L293-L345) and [character publication](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/items/character_data.gd#L135-L160).
 - [World-wide summon limits and target](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/world/world.gd#L938-L1038); [death cleanup](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/world/world.gd#L696-L751).
 - [Player damage](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/player/player.gd#L1327-L1376) and [enemy damage](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/combat/enemy.gd#L186-L241) have different paths.
-- [Cast failure](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/items/item_user.gd#L1154-L1172) refunds mana and cooldown but not consumed reagents; intended behavior needs confirmation and regression testing.
+- [Cast failure](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/items/item_user.gd#L1154-L1172) refunds mana and cooldown but not consumed reagents; developer confirmed reagent refund; fix and regression test.
 - [World save replacement](https://github.com/PBasham/game-prototype/blob/b1846a8e4681ced1406b4b52d425521b6e0212b4/src/world/world_save.gd#L62-L88) deletes prior save before rename; test failure recovery.
 - Preserve Registry, resource definitions, existing tests, chunk data/generation separation, and existing useful world mutation boundaries unless deeper evidence warrants change.
 
-Implementation goals and ordering are provisional until Goal 0 is complete. The target architecture proposes an earlier narrow network proof before mass spell migration, and minimal region support before remote terrain interaction; reconcile this dependency order here after review. No gameplay code has been changed as part of this audit.
+Implementation goals and ordering are provisional until Goal 0 is complete. Recommended revision: a bounded LAN spike after identity and before combat/spell refactor, followed by new Spark network regression before mass migration. Pending developer approval; see peer response. No gameplay code has been changed as part of this audit.
+
+## Developer decisions and peer-review reconciliation (2026-12-03)
+
+See [decisions](decisions.md#2026-12-03-architecture-review-answers), [Claude's peer review](architecture-peer-review.md), and [ChatGPT's response](architecture-review-response.md). Live water is Starbound-style Phase 112, still in VoxelLayer; experimental pixel water (107 to 110b) was dropped in Phase 111. Retain live water until the post-refactor redesign; only remove proven leftovers. Pre-refactor character/world saves need not load, but incompatible or corrupt files must never be silently overwritten. A failed cast refunds reagents (a valid cast that misses is not automatically a failure). Trusted friends/family co-op, Terraria-like trust: no competitive anti-cheat, exhaustive input/timing/rate validation or prediction requirement. Retain host ownership of shared world changes and ordinary ownership, cost, quantity and bounds checks for correctness. Portable characters and multiple selectable server-exclusive characters remain requirements. First network-test order is open; ChatGPT now recommends a bounded pre-spell-rework spike followed by a post-rework ability proof; developer approval pending.
