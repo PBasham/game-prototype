@@ -27,9 +27,9 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [x] Map repository structure and inspect core architecture documentation.
 - [x] Complete initial static review of session, player and enemy lifecycle, ownership, combat, abilities, stats and character state.
 - [x] Complete initial static review of inventory, crafting, gathering and world orchestration.
-- [ ] Deep-review terrain edits, chunk streaming, simulation regions and collision.
-- [ ] Deep-review liquids, voxel simulation, wiring, objects, plants and environment.
-- [ ] Review world generation, rendering, lighting, native C++ extensions and thread boundaries.
+- [x] Deep-review terrain edits, chunk streaming, simulation regions and collision. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
+- [x] Deep-review liquids, voxel simulation, wiring, objects, plants and environment. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
+- [x] Review world generation, rendering, lighting, native C++ extensions and thread boundaries. (static review; see [world audit](architecture-audit.md#part-3--world-systems)).
 - [ ] Review persistence, migrations, save failure recovery and character/world consistency.
 - [ ] Review UI, input, animation, audio and presentation boundaries.
 - [ ] Review test coverage, CI, development tooling and performance evidence.
@@ -37,7 +37,7 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] Discuss findings with developer; obtain Claude's independent challenge.
 - [ ] Agree on target architecture and dependency-ordered roadmap; update design and decision docs.
 
-**Next action:** Deep-review world simulation and chunk streaming, then persistence, presentation and engineering. Audit is static so far; tests and gameplay have not been executed.
+**Next action:** Review persistence and save recovery, then presentation and engineering. World audit findings are recorded in [architecture-audit.md](architecture-audit.md). Audit is static so far; tests and gameplay have not been executed.
 
 ## Goal 1 — Establish a safe engineering baseline
 
@@ -109,7 +109,11 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 ## Goal 8 — Remaining architecture improvements
 
 - [ ] Refine world/session orchestration based on audit findings.
-- [ ] Separate simulation, loaded data, rendering and replication regions where needed.
+- [ ] Separate simulation, loaded data, collision, rendering and replication regions where needed; prove two-region and wrap-seam behavior.
+- [ ] Verify liquid transfer conservation and unify quantity units; validate supported liquid types.
+- [ ] Verify wiring and furniture mutation failure behavior; define partial success policies.
+- [ ] Move environment initialization and simulation eligibility away from view events.
+- [ ] Define generator version/settings compatibility and verify native extension availability, packaging and headless operation.
 - [ ] Harden persistence and migrations; verify recovery and consistency.
 - [ ] Refine UI/presentation, testing, tooling and performance based on measured needs.
 - [ ] Retire compatibility paths, update architecture docs and perform final regression review.
