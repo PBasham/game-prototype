@@ -1,6 +1,6 @@
 # Architecture refactoring roadmap
 
-Status: **Reviewer agreement reached; implementation sequence pending developer approval**  
+Status: **Approved by the developer on 2026-12-03; Phase A in progress**  
 Last updated: 2026-12-03  
 Audit baseline: [b1846a8](https://github.com/PBasham/game-prototype/tree/b1846a8e4681ced1406b4b52d425521b6e0212b4)
 
@@ -38,11 +38,11 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [x] Obtain Claude's independent challenge and follow-up; reconcile substantive disagreements ([review](architecture-peer-review.md), [follow-up](architecture-peer-review-followup.md), [response](architecture-review-response.md)).
 - [x] Record developer decisions (including shared transactions, paired recovery, accepted portable crash duplication, failed casts, spell isolation, all-player sleeping).
 - [x] Both reviewers agree on two-proof sequence and acceptance boundaries (design agreement only).
-- [ ] Developer approves target architecture and dependency-ordered roadmap; no implementation before approval.
+- [x] Developer approves target architecture and dependency-ordered roadmap (2026-12-03, [decision](decisions.md#2026-12-03-architecture-approved-development-modes-and-code-style)).
 
-**Next action:** Developer approval of the agreed sequence and gates below. Then establish implementation branch and baseline; no gameplay work yet.
+**Next action:** Phase A, milestone A1 (see Goal 1). Each milestone is one phase branch and starts only after the developer picks Delegated or Guided development.
 
-## Agreed implementation sequence (pending developer approval)
+## Agreed implementation sequence (approved 2026-12-03)
 
 - [ ] **A. Baseline and safety (Goal 1):** branch, baseline tests, safe load/save and joint token recovery, failed cast fixes, retained liquid rounding.
 - [ ] **B. Identity and offline two actors (Goal 2):** explicit actor/owner/peer/character identity, local presentation binding, independent Empower/cooldowns/summons. No full legacy migration.
@@ -53,7 +53,7 @@ Build a robust, maintainable, magic-first sandbox game with multiplayer in mind.
 - [ ] **G. Complete multiplayer and architecture (Goals 7-8):** character selection and admission, persistence, all-player sleep, environment, region and performance work.
 - [ ] **H. Water redesign (Goal 9):** last, separate gameplay brief and experiments.
 
-### Proof 1: generated-world LAN spike (pending approval; all tests pending)
+### Proof 1: generated-world LAN spike (approved gate; all tests pending)
 
 Required:
 - [ ] Host + client on LAN using Godot ENet/high-level multiplayer.
@@ -73,7 +73,7 @@ Required:
 
 Expected, not required: one legacy Spark projectile and a player hitting the enemy. If blocked, document why; no broad ItemUser rewrite. Excluded: other legacy spells, full crafting/chest UI, external character admission, character-selection polish, PvP, public-server security, water redesign, polished reconnect/save handoff. If a required gate demands unexpectedly broad work, stop and seek revised scope approval; do not silently mark passed.
 
-### Proof 2: new ability network regression (pending approval; all tests pending)
+### Proof 2: new ability network regression (approved gate; all tests pending)
 
 Required:
 - [ ] Repeat relevant Proof 1 regressions on same host/client route.
@@ -87,9 +87,22 @@ As area, child deliveries and mechanical Empower arrive, add network regression 
 
 ## Goal 1 — Establish a safe engineering baseline
 
-- [ ] Create a dedicated refactoring branch when implementation begins.
+Phase A milestones (approved sequence; each is one branch, proposed by Claude, not yet started unless ticked):
+
+| Milestone | Branch | Covers |
+| --- | --- | --- |
+| A1 Test baseline | `phase-120-test-baseline` | Baseline run, fish test flake, tests use a temporary save root, CI exit handling and forest smoke |
+| A2 Safe loading | `phase-121-safe-loading` | Absent, corrupt, incompatible and inaccessible saves told apart; a failed load never leads to an overwrite; the menu shows unreadable saves |
+| A3 Paired saves | `phase-122-paired-saves` | SafeFile, shared commit token, matched backup recovery, interruption tests, save failures reported, Save & Quit blocked on failure |
+| A4 Failed casts | `phase-123-failed-casts` | Reagent refund, Blink no-room, ritual cancel and payment, regression tests |
+| A5 Liquid transfers | `phase-124-liquid-transfers` | Phase 112 take/pour rounding, conservation tests both ways |
+
+A4 and A5 do not depend on A2 or A3 and may be done in any order after A1.
+
+- [x] Branch per milestone from main; `phase-120-test-baseline` created for A1 (2026-12-03).
 - [x] Record observed CI baseline: [607/607 passed](https://github.com/PBasham/game-prototype/actions/runs/47046623550); [intermittent fish test failure](https://github.com/PBasham/game-prototype/actions/runs/47044337186) on a documentation-only commit.
-- [ ] Re-run GUT, import and menu/forest smoke on implementation branch; investigate fish test timing/seed/isolation.
+- [x] Re-run GUT, import and menu/forest smoke locally at main 2026-12-03: import clean, 607/607 passed (522 s, 3 GUT float/int warnings), menu and forest smoke clean.
+- [ ] Investigate fish test flake (CI run 47044337186: `test_fish_swim_in_water_and_stay_there`, "still in the water").
 - [ ] Introduce isolated test fixtures and temporary save directories; preserve existing integration tests.
 - [ ] Harden CI exit handling and diagnostics; retain test logs/reports, add export smoke and native build verification.
 - [ ] Fix failed-cast reagent refunds, Blink false-success, ritual cancellation/payment; add regression tests for costs, charge timing, death, summons, gathering and inventory transfers.

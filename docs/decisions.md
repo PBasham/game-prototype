@@ -2,6 +2,24 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-03: Architecture approved; development modes and code style
+
+- **Patrick approved** the target architecture (docs/target-architecture.md,
+  docs/spell-system-design.md) and the agreed refactoring roadmap
+  (docs/refactoring-roadmap.md, sequence A to H with both network proof gates).
+- **Development modes:** before each implementation milestone Claude presents the plan
+  and Patrick picks Delegated (Claude implements and explains) or Guided (Patrick writes
+  the code; Claude explains, breaks it into steps, reviews and challenges, and doesn't
+  hand over solutions unless asked). He may split a milestone between the two.
+- **Code style:** cohesive, readable, professionally written code; comments for intent and
+  non-obvious behavior only; no decorative banners, boilerplate or needless abstraction,
+  defensive code or speculative design; Godot-native patterns, strong typing, clear
+  ownership. Applies to new and refactored code. Full rules in CLAUDE.md.
+- **Collaboration:** Claude challenges Patrick's and ChatGPT's recommendations when there
+  is a technical reason; ChatGPT keeps reviewing independently.
+- **Process:** each roadmap milestone is one phase branch (Phase A starts at phase 120);
+  no next milestone or roadmap phase without Patrick's approval.
+
 ## 2026-12-03: Architecture review answers
 
 - **Patrick (water):** the current water is the Starbound-style water (Phase 112); the

@@ -48,6 +48,37 @@ tunables change: Patrick tweaks things by hand from these docs.
 - World generation tunables live in `data/worldgen/forest.tres`, not in code. Patrick
   plans to tune generation himself.
 
+## Development modes (Patrick, 2026-12-03)
+
+Patrick wants to understand and help write the game's architecture and code. Before each
+implementation milestone, present the plan (what, why, how it fits the architecture, files
+touched, tests) and let him choose a mode. He may split a milestone: some parts delegated,
+some guided. Don't start until he has chosen.
+
+- **Delegated:** Claude implements, explains the significant architectural and
+  implementation decisions, runs the tests and presents the changes for review.
+- **Guided:** Patrick writes the code. Claude explains what is being built, why, and how it
+  fits; names the files, classes, Resources, scenes, methods and properties to create or
+  change; breaks the work into small steps; explains the Godot and GDScript concepts
+  involved; reviews his code and challenges choices when there is a reason. Claude does not
+  write the code or hand over complete solutions unless he explicitly asks. Claude may still
+  run tests, read code and answer questions.
+
+## Architecture work (2026-12-03)
+
+- Patrick approved the target architecture and roadmap on 2026-12-03:
+  docs/target-architecture.md, docs/spell-system-design.md, docs/refactoring-roadmap.md
+  (agreed sequence A to H). Follow them; changes need his approval.
+- Challenge Patrick's decisions and ChatGPT's recommendations when there is a real technical
+  reason; don't just agree. Say whether a disagreement is architectural or a minor
+  preference. ChatGPT reviews independently; when a decision is recorded, tell Patrick what
+  to pass on to ChatGPT, keeping his decisions separate from Claude's opinions.
+- Record significant decisions in docs/decisions.md. Keep docs/refactoring-roadmap.md
+  current: `[x]` only with evidence (commit, test), and keep completed work, approved designs
+  and proposals clearly distinct.
+- Each roadmap milestone is one `phase-NN-name` branch (Phase A starts at 120). Don't start
+  the next milestone or roadmap phase without Patrick's approval.
+
 ## World generation
 
 - Whole-world map: `godot --headless --path . --script res://tools/preview_world.gd -- --seed=42` (options in docs/world-generation.md)
@@ -89,6 +120,23 @@ tunables change: Patrick tweaks things by hand from these docs.
 - Host-authoritative: shared state (tiles, items, entities) is only mutated where
   `Game.is_authority()` is true, through the owning system's request API.
 - Exported tunables (`@export`) for anything Patrick may want to tweak while playtesting.
+
+### Code style (Patrick, 2026-12-03)
+
+The code should read like one cohesive, professionally written game, not recognizable
+AI-generated code. Applies to new code and to code being refactored (don't restyle
+untouched files just for style).
+
+- Natural, consistent names that fit the project; readable over clever.
+- Comments explain intent, constraints, reasons and non-obvious behavior. No comments that
+  restate the code, no decorative banners, no boilerplate doc blocks, no repetition.
+- No unnecessary abstractions, wrappers, helpers or indirection; no defensive checks without
+  a concrete failure they prevent; don't build for hypothetical future requirements.
+- Godot-native patterns where they fit; strong typing and clear ownership.
+- Cohesion and maintainability over file-size or method-length targets. Never trade
+  correctness, robustness or architecture for brevity.
+- Follow existing conventions where they are good; propose a change when a better design is
+  justified.
 
 ## Native code
 
