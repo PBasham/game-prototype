@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what it affects.
 
+## 2026-12-03: A1 scope and mode
+
+- **Patrick:** A1 is Guided development.
+- **Patrick:** automated export smoke tests and native build verification are not in A1;
+  both go to the deferred engineering backlog (docs/refactoring-roadmap.md). Exported builds
+  are checked by hand at major milestones while the refactor is under way. Native build
+  verification should later be its own CI workflow that runs only when native source or
+  build configuration changes.
+- **Patrick:** keep A1 to practical, high-value work; no infrastructure that isn't needed
+  yet.
+
 ## 2026-12-03: Architecture approved; development modes and code style
 
 - **Patrick approved** the target architecture (docs/target-architecture.md,

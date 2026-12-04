@@ -91,7 +91,7 @@ Phase A milestones (approved sequence; each is one branch, proposed by Claude, n
 
 | Milestone | Branch | Covers |
 | --- | --- | --- |
-| A1 Test baseline | `phase-120-test-baseline` | Baseline run, fish test flake, tests use a temporary save root, CI exit handling and forest smoke |
+| A1 Test baseline | `phase-120-test-baseline` | Baseline run, fish test flake, tests use a temporary save root, CI exit handling and forest smoke (in progress, Guided) |
 | A2 Safe loading | `phase-121-safe-loading` | Absent, corrupt, incompatible and inaccessible saves told apart; a failed load never leads to an overwrite; the menu shows unreadable saves |
 | A3 Paired saves | `phase-122-paired-saves` | SafeFile, shared commit token, matched backup recovery, interruption tests, save failures reported, Save & Quit blocked on failure |
 | A4 Failed casts | `phase-123-failed-casts` | Reagent refund, Blink no-room, ritual cancel and payment, regression tests |
@@ -104,7 +104,7 @@ A4 and A5 do not depend on A2 or A3 and may be done in any order after A1.
 - [x] Re-run GUT, import and menu/forest smoke locally at main 2026-12-03: import clean, 607/607 passed (522 s, 3 GUT float/int warnings), menu and forest smoke clean.
 - [ ] Investigate fish test flake (CI run 47044337186: `test_fish_swim_in_water_and_stay_there`, "still in the water").
 - [ ] Introduce isolated test fixtures and temporary save directories; preserve existing integration tests.
-- [ ] Harden CI exit handling and diagnostics; retain test logs/reports, add export smoke and native build verification.
+- [ ] Harden CI exit handling and diagnostics; add the forest smoke run; keep logs on failure. (Automated export smoke and native build verification moved to the deferred engineering backlog, 2026-12-03.)
 - [ ] Fix failed-cast reagent refunds, Blink false-success, ritual cancellation/payment; add regression tests for costs, charge timing, death, summons, gathering and inventory transfers.
 - [ ] Fix retained Phase 112 liquid transfer rounding and test both directions.
 - [ ] Implement small SafeFile helper, shared joint-save token and matched backup recovery; inject failures at each staging/replacement step; preserve ambiguous and independently advanced saves.
@@ -113,6 +113,19 @@ A4 and A5 do not depend on A2 or A3 and may be done in any order after A1.
 - [ ] Add corrupt/truncated payload, incompatible-version refusal and interrupted paired-save recovery tests.
 - [x] Confirm compatibility policy: pre-refactor saves need not load; refuse incompatible files without overwrite. Preserve stable content IDs as appropriate.
 - [ ] Establish incremental migration and review conventions.
+
+## Manual export checks
+
+Developer direction (2026-12-03): while the architecture changes and playtest builds go out, verify an exported build by hand at major milestones. Check: the Windows export launches, a new character and world can be created, the game saves, quits and loads back, and the milestone's own playtest items work in the export.
+
+Proposed checkpoints (Claude, adjust as needed): end of Phase A, after Proof 1 (C), after Proof 2 (E), and any F or G increment that goes to playtesters.
+
+## Deferred engineering backlog
+
+Not scheduled; pick up when the need is real.
+
+- [ ] Automated export smoke test in CI (needs export templates per run; manual checks cover it for now).
+- [ ] Native build verification as a separate CI workflow that runs only when `native/src`, the SConstruct or other native build configuration changes.
 
 ## Goal 2 — Session and explicit ownership
 
