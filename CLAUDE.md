@@ -65,6 +65,10 @@ some guided. Don't start until he has chosen.
   involved; reviews his code and challenges choices when there is a reason. Claude does not
   write the code or hand over complete solutions unless he explicitly asks. Claude may still
   run tests, read code and answer questions.
+- **How to guide (Patrick, 2026-12-03):** structure each step as (1) "Here's what we're going
+  to do", (2) what we'll set up and its purpose, (3) the snippets (or example snippets when
+  the code depends on his choices), each explained briefly. He wants to learn and keep a
+  decent pace: not tiny fragmented steps, not walls of text.
 
 ## Architecture work (2026-12-03)
 
