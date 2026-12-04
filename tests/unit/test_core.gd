@@ -23,6 +23,6 @@ func test_settings_fall_back_to_defaults() -> void:
 
 func test_save_paths_are_sanitized() -> void:
 	var p := SaveManager.world_path("my:world/name")
-	assert_true(p.begins_with(SaveManager.WORLD_DIR))
+	assert_true(p.begins_with(SaveManager.world_dir))
 	assert_false(p.get_file().contains("/"))
 	assert_true(p.ends_with(SaveManager.WORLD_EXT))
