@@ -20,3 +20,6 @@ addons/voxel_native/bin/*.exp
 addons/voxel_native/bin/*.lib
 
 *.exe
+
+# Godot editor's temporary copy of native libraries on Windows
+addons/voxel_native/bin/~*
