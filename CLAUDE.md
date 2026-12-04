@@ -58,13 +58,22 @@ touched, tests) and let him choose a mode. He may split a milestone: some parts 
 some guided. Don't start until he has chosen.
 
 - **Delegated:** Claude implements, explains the significant architectural and
-  implementation decisions, runs the tests and presents the changes for review.
+  implementation decisions, verifies its own work with targeted tests (full checks before
+  committing) and presents the changes for review.
 - **Guided:** Patrick writes the code. Claude explains what is being built, why, and how it
   fits; names the files, classes, Resources, scenes, methods and properties to create or
-  change; breaks the work into small steps; explains the Godot and GDScript concepts
-  involved; reviews his code and challenges choices when there is a reason. Claude does not
-  write the code or hand over complete solutions unless he explicitly asks. Claude may still
-  run tests, read code and answer questions.
+  change; breaks the work into steps; explains the Godot and GDScript concepts involved.
+  Claude does not write the code or hand over complete solutions unless he asks.
+  Guidance, not supervision (Patrick, 2026-12-03):
+  - "Next" means go straight to the next step. Don't review, audit or test his changes after
+    each step; review only when he asks or at an agreed verification checkpoint (for
+    example the end of a milestone, before merging).
+  - Don't re-read files already read unless needed; don't investigate unrelated issues
+    without his approval; keep explanations to what he is implementing now.
+  - A significant architectural or correctness concern: raise it briefly, don't launch an
+    investigation.
+  - The "Verify before committing" checks apply to Claude's own commits and to
+    checkpoints, not to each guided step.
 - **How to guide (Patrick, 2026-12-03):** structure each step as (1) "Here's what we're going
   to do", (2) what we'll set up and its purpose, (3) the snippets (or example snippets when
   the code depends on his choices), each explained briefly. He wants to learn and keep a
