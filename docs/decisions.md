@@ -5,6 +5,7 @@ Newest first. Each entry: what was decided, why, and what it affects.
 ## 2026-12-03: A1 scope and mode
 
 - **Patrick:** A1 is Guided development.
+- **Patrick:** he creates branches from now on; Claude doesn't unless asked.
 - **Patrick:** automated export smoke tests and native build verification are not in A1;
   both go to the deferred engineering backlog (docs/refactoring-roadmap.md). Exported builds
   are checked by hand at major milestones while the refactor is under way. Native build

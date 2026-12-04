@@ -21,6 +21,8 @@ tunables change: Patrick tweaks things by hand from these docs.
 - One phase per branch (`phase-NN-name`); the handoff lists what to playtest. Fixes from
   reviewing a phase are that phase's number plus a letter (`phase-85b-name`, then 85c);
   new work keeps counting up.
+- Patrick creates branches (2026-12-03); don't create one unless he says to. Commit on the
+  branch he has checked out.
 - Commit on the phase branch and push it (`git push -u origin phase-NN-name`). Never
   open or retarget PRs. Finished phases get merged into `main` (fast-forward, since each
   phase branches from the last) and merged branches pruned; Patrick asked for that on
@@ -76,7 +78,8 @@ some guided. Don't start until he has chosen.
 - Record significant decisions in docs/decisions.md. Keep docs/refactoring-roadmap.md
   current: `[x]` only with evidence (commit, test), and keep completed work, approved designs
   and proposals clearly distinct.
-- Each roadmap milestone is one `phase-NN-name` branch (Phase A starts at 120). Don't start
+- Each roadmap milestone is one `phase-NN-name` branch (Phase A starts at 120; Patrick
+  creates it). Don't start
   the next milestone or roadmap phase without Patrick's approval.
 
 ## World generation
