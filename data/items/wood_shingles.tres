@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_ka4ar"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_q72oq"]
+[ext_resource type="Texture2D" path="res://assets/items/held/wood_shingles.png" id="3_lenh4"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/wood_shingles.png" id="4_2vsuk"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_8u0og"]
+
+[sub_resource type="Resource" id="Resource_f5noo"]
+script = ExtResource("2_q72oq")
+id = &"wood_shingles"
+texture = ExtResource("3_lenh4")
+type = &"block"
+grip = Vector2(3, 5)
+
+[resource]
+script = ExtResource("5_8u0og")
+kind = 1
+icon = ExtResource("4_2vsuk")
+max_stack = 9999
+held = SubResource("Resource_f5noo")
+impact_at = 0.2
+places_block = &"wood_shingles"
+id = &"wood_shingles"
+display_name = "Wood Shingles"
+description = "Overlapping wooden shingles for roofs (shape them into slopes)."

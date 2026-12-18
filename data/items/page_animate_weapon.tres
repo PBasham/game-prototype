@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_f1lcf"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_rjmfp"]
+[ext_resource type="Texture2D" path="res://assets/items/held/page_animate_weapon.png" id="3_4045q"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/page_animate_weapon.png" id="4_y8fqo"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_ufb51"]
+
+[sub_resource type="Resource" id="Resource_418g2"]
+script = ExtResource("2_rjmfp")
+id = &"page_animate_weapon"
+texture = ExtResource("3_4045q")
+type = &"block"
+grip = Vector2(4, 6)
+
+[resource]
+script = ExtResource("5_ufb51")
+kind = 15
+icon = ExtResource("4_y8fqo")
+max_stack = 20
+held = SubResource("Resource_418g2")
+impact_at = 0.2
+learns_spell = &"animate_weapon"
+id = &"page_animate_weapon"
+display_name = "Spell Page: Animate Weapon"
+description = "A found page of spellcraft. Left click: learn Animate Weapon for good (the page is used up)."

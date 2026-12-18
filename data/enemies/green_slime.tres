@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/loot_drop.gd" id="1_roai4"]
+[ext_resource type="Script" path="res://src/combat/enemy_data.gd" id="2_vnykk"]
+[ext_resource type="Texture2D" path="res://assets/enemies/slime.png" id="3_vsx11"]
+
+[sub_resource type="Resource" id="Resource_wbqt7"]
+script = ExtResource("1_roai4")
+item = &"slime"
+max_count = 2
+
+[sub_resource type="Resource" id="Loot_slime_core"]
+script = ExtResource("1_roai4")
+item = &"slime_core"
+chance = 0.025
+
+[sub_resource type="Resource" id="Loot_page_summon_slime"]
+script = ExtResource("1_roai4")
+item = &"page_summon_slime"
+chance = 0.004
+
+[sub_resource type="Resource" id="Loot_magic_essence"]
+script = ExtResource("1_roai4")
+item = &"magic_essence"
+chance = 0.1
+
+[sub_resource type="Resource" id="Loot_page_floating_torch"]
+script = ExtResource("1_roai4")
+item = &"page_floating_torch"
+chance = 0.01
+
+[sub_resource type="Resource" id="Loot_copper_coin"]
+script = ExtResource("1_roai4")
+item = &"copper_coin"
+min_count = 1
+max_count = 3
+
+[resource]
+script = ExtResource("2_vnykk")
+texture = ExtResource("3_vsx11")
+tint = Color(0.55, 1, 0.45, 1)
+floats = true
+loot = Array[ExtResource("1_roai4")]([SubResource("Resource_wbqt7"), SubResource("Loot_slime_core"), SubResource("Loot_page_summon_slime"), SubResource("Loot_magic_essence"), SubResource("Loot_page_floating_torch"), SubResource("Loot_copper_coin")])
+id = &"green_slime"
+display_name = "Green Slime"
+description = "Hops around. Not very dangerous."

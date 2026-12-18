@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_ha45u"]
+
+[resource]
+script = ExtResource("1_ha45u")
+station = &"workbench"
+tab = "Stations"
+inputs = Dictionary[StringName, int]({
+&"glass": 4,
+&"stone": 10,
+&"wood": 16
+})
+unlock_items = Array[StringName]([&"glass"])
+output = &"alchemists_bench"
+id = &"alchemists_bench"
+display_name = "Alchemists Bench"

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_oy7sy"]
+
+[resource]
+script = ExtResource("1_oy7sy")
+station = &"cooking"
+inputs = Dictionary[StringName, int]({
+&"field_mushroom": 2,
+&"red_cap": 1,
+&"wooden_bowl": 1
+})
+unlock_items = Array[StringName]([&"field_mushroom", &"red_cap", &"wooden_bowl"])
+output = &"mushroom_stew"
+id = &"mushroom_stew"
+display_name = "Mushroom Stew"

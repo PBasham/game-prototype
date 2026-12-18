@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EmpowerNode" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/items/empower_node.gd" id="1_emp"]
+[ext_resource type="Texture2D" path="res://assets/ui/empower/dance_image_share.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_emp")
+icon = ExtResource("2_icon")
+stat = 2
+per_rank = 0.0
+max_rank = 3
+cost_per_rank = Dictionary[StringName, int]({
+&"magic_essence": 4
+})
+adds = Dictionary[StringName, float]({
+&"arms_image_share": 0.1
+})
+spells = Array[StringName]([&"dancing_daggers"])
+requires = &"dance_images"
+order = 7
+id = &"dance_image_share"
+display_name = "Afterimage Strength"
+description = "Afterimages hit harder: 20% of the dagger's damage, up to 50%."

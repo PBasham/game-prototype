@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_whseh"]
+
+[resource]
+script = ExtResource("1_whseh")
+station = &"workbench"
+tab = "Items"
+inputs = Dictionary[StringName, int]({
+&"rope": 2,
+&"wood": 8
+})
+unlock_items = Array[StringName]([&"rope"])
+output = &"wooden_crossbow"
+id = &"wooden_crossbow"
+display_name = "Wooden Crossbow"

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EmpowerNode" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/items/empower_node.gd" id="1_emp"]
+[ext_resource type="Texture2D" path="res://assets/ui/empower/rapid.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_emp")
+icon = ExtResource("2_icon")
+stat = 2
+per_rank = 0.0
+max_rank = 3
+cost_per_rank = Dictionary[StringName, int]({
+&"magic_essence": 2
+})
+scales = Dictionary[StringName, float]({
+&"cooldown": -0.15
+})
+spells = Array[StringName]([&"arrow_shot"])
+order = 4
+id = &"rapid"
+display_name = "Rapid"
+description = "Fires faster: 15% less cooldown a rank."

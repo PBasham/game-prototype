@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_hskxa"]
+
+[resource]
+script = ExtResource("1_hskxa")
+station = &"workbench"
+tab = "Storage"
+inputs = Dictionary[StringName, int]({
+&"iron_bar": 8,
+&"wood": 4
+})
+unlock_items = Array[StringName]([&"iron_bar"])
+output = &"iron_liquid_barrel"
+id = &"iron_liquid_barrel"
+display_name = "Iron Liquid Barrel"

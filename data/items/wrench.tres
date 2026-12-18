@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_fn31l"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_urb7e"]
+[ext_resource type="Texture2D" path="res://assets/items/held/wrench.png" id="3_2a2vr"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/wrench.png" id="4_f8rw8"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_bgx51"]
+
+[sub_resource type="Resource" id="Resource_7erbp"]
+script = ExtResource("2_urb7e")
+id = &"wrench"
+texture = ExtResource("3_2a2vr")
+type = &"tool"
+grip = Vector2(3, 12)
+
+[resource]
+script = ExtResource("5_bgx51")
+kind = 3
+icon = ExtResource("4_f8rw8")
+max_stack = 1
+held = SubResource("Resource_7erbp")
+wiring_tool = &"wrench"
+id = &"wrench"
+display_name = "Wrench"
+description = "Left click lays Wire from your inventory, tile by tile (drag to run it); right click takes it up. Wire joins Levers and Buttons to Actuators."

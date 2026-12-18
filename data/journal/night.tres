@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="JournalEntryData" format=3]
+
+[ext_resource type="Script" path="res://src/items/journal_entry_data.gd" id="1_journal"]
+
+[resource]
+script = ExtResource("1_journal")
+trigger = &"night"
+text = "Night. Something's moving out there. Stay close to light."
+order = 0
+id = &"night"
+display_name = "Nightfall"

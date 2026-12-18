@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_x80ux"]
+
+[resource]
+script = ExtResource("1_x80ux")
+station = &"alchemy"
+tab = "Potions"
+inputs = Dictionary[StringName, int]({
+&"clay_flask": 1,
+&"red_cap": 2
+})
+unlock_items = Array[StringName]([&"clay_flask", &"red_cap"])
+output = &"healing_potion"
+id = &"healing_potion"
+display_name = "Healing Potion"

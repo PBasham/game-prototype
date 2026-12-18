@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EmpowerNode" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/items/empower_node.gd" id="1_emp"]
+[ext_resource type="Texture2D" path="res://assets/ui/empower/efficient.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_emp")
+icon = ExtResource("2_icon")
+requires = &"potency"
+per_rank = -0.05
+max_rank = 5
+cost_per_rank = Dictionary[StringName, int]({
+&"magic_essence": 2
+})
+id = &"efficient"
+display_name = "Efficient"
+description = "Costs less mana."

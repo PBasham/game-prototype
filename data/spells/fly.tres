@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/items/icons/fly.png" id="1_afklv"]
+[ext_resource type="Script" path="res://src/items/spell_data.gd" id="2_eqpxw"]
+
+[resource]
+script = ExtResource("2_eqpxw")
+group = 1
+cast = 2
+effect = &"fly"
+move_speed = 34.0
+boost_speed_mult = 2.0
+boost_mana_mult = 4.0
+mana_per_second = 10.0
+learn_cost = Dictionary[StringName, int]({
+&"copper_bar": 4
+})
+kind = 4
+icon = ExtResource("1_afklv")
+max_stack = 1
+school = 3
+book_pose = 2
+id = &"fly"
+display_name = "Fly"
+description = "Concentration. Click to start flying, click again to stop. Move with WASD, Space goes up. Hold Shift to fly much faster, for a lot more mana."

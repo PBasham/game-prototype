@@ -1,0 +1,22 @@
+# Godot 4 editor cache (regenerated on import)
+.godot/
+
+# Exports
+/build/
+/export/
+*.pck
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.tmp
+.vscode/
+# Phase 94: native build output (the libraries in addons/voxel_native/bin are kept)
+native/src/*.o
+native/src/*.obj
+native/src/*.os
+native/.sconsign.dblite
+addons/voxel_native/bin/*.exp
+addons/voxel_native/bin/*.lib
+
+*.exe

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/items/icons/floating_crossbow.png" id="1_q18w1"]
+[ext_resource type="Script" path="res://src/items/spell_data.gd" id="2_don5r"]
+
+[resource]
+script = ExtResource("2_don5r")
+cast = 19
+cooldown = 1.0
+projectile_color = Color(0.85, 0.7, 1, 1)
+duration = 60.0
+mana_cost = 20.0
+learn_cost = Dictionary[StringName, int]({
+&"magic_essence": 3,
+&"rope": 4,
+&"wood": 10
+})
+kind = 4
+icon = ExtResource("1_q18w1")
+max_stack = 1
+impact_at = 0.3
+school = 2
+id = &"floating_crossbow"
+display_name = "Floating Crossbow"
+description = "Cast holding a crossbow: it floats beside you for 60 s and aims at the cursor. Left click fires your bolts from it. Switching slots ends it."

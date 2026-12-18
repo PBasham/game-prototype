@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_415ba"]
+
+[resource]
+script = ExtResource("1_415ba")
+station = &"workbench"
+tab = "Building"
+inputs = Dictionary[StringName, int]({
+&"wood": 1
+})
+output = &"wood_paneling_horizontal"
+output_count = 4
+id = &"wood_paneling_horizontal"
+display_name = "Wood Paneling Horizontal"

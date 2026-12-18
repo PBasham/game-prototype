@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_rf31q"]
+
+[resource]
+script = ExtResource("1_rf31q")
+station = &"workbench"
+tab = "Furniture"
+inputs = Dictionary[StringName, int]({
+&"firefly": 3,
+&"glass_bottle": 1
+})
+unlock_items = Array[StringName]([&"firefly", &"glass_bottle"])
+output = &"firefly_lamp"
+id = &"firefly_lamp"
+display_name = "Firefly Lamp"

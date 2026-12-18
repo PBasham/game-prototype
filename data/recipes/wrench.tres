@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_hhdxx"]
+
+[resource]
+script = ExtResource("1_hhdxx")
+station = &"anvil"
+tab = "Wiring"
+inputs = Dictionary[StringName, int]({
+&"copper_bar": 5
+})
+unlock_items = Array[StringName]([&"copper_bar"])
+output = &"wrench"
+id = &"wrench"
+display_name = "Wrench"

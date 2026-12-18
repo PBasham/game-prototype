@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/potion_cabinet.png" id="1_wnc6b"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_6y885"]
+
+[resource]
+script = ExtResource("2_6y885")
+container_stack_mult = 6
+slots_per_shelf = 3
+front_frame = 1
+frames = ExtResource("1_wnc6b")
+style = 2
+height_tiles = 5
+detail = 2
+width_tiles = 3
+needs_floor = true
+container_accepts = &"potion"
+fill_look = 2
+bottle_shelves = Array[int]([72, 56, 40, 24])
+bottles_per_shelf = 8
+bottle_x0 = 4.0
+flat_top = true
+container_slots = 12
+health = 1.0
+drop_item = &"potion_cabinet"
+id = &"potion_cabinet"
+display_name = "Potion Cabinet"

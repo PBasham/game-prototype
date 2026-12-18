@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://src/player/doll/item_motion.gd" id="1_totof"]
+[ext_resource type="Script" path="res://src/player/doll/held_item_look.gd" id="2_826a3"]
+[ext_resource type="Texture2D" path="res://assets/items/held/wood_paneling_horizontal.png" id="3_r4cop"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/wood_paneling_horizontal.png" id="4_v3r73"]
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="5_nmb1g"]
+
+[sub_resource type="Resource" id="Resource_iy5ow"]
+script = ExtResource("2_826a3")
+id = &"wood_paneling_horizontal"
+texture = ExtResource("3_r4cop")
+type = &"block"
+grip = Vector2(3, 5)
+
+[resource]
+script = ExtResource("5_nmb1g")
+kind = 1
+icon = ExtResource("4_v3r73")
+max_stack = 9999
+held = SubResource("Resource_iy5ow")
+impact_at = 0.2
+places_block = &"wood_paneling_horizontal"
+places_wall = &"wood_paneling_horizontal_wall"
+id = &"wood_paneling_horizontal"
+display_name = "Wood Paneling (Horizontal)"
+description = "Wooden boards laid flat: a building block or floor (right click: a back wall)."

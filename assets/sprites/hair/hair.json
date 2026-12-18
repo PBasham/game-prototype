@@ -1,0 +1,12 @@
+{
+	"bob": {"offset": [-2, -2]},
+	"braid": {"offset": [-6, -2]},
+	"bun": {"offset": [-3, -3]},
+	"buzz": {"offset": [-1, -1]},
+	"curly": {"offset": [-3, -3]},
+	"long": {"offset": [-6, -2]},
+	"ponytail": {"offset": [-6, -2]},
+	"shaggy": {"offset": [-2, -2]},
+	"side_part": {"offset": [-2, -2]},
+	"spiky": {"offset": [-2, -3]}
+}

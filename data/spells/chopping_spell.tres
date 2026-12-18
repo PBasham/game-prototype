@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/fx/phantom_axe.png" id="9_phan"]
+[ext_resource type="Texture2D" path="res://assets/items/icons/chopping_spell.png" id="1_va71t"]
+[ext_resource type="Script" path="res://src/items/spell_data.gd" id="2_sphsb"]
+
+[resource]
+script = ExtResource("2_sphsb")
+group = 0
+learn_cost = Dictionary[StringName, int]({
+&"copper_bar": 4
+})
+kind = 4
+icon = ExtResource("1_va71t")
+max_stack = 1
+axe_damage = 60.0
+beam = true
+reach_tiles = 8.0
+learnable_at_table = false
+phantom_texture = ExtResource("9_phan")
+phantom_tints = Array[Color]([Color(0.7, 0.9, 1, 1), Color(1, 0.68, 0.42, 1), Color(0.82, 0.86, 0.95, 1)])
+phantom_tip = Vector2(0.9, 0.22)
+id = &"chopping_spell"
+display_name = "Chopping Spell"
+description = "Hold to chop the tree you aim at."

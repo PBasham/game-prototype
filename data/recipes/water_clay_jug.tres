@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://src/items/recipe_data.gd" id="1_to8qm"]
+
+[resource]
+script = ExtResource("1_to8qm")
+tab = "Items"
+inputs = Dictionary[StringName, int]({
+&"clay_jug": 1,
+&"water": 4
+})
+unlock_items = Array[StringName]([&"clay_jug", &"water"])
+output = &"water_clay_jug"
+id = &"water_clay_jug"
+display_name = "Water Clay Jug"

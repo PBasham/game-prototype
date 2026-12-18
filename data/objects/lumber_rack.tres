@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ObjectDef" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/objects/lumber_rack.png" id="1_4sdqb"]
+[ext_resource type="Script" path="res://src/world/object_def.gd" id="2_5vcf8"]
+
+[resource]
+script = ExtResource("2_5vcf8")
+pile_boards = 0.4
+front_frame = 1
+pile_area = Rect2i(6, 7, 68, 51)
+frames = ExtResource("1_4sdqb")
+style = 2
+height_tiles = 4
+detail = 2
+width_tiles = 5
+needs_floor = true
+container_accepts = &"lumber"
+fill_look = 3
+container_slots = 10
+split_slots = 5
+flat_top = true
+health = 1.0
+drop_item = &"lumber_rack"
+id = &"lumber_rack"
+display_name = "Lumber Rack"
