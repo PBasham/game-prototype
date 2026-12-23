@@ -131,3 +131,11 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl
 ```
 
 Software rendering is slow (single-digit FPS in the overlay); that's not real performance.
+
+## Communication and Token Efficiency
+
+Be concise in routine communication. Avoid redundant explanations, unnecessary progress narration, and excessive tool output.
+
+Do not sacrifice reasoning depth, implementation quality, architectural consistency, testing, or adherence to requirements to reduce token usage.
+
+Retrieve only relevant context, but investigate additional files whenever necessary for correctness.
